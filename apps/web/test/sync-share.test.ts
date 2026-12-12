@@ -18,7 +18,7 @@ import type { FileStore, OpResult, PullResult, Remote, RemoteProject, ServerOp }
 import { decodeRaw, encodeRaw, RAW_BUCKET } from '../src/features/track/rawFile';
 import type { TrackRow } from '../src/features/measure/db';
 import { TRACK_PRESETS } from '@roadmeasure/geo';
-import { deleteProject, restoreProject, syncOnce } from '../src/features/sync/syncEngine';
+import { deleteProject, renameProject, restoreProject, syncOnce } from '../src/features/sync/syncEngine';
 import { LOCAL_PROJECT_ID } from '../src/features/measure/db';
 import { TrackSession } from '../src/features/track/trackDb';
 
@@ -312,6 +312,28 @@ describe('projetos partilhados', () => {
     await syncOnce(remoteB(), B);
     expect(await as<Record<string, unknown>>(B, `select rm.entity_json('measurement', $1) r`, [m.id])).toMatchObject({ name: 'Local', projectId: p.id });
     setActiveProjectId(P);
+  });
+
+  it('mudar o nome do projeto: só o dono; chega aos outros membros; projeto local muda logo', async () => {
+    // B é editor do projeto de A: não pode mudar o nome
+    await expect(renameProject(remoteB(), P, 'Outro nome')).rejects.toThrow(/Só o dono/);
+    await expect(renameProject(null, LOCAL_PROJECT_ID, 'X')).rejects.toThrow(/não pode mudar de nome/);
+    // projeto do próprio B, já na base central
+    const p = await createProject('Nome antigo (teste)');
+    await syncOnce(remoteB(), B);
+    await expect(renameProject(remoteB(), p.id, '   ')).rejects.toThrow(/Indique o nome/);
+    await expect(renameProject(null, p.id, 'Sem rede')).rejects.toThrow(/Entre na base central/);
+    await renameProject(remoteB(), p.id, '  Nome novo (teste) ');
+    expect(await as<Record<string, unknown>>(B, `select rm.entity_json('project', $1) r`, [p.id])).toMatchObject({ name: 'Nome novo (teste)', deletedAt: null });
+    expect((await measureDb.projects.get(p.id))?.name).toBe('Nome novo (teste)');
+    // a sincronização seguinte não o reverte
+    await syncOnce(remoteB(), B);
+    expect((await measureDb.projects.get(p.id))?.name).toBe('Nome novo (teste)');
+    // projeto só deste dispositivo: muda logo e vai com o novo nome no primeiro envio
+    const q = await createProject('Local antigo (teste)');
+    await renameProject(null, q.id, 'Local novo (teste)');
+    await syncOnce(remoteB(), B);
+    expect(await as<Record<string, unknown>>(B, `select rm.entity_json('project', $1) r`, [q.id])).toMatchObject({ name: 'Local novo (teste)' });
   });
 
   it('removido do projeto: os dados ficam neste dispositivo, mas deixam de poder ser alterados', async () => {

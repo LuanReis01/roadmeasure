@@ -48,7 +48,7 @@ export default function ProjectMenu() {
 }
 
 function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onClose: () => void }) {
-  const { projects, activeProject, setActive, newProject, removeProject, restoreProject, user, configured } = useSyncStore();
+  const { projects, activeProject, setActive, newProject, removeProject, restoreProject, renameProject, user, configured } = useSyncStore();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -79,6 +79,12 @@ function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onCl
     if (confirm(text)) void act(() => removeProject(p.id), `Projeto "${p.name}" eliminado. Pode repô-lo em "Projetos eliminados".`);
   }
 
+  function askRename(p: LocalProject) {
+    const n = prompt(`Novo nome para o projeto "${p.name}":${p.remoteId ? '\n(os colegas com acesso veem o novo nome na próxima sincronização)' : ''}`, p.name);
+    if (n === null || n.trim() === p.name) return;
+    void act(() => renameProject(p.id, n), `Projeto passou a chamar-se "${n.trim()}".`);
+  }
+
   async function create(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -107,6 +113,16 @@ function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onCl
             {configured && user && (p.role === 'dono' || (!p.remoteId && !p.revoked)) && (
               <button className={`${btn} border border-slate-600 hover:bg-slate-700`} onClick={() => onShare(p.id)}>
                 Partilhar
+              </button>
+            )}
+            {canManageDeletion(p) && (
+              <button
+                disabled={busy}
+                className={`${btn} border border-slate-600 hover:bg-slate-700 disabled:opacity-50`}
+                title="Mudar o nome do projeto"
+                onClick={() => askRename(p)}
+              >
+                Nome
               </button>
             )}
             {canManageDeletion(p) && (

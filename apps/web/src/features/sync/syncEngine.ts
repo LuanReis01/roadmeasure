@@ -232,9 +232,9 @@ async function projectOps(localId: string): Promise<OutboxOp[]> {
 }
 
 /** Marca o projeto como eliminado (ou reposto) na base central; só o dono consegue (RLS). */
-async function pushProjectDeleted(remote: Remote, p: LocalProject, deletedAt: string | null): Promise<number> {
+async function pushProjectDeleted(remote: Remote, p: LocalProject, deletedAt: string | null, name = p.name): Promise<number> {
   const [r] = await remote.push([
-    { op_id: crypto.randomUUID(), entity: 'project', id: p.remoteId!, base_rev: p.remoteRev ?? null, data: { name: p.name, deviceId: deviceId(), createdAt: p.createdAt, deletedAt } },
+    { op_id: crypto.randomUUID(), entity: 'project', id: p.remoteId!, base_rev: p.remoteRev ?? null, data: { name, deviceId: deviceId(), createdAt: p.createdAt, deletedAt } },
   ]);
   if (r?.status === 'conflito') throw new Error(`O projeto "${p.name}" foi alterado noutro dispositivo: sincronize e tente de novo.`);
   if (r?.status !== 'aplicada') throw new Error(`O servidor recusou: ${r?.error ?? r?.status ?? 'sem resposta'}`);
@@ -268,6 +268,29 @@ export async function deleteProject(remote: Remote | null, localId: string): Pro
     await measureDb.projects.update(p.id, { deletedAt: at });
     await measureDb.outbox.bulkDelete(ops.map((o) => o.seq!));
   });
+}
+
+/**
+ * Muda o nome de um projeto. Projeto só deste dispositivo: muda logo (e vai com o novo nome no
+ * primeiro envio). Projeto na base central: só o dono, com rede; os outros membros recebem o novo
+ * nome na sincronização seguinte. As medições e os percursos não são alterados.
+ */
+export async function renameProject(remote: Remote | null, localId: string, newName: string): Promise<void> {
+  const name = newName.trim();
+  if (!name) throw new Error('Indique o nome do projeto.');
+  if (name.length > 120) throw new Error('Nome demasiado longo (máx. 120 caracteres).');
+  const p = await measureDb.projects.get(localId);
+  if (!p) throw new Error('Projeto inexistente.');
+  if (p.id === LOCAL_PROJECT_ID) throw new Error('O "Projeto local" não pode mudar de nome: crie um projeto novo.');
+  if (p.name === name) return;
+  if (p.remoteId) {
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode mudar o nome deste projeto.');
+    if (!remote) throw new Error('Entre na base central (e com rede) para mudar o nome de um projeto partilhado.');
+    const rev = await pushProjectDeleted(remote, p, p.deletedAt ?? null, name);
+    await measureDb.projects.update(p.id, { name, remoteRev: rev });
+    return;
+  }
+  await measureDb.projects.update(p.id, { name });
 }
 
 /** Repõe um projeto eliminado (mesmas permissões de quem pode eliminar). */

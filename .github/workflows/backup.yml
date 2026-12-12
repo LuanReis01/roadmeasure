@@ -1,0 +1,149 @@
+# Cópia de segurança diária da base central (Supabase) + pedido diário para evitar a pausa do plano gratuito.
+# Gratuito (GitHub Actions em repositório público). Ver docs/COPIAS_SEGURANCA.md.
+#
+#  - ensaio:       testa todo o processo (cópia → restauro numa base vazia → contagens iguais) com dados
+#                  fictícios; corre a cada alteração de db/ ou deste ficheiro, e todos os dias.
+#  - manter-ativo: pedido leve à base central com a chave PÚBLICA (a mesma da aplicação).
+#  - copia:        só corre se existirem os segredos SUPABASE_DB_URL e BACKUP_PASSPHRASE (definidos pelo dono
+#                  do repositório). A cópia é verificada por restauro, CIFRADA (AES-256) e guardada 30 dias
+#                  como artefacto. Sem segredos, o passo é saltado com um aviso (nada falha).
+name: Cópia de segurança
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # todos os dias às 03:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['db/**', '.github/workflows/backup.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-seguranca
+  cancel-in-progress: false
+
+env:
+  PGCLIENT: /usr/lib/postgresql/17/bin
+
+jobs:
+  ensaio:
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: ensaio
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cliente PostgreSQL 17
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: Base de origem (esquema + dados de ensaio) e base de destino vazia (só esquema)
+        env:
+          PGPASSWORD: ensaio
+        run: |
+          export PATH="$PGCLIENT:$PATH"
+          for db in origem destino; do
+            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -c "create database $db"
+            psql -h localhost -U postgres -d $db -v ON_ERROR_STOP=1 -q -f db/test/supabase-shim.sql
+            for f in db/migrations/0*.sql; do psql -h localhost -U postgres -d $db -v ON_ERROR_STOP=1 -q -f "$f"; done
+          done
+          psql -h localhost -U postgres -d origem -v ON_ERROR_STOP=1 -q -f db/backup/ensaio-dados.sql
+      - name: Cópia e restauro (ensaio)
+        env:
+          PGPASSWORD: ensaio
+        run: |
+          export PATH="$PGCLIENT:$PATH"
+          chmod +x db/backup/*.sh
+          db/backup/copiar.sh "postgresql://postgres@localhost/origem" ensaio-copia
+          db/backup/repor.sh "postgresql://postgres@localhost/destino" ensaio-copia
+          cat ensaio-copia/contagens.txt
+
+  manter-ativo:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pedido à base central (chave pública)
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::warning::Variáveis VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY não definidas."; exit 0; fi
+          KEY="${KEY#VITE_SUPABASE_ANON_KEY=}"
+          curl -fsS -o /dev/null -w "auth: %{http_code}\n" "$URL/auth/v1/health" -H "apikey: $KEY"
+          # consulta que chega à base de dados (anónimo: 401 esperado, sem dados)
+          curl -sS -o /dev/null -w "base de dados: %{http_code}\n" "$URL/rest/v1/sign_catalog?select=code&limit=1" -H "apikey: $KEY" -H "Accept-Profile: rm"
+
+  copia:
+    if: github.event_name != 'push'
+    needs: ensaio
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: ensaio
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Segredos configurados?
+        id: cfg
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::warning::Cópia saltada: faltam os segredos SUPABASE_DB_URL e/ou BACKUP_PASSPHRASE (ver docs/COPIAS_SEGURANCA.md)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cfg.outputs.ok == 'true'
+        uses: actions/checkout@v4
+      - if: steps.cfg.outputs.ok == 'true'
+        name: Cliente PostgreSQL 17
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - if: steps.cfg.outputs.ok == 'true'
+        name: Copiar da base central
+        run: |
+          export PATH="$PGCLIENT:$PATH"
+          chmod +x db/backup/*.sh
+          db/backup/copiar.sh "$SUPABASE_DB_URL" copia
+      - if: steps.cfg.outputs.ok == 'true'
+        name: Verificar por restauro numa base vazia
+        env:
+          PGPASSWORD: ensaio
+        run: |
+          export PATH="$PGCLIENT:$PATH"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -c "create database destino"
+          psql -h localhost -U postgres -d destino -v ON_ERROR_STOP=1 -q -f db/test/supabase-shim.sql
+          for f in db/migrations/0*.sql; do psql -h localhost -U postgres -d destino -v ON_ERROR_STOP=1 -q -f "$f"; done
+          db/backup/repor.sh "postgresql://postgres@localhost/destino" copia
+          cat copia/contagens.txt
+      - if: steps.cfg.outputs.ok == 'true'
+        name: Cifrar (AES-256)
+        run: |
+          NAME="roadmeasure-copia-$(date -u +%Y%m%d-%H%M)"
+          tar -C copia -czf "$NAME.tar.gz" rm-dados.dump utilizadores.csv contagens.txt
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "$NAME.tar.gz.gpg" "$NAME.tar.gz"
+          rm -rf copia "$NAME.tar.gz"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+      - if: steps.cfg.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.tar.gz.gpg
+          retention-days: 30
+          if-no-files-found: error

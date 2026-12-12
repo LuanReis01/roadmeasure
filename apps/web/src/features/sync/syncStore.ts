@@ -11,7 +11,7 @@ import { setUserName, userName } from '../pk/identity';
 import { usePkStore } from '../pk/pkStore';
 import { allowOldRefs, retryRef } from './refSync';
 import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
-import { conflicts, deleteProject, publishProject, resolveKeepMine, restoreProject, resolveUseServer, syncCounts, syncOnce, type SyncReport } from './syncEngine';
+import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, syncCounts, syncOnce, type SyncReport } from './syncEngine';
 
 export type SyncStatus = 'local' | 'sem-sessao' | 'a-sincronizar' | 'sincronizado' | 'pendente' | 'erro';
 
@@ -52,6 +52,8 @@ interface SyncState {
   /** Eliminação lógica (recuperável); ver syncEngine.deleteProject. */
   removeProject(id: string): Promise<void>;
   restoreProject(id: string): Promise<void>;
+  /** Muda o nome (dono; ver syncEngine.renameProject). */
+  renameProject(id: string, name: string): Promise<void>;
   members(projectId: string): Promise<Member[]>;
   addMember(projectId: string, email: string, role: Exclude<Role, 'dono'>): Promise<void>;
   setMemberRole(projectId: string, userId: string, role: Exclude<Role, 'dono'>): Promise<void>;
@@ -196,6 +198,12 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     await get().loadProjects();
     await get().refreshCounts();
     void get().syncNow();
+  },
+
+  async renameProject(id, name) {
+    await renameProject(remote && get().user ? remote : null, id, name);
+    await get().loadProjects();
+    await useMeasureStore.getState().load();
   },
 
   async setActive(id) {

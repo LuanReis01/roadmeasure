@@ -1,0 +1,2 @@
+# scripts de shell correm em Linux (GitHub Actions): sempre com fim de linha LF
+*.sh text eol=lf
