@@ -23,8 +23,19 @@ import {
 
 export type NewReference = Omit<PkReference, 'id' | 'createdAt' | 'updatedAt' | 'rev' | 'deviceId' | 'conflict' | 'status'> & { status?: RefStatus };
 
+/**
+ * Hora do registo, sempre crescente neste dispositivo: duas ações no mesmo milissegundo
+ * (ex.: validar e logo rejeitar) ficariam com a mesma hora e o histórico, ordenado por hora,
+ * podia mostrá-las pela ordem errada. A segunda recebe +1 ms.
+ */
+let lastAt = 0;
+export function historyTimestamp(now = Date.now()): string {
+  lastAt = Math.max(now, lastAt + 1);
+  return new Date(lastAt).toISOString();
+}
+
 function entry(refId: string, action: HistoryAction, changes: RefHistoryEntry['changes'], reason: string, user = userName()): RefHistoryEntry {
-  return { id: crypto.randomUUID(), refId, at: new Date().toISOString(), user: user || '—', deviceId: deviceId(), action, changes, reason };
+  return { id: crypto.randomUUID(), refId, at: historyTimestamp(), user: user || '—', deviceId: deviceId(), action, changes, reason };
 }
 
 export async function createReference(input: NewReference): Promise<PkReference> {

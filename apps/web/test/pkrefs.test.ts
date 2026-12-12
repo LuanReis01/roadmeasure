@@ -18,6 +18,7 @@ import {
   resolveConflict,
   setReferenceStatus,
   updateReference,
+  historyTimestamp,
   type NewReference,
 } from '../src/features/pk/refsDb';
 import { setUserName } from '../src/features/pk/identity';
@@ -134,6 +135,13 @@ describe('registo, correção e histórico', () => {
     await setReferenceStatus(r.id, 'por-validar', 'Reposta');
     expect(await listReferences()).toHaveLength(1);
     expect((await referenceHistory(r.id)).map((x) => x.action)).toEqual(['criada', 'validada', 'rejeitada', 'reposta']);
+  });
+
+  it('histórico: ações no mesmo milissegundo mantêm a ordem (hora sempre crescente)', () => {
+    const t = Date.parse('2030-01-01T00:00:00.000Z');
+    const a = historyTimestamp(t), b = historyTimestamp(t), c = historyTimestamp(t - 5);
+    expect(a < b && b < c).toBe(true);
+    expect(historyTimestamp(t + 60_000)).toBe('2030-01-01T00:01:00.000Z'); // relógio normal volta a mandar
   });
 
   it('persistência: os dados sobrevivem ao fecho e reabertura da base', async () => {
