@@ -45,8 +45,25 @@ export default function GpsControl() {
   const pkStatus = usePkStore((s) => s.status);
   const refresh = usePkStore((s) => s.refresh);
   const [now, setNow] = useState(Date.now());
+  // no telemóvel o painel começa recolhido: aberto, tapava o centro do mapa (onde está a posição)
+  const [expanded, setExpanded] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
   const firstFix = useRef(true);
   const active = status !== 'off';
+
+  /** Zoom mínimo ao centrar na posição (nível de rua). */
+  const LOCATE_ZOOM = 17;
+
+  /** Botão de localização: liga o GPS ou, se já ligado, centra e aproxima sempre na posição atual. */
+  function locate() {
+    if (!active) {
+      firstFix.current = true;
+      start();
+      return;
+    }
+    setFollow(true);
+    if (fix && map) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: 800 });
+    else firstFix.current = true; // ainda sem posição: centra quando chegar
+  }
 
   // relógio para a idade da posição
   useEffect(() => {
@@ -68,7 +85,7 @@ export default function GpsControl() {
       return;
     }
     if (follow) {
-      if (firstFix.current) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), 17), duration: 1000 });
+      if (firstFix.current) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: 1000 });
       else map.easeTo({ center: fix.lonLat, duration: 600 });
       firstFix.current = false;
     }
@@ -94,9 +111,9 @@ export default function GpsControl() {
   return (
     <>
       <button
-        onClick={() => (active ? (follow ? stopGps(stop) : setFollow(true)) : start())}
-        title={!active ? 'Ativar localização GPS' : follow ? 'Desligar GPS' : 'Centrar na minha posição'}
-        aria-label={!active ? 'Ativar localização GPS' : follow ? 'Desligar GPS' : 'Centrar na minha posição'}
+        onClick={locate}
+        title={!active ? 'Mostrar a minha localização (GPS)' : 'Centrar e aproximar na minha posição'}
+        aria-label={!active ? 'Mostrar a minha localização (GPS)' : 'Centrar e aproximar na minha posição'}
         aria-pressed={active}
         className={`absolute right-[10px] top-[112px] z-10 flex h-[29px] w-[29px] items-center justify-center rounded shadow ring-1 ring-black/10 ${
           active ? (follow ? 'bg-blue-600 text-white' : 'bg-white text-blue-600') : 'bg-white text-slate-700 hover:bg-slate-100'
@@ -110,14 +127,25 @@ export default function GpsControl() {
           <div className="flex items-center gap-2 border-b border-slate-700 px-3 py-1.5">
             <span className={`inline-block h-2.5 w-2.5 rounded-full ${quality ? SIGNAL_COLOR[quality] : 'animate-pulse bg-slate-400'}`} />
             <span className="font-semibold text-slate-100">GPS</span>
-            <span className="text-slate-400">
+            <span className="min-w-0 truncate text-slate-400">
               {status === 'ok' && quality ? `Sinal ${quality}` : GPS_STATUS_LABEL[status]}
+              {fix && ` · ± ${fix.accuracy < 10 ? fix.accuracy.toFixed(1) : Math.round(fix.accuracy)} m`}
             </span>
-            <button onClick={() => stopGps(stop)} className="ml-auto text-slate-400 hover:text-slate-100" aria-label="Desligar GPS">
+            <button
+              onClick={() => setExpanded((x) => !x)}
+              className="ml-auto rounded px-1.5 text-slate-300 hover:bg-slate-700"
+              aria-expanded={expanded}
+              aria-label={expanded ? 'Recolher os dados do GPS' : 'Mostrar os dados do GPS'}
+              title={expanded ? 'Recolher' : 'Mostrar detalhes'}
+            >
+              {expanded ? '▴' : '▾'}
+            </button>
+            <button onClick={() => stopGps(stop)} className="rounded px-1.5 text-base leading-none text-slate-400 hover:bg-slate-700 hover:text-slate-100" aria-label="Desligar GPS" title="Desligar GPS">
               ×
             </button>
           </div>
-          <div className="space-y-2 px-3 py-2">
+          {(expanded || status === 'denied' || status === 'insecure' || status === 'unsupported') && (
+          <div className="max-h-[50dvh] space-y-2 overflow-y-auto px-3 py-2">
             {status === 'denied' && <p className="text-red-300">O acesso à localização foi negado. Autorize-o nas definições do browser e volte a tentar.</p>}
             {status === 'insecure' && <p className="text-red-300">A localização só funciona em HTTPS ou localhost.</p>}
             {status === 'unsupported' && <p className="text-red-300">Este browser não suporta geolocalização.</p>}
@@ -186,6 +214,7 @@ export default function GpsControl() {
               Manter o mapa centrado na posição
             </label>
           </div>
+          )}
         </div>
       )}
     </>

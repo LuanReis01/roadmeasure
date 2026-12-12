@@ -102,8 +102,8 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 | Etapa 8 — Cartografia e uso sem rede | **≈ 75 %** — aplicação instalável e a abrir sem rede (verificado no navegador), RRN no dispositivo, mapa/imagem já vistos guardados com limite, atualizações com aviso; publicada em HTTPS (§13); falta teste no telemóvel e mosaicos próprios (PMTiles, avaliação) |
 | Etapa 10 — Publicação HTTPS | **≈ 80 %** — GitHub Pages (gratuito) em vez do Cloudflare Pages: https://luanreis01.github.io/roadmeasure/, publicada automaticamente com testes a cada envio; falta o teste no telemóvel |
 | Etapa 9 — Relatórios PDF e Excel | **≈ 85 %** — PDF e Excel gerados no dispositivo (também sem rede), com identificação, totais por tipo/estrada, mapa e notas; falta validar o modelo com o cliente e as áreas por tipo de sinalização (depende do catálogo) |
-| Conclusão global do RoadMeasure (âmbito novo) | **≈ 82 %** (ver §6 a §13) |
-| Testes | 229 executados, 229 aprovados, 0 falhados (também na compilação automática do GitHub) · guia de testes manuais: [GUIA_TESTES.md](GUIA_TESTES.md) |
+| Conclusão global do RoadMeasure (âmbito novo) | **≈ 83 %** (ver §6 a §14) |
+| Testes | 231 executados, 231 aprovados, 0 falhados (também na compilação automática do GitHub) · guia de testes manuais: [GUIA_TESTES.md](GUIA_TESTES.md) |
 
 ## 6. Registo — Etapas 3a e 7 (2026-12-12)
 
@@ -222,6 +222,17 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 **Problemas encontrados e corrigidos**: na máquina do GitHub (mais rápida) um teste falhava porque duas ações do histórico de PK no mesmo milissegundo ficavam com a mesma hora e podiam aparecer pela ordem errada — erro real da aplicação; a hora do histórico passou a ser sempre crescente no dispositivo (+1 ms), com teste novo. O navegador embutido do ambiente de desenvolvimento não instala service workers de sites da internet (confirmado com outra aplicação pública), por isso o uso sem rede da versão publicada só pode ser confirmado no telemóvel.
 
 **Pendente**: testes no telemóvel (GUIA_TESTES, Parte 6) e com contas reais (Partes 1–3).
+
+## 14. Registo — 1.ª ronda de testes no telemóvel → v0.8.1 (2026-12-12)
+
+**Observações do utilizador e correções**
+1. **"Entrar" não aparecia no telemóvel.** Em ecrãs estreitos o texto do botão da base central estava escondido (ficava só um ponto) e o cabeçalho não encolhia, empurrando botões para fora do ecrã. Agora "Entrar" está sempre visível e destacado; a pesquisa encolhe (só a lupa no telemóvel); os menus do cabeçalho (Entrar, Projetos, Partilhar) ocupam a largura do ecrã no telemóvel. Verificado no navegador em 375 × 812.
+2. **Mostrar a minha posição e aproximar sempre.** O 2.º toque no botão de localização desligava o GPS (o ponto desaparecia) e o painel do GPS tapava o centro do mapa, onde fica a posição. Agora cada toque centra e aproxima (nível de rua, zoom ≥ 17); o GPS desliga-se só no × do painel; o painel começa recolhido no telemóvel (resumo: sinal e precisão; ▾ para detalhes); ponto da posição maior, com auréola.
+3. **Eliminar projeto.** Eliminação **lógica** (nada é apagado; usa o `deleted_at` que a base central já tinha — sem migração nova): só o dono, ou qualquer pessoa se o projeto só existe no dispositivo; o "Projeto local" não se elimina; confirmação explícita; recusado se houver alterações do projeto por enviar ou por resolver; desaparece também nos dispositivos dos colegas; "Projetos eliminados → Repor" (só o dono); projeto eliminado não aceita alterações. Fica no histórico da base central ("apagada"/"reposta").
+
+**Testes**: 2 novos com a base de dados real (PGlite + PostGIS + RLS): não-dono recusado, alterações por enviar bloqueiam, eliminação/reposição no servidor e no dispositivo, medições intactas; projeto só local sai da fila de envio e volta ao repor. 231/231.
+
+**Pendente**: confirmar no telemóvel (GUIA_TESTES 6.0, 6.1b, 6.1c, 1.7, 1.8).
 
 **Verificação independente**: PDF aberto no leitor de PDF do Chromium (2 páginas, texto e mapa corretos); Excel descompactado pelo leitor ZIP do Windows e as 9 partes XML lidas pelo leitor XML do .NET sem erros. Não há Excel/LibreOffice nesta máquina: a abertura no Excel fica no guia de testes (passo 7.6).
 

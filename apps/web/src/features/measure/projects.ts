@@ -23,6 +23,7 @@ export const ROLE_LABEL: Record<NonNullable<LocalProject['role']>, string> = { d
 
 export function readOnlyReason(p: LocalProject | undefined): string | null {
   if (!p) return null;
+  if (p.deletedAt) return `O projeto "${p.name}" foi eliminado: reponha-o (Projetos → Projetos eliminados) para voltar a alterá-lo.`;
   if (p.revoked) return `Deixou de ter acesso ao projeto "${p.name}": os dados ficam neste dispositivo, mas não podem ser alterados.`;
   if (p.role === 'leitor') return `O projeto "${p.name}" é só de leitura para si.`;
   return null;
@@ -37,6 +38,16 @@ export async function assertWritable(projectId: string) {
 export async function listProjects(): Promise<LocalProject[]> {
   const all = await measureDb.projects.toArray();
   return all.sort((a, b) => (a.id === LOCAL_PROJECT_ID ? -1 : b.id === LOCAL_PROJECT_ID ? 1 : a.name.localeCompare(b.name, 'pt')));
+}
+
+/**
+ * Quem pode eliminar (ou repor) um projeto: o dono, ou qualquer pessoa se o projeto só existe
+ * neste dispositivo. O "Projeto local" (projeto por omissão) nunca é eliminado.
+ */
+export function canManageDeletion(p: LocalProject | undefined): boolean {
+  if (!p || p.id === LOCAL_PROJECT_ID) return false;
+  if (!p.remoteId) return true;
+  return p.role === 'dono' && !p.revoked;
 }
 
 /** Novo projeto (criado na base central na próxima sincronização, com o utilizador como dono). */

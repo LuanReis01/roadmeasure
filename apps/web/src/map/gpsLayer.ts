@@ -25,12 +25,20 @@ export function addGpsLayers(map: MlMap) {
     layout: { 'line-cap': 'round' },
     paint: { 'line-color': '#1d4ed8', 'line-width': 3 },
   });
+  // auréola: a posição vê-se bem sobre o ortofotomapa e com o círculo de precisão pequeno
+  map.addLayer({
+    id: 'gps-halo',
+    type: 'circle',
+    source: SRC,
+    filter: ['==', ['get', 'kind'], 'position'],
+    paint: { 'circle-radius': 18, 'circle-color': '#3b82f6', 'circle-opacity': 0.25, 'circle-stroke-color': '#1d4ed8', 'circle-stroke-width': 1, 'circle-stroke-opacity': 0.5 },
+  });
   map.addLayer({
     id: 'gps-point',
     type: 'circle',
     source: SRC,
     filter: ['==', ['get', 'kind'], 'position'],
-    paint: { 'circle-radius': 7, 'circle-color': '#2563eb', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 },
+    paint: { 'circle-radius': 9, 'circle-color': '#2563eb', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
   });
 }
 

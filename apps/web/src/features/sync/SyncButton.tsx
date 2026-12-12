@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { HEADER_MENU } from './ProjectMenu';
 import { startSync, useSyncStore, type SyncStatus } from './syncStore';
 
 const LABEL: Record<SyncStatus, string> = {
@@ -31,16 +32,19 @@ export default function SyncButton() {
     <div className="relative shrink-0">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+        className={`flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs hover:bg-slate-700 sm:px-2 ${
+          s.status === 'sem-sessao' ? 'border border-sky-600 font-semibold text-sky-200' : 'text-slate-300'
+        }`}
         aria-expanded={open}
         title="Base central e sincronização"
       >
-        <span className={`h-2 w-2 rounded-full ${DOT[s.status]}`} />
-        <span className="hidden sm:inline">{LABEL[s.status]}</span>
+        <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[s.status]}`} />
+        {/* "Entrar" sempre visível (também no telemóvel); os outros estados só em ecrãs largos */}
+        <span className={s.status === 'sem-sessao' || s.status === 'erro' ? '' : 'hidden sm:inline'}>{LABEL[s.status]}</span>
         {attention > 0 && <span className="rounded bg-red-600 px-1 text-[10px] font-bold text-white">{attention}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-9 z-50 w-80 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200 shadow-xl">
+        <div className={HEADER_MENU}>
           <SyncPanel onClose={() => setOpen(false)} />
         </div>
       )}

@@ -103,15 +103,31 @@ export default function SearchBox() {
           }}
           placeholder="Estrada, PK (A1 100+250), localidade ou coordenadas"
           aria-label="Pesquisar estrada, PK, localidade ou coordenadas"
-          className="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+          className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none sm:px-3"
         />
         {query && (
           <button type="button" onClick={clear} className="px-2 text-slate-400 hover:text-slate-100" aria-label="Limpar pesquisa">
             ×
           </button>
         )}
-        <button type="submit" disabled={busy || !query.trim()} className="border-l border-slate-600 px-3 py-1.5 text-sm text-sky-300 hover:bg-slate-700 disabled:text-slate-500">
-          {busy ? '…' : 'Pesquisar'}
+        <button
+          type="submit"
+          disabled={busy || !query.trim()}
+          aria-label="Pesquisar"
+          className="shrink-0 border-l border-slate-600 px-2 py-1.5 text-sm text-sky-300 hover:bg-slate-700 disabled:text-slate-500 sm:px-3"
+        >
+          {busy ? (
+            '…'
+          ) : (
+            <>
+              {/* no telemóvel só a lupa, para caber o resto do cabeçalho */}
+              <svg className="sm:hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+              </svg>
+              <span className="hidden sm:inline">Pesquisar</span>
+            </>
+          )}
         </button>
       </form>
       {(results?.length || message) && (

@@ -219,7 +219,74 @@ async function applyResult(op: OutboxOp, r: OpResult, report: SyncReport) {
   });
 }
 
-const canWrite = (p: LocalProject) => !p.revoked && p.role !== 'leitor';
+const canWrite = (p: LocalProject) => !p.revoked && !p.deletedAt && p.role !== 'leitor';
+
+/** Operações da fila (medições e percursos) que pertencem a um projeto local. */
+async function projectOps(localId: string): Promise<OutboxOp[]> {
+  const out: OutboxOp[] = [];
+  for (const op of await measureDb.outbox.toArray()) {
+    const row = op.entity === 'track' ? await measureDb.tracks.get(op.entityId) : await measureDb.measurements.get(op.entityId);
+    if (row?.projectId === localId) out.push(op);
+  }
+  return out;
+}
+
+/** Marca o projeto como eliminado (ou reposto) na base central; só o dono consegue (RLS). */
+async function pushProjectDeleted(remote: Remote, p: LocalProject, deletedAt: string | null): Promise<number> {
+  const [r] = await remote.push([
+    { op_id: crypto.randomUUID(), entity: 'project', id: p.remoteId!, base_rev: p.remoteRev ?? null, data: { name: p.name, deviceId: deviceId(), createdAt: p.createdAt, deletedAt } },
+  ]);
+  if (r?.status === 'conflito') throw new Error(`O projeto "${p.name}" foi alterado noutro dispositivo: sincronize e tente de novo.`);
+  if (r?.status !== 'aplicada') throw new Error(`O servidor recusou: ${r?.error ?? r?.status ?? 'sem resposta'}`);
+  return r.rev ?? (p.remoteRev ?? 0) + 1;
+}
+
+/**
+ * Elimina um projeto (eliminação lógica — nada é apagado): deixa de aparecer na lista, neste e nos
+ * outros dispositivos dos membros; as medições, percursos e o histórico ficam guardados e o projeto
+ * pode ser reposto. Só o dono, ou qualquer pessoa se o projeto ainda só existe neste dispositivo.
+ * Um projeto na base central com alterações por enviar não é eliminado (nada se perde em silêncio).
+ */
+export async function deleteProject(remote: Remote | null, localId: string): Promise<void> {
+  const p = await measureDb.projects.get(localId);
+  if (!p) throw new Error('Projeto inexistente.');
+  if (p.id === LOCAL_PROJECT_ID) throw new Error('O "Projeto local" não pode ser eliminado.');
+  if (p.deletedAt) return;
+  const at = new Date().toISOString();
+  if (p.remoteId) {
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode eliminar este projeto.');
+    if (!remote) throw new Error('Entre na base central (e com rede) para eliminar um projeto partilhado.');
+    const pending = await projectOps(localId);
+    if (pending.length) throw new Error(`Há ${pending.length} alteração(ões) deste projeto por enviar ou por resolver: sincronize antes de eliminar.`);
+    const rev = await pushProjectDeleted(remote, p, at);
+    await measureDb.projects.update(p.id, { deletedAt: at, remoteRev: rev });
+    return;
+  }
+  // só existe neste dispositivo: sai da fila de envio (os dados ficam; voltam à fila se for reposto)
+  const ops = await projectOps(localId);
+  await measureDb.transaction('rw', measureDb.projects, measureDb.outbox, async () => {
+    await measureDb.projects.update(p.id, { deletedAt: at });
+    await measureDb.outbox.bulkDelete(ops.map((o) => o.seq!));
+  });
+}
+
+/** Repõe um projeto eliminado (mesmas permissões de quem pode eliminar). */
+export async function restoreProject(remote: Remote | null, localId: string): Promise<void> {
+  const p = await measureDb.projects.get(localId);
+  if (!p) throw new Error('Projeto inexistente.');
+  if (!p.deletedAt) return;
+  if (p.remoteId) {
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode repor este projeto.');
+    if (!remote) throw new Error('Entre na base central (e com rede) para repor um projeto partilhado.');
+    const rev = await pushProjectDeleted(remote, p, null);
+    await measureDb.projects.update(p.id, { deletedAt: null, remoteRev: rev });
+    return;
+  }
+  await measureDb.projects.update(p.id, { deletedAt: null });
+  // volta a pôr na fila tudo o que nunca foi enviado
+  for (const m of await measureDb.measurements.where('projectId').equals(localId).toArray()) if (m.syncRev == null) await enqueue('measurement', m.id, m.rev);
+  for (const t of (await measureDb.tracks.toArray()).filter((x) => x.projectId === localId && x.syncRev == null)) await enqueue('track', t.id, t.rev);
+}
 
 /** Envia a fila de medições e percursos. */
 async function pushOutbox(remote: Remote, report: SyncReport) {
@@ -338,10 +405,11 @@ async function reconcileProjects(remote: Remote): Promise<string[]> {
   for (const rp of mine) {
     const lp = byRemote.get(rp.id);
     if (!lp) {
-      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false });
+      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null });
       fresh.push(rp.id);
     } else {
-      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false });
+      // eliminado/reposto pelo dono noutro dispositivo
+      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null });
     }
   }
   const ids = new Set(mine.map((p) => p.id));
@@ -367,7 +435,7 @@ async function applyChanges(changes: PullResult['changes'], report: SyncReport) 
     const d = ch.data;
     if (ch.entity === 'project') {
       const lp = await localProject(ch.id);
-      await measureDb.projects.update(lp.id, { name: String(d.name), remoteRev: ch.rev });
+      await measureDb.projects.update(lp.id, { name: String(d.name), remoteRev: ch.rev, deletedAt: (d.deletedAt as string | null) ?? null });
     } else if (ch.entity === 'measurement') {
       const lp = await localProject(String(d.projectId));
       await measureDb.transaction('rw', measureDb.measurements, measureDb.history, measureDb.outbox, async () => {

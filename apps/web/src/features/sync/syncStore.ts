@@ -11,7 +11,7 @@ import { setUserName, userName } from '../pk/identity';
 import { usePkStore } from '../pk/pkStore';
 import { allowOldRefs, retryRef } from './refSync';
 import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
-import { conflicts, publishProject, resolveKeepMine, resolveUseServer, syncCounts, syncOnce, type SyncReport } from './syncEngine';
+import { conflicts, deleteProject, publishProject, resolveKeepMine, restoreProject, resolveUseServer, syncCounts, syncOnce, type SyncReport } from './syncEngine';
 
 export type SyncStatus = 'local' | 'sem-sessao' | 'a-sincronizar' | 'sincronizado' | 'pendente' | 'erro';
 
@@ -49,6 +49,9 @@ interface SyncState {
   loadProjects(): Promise<void>;
   setActive(id: string): Promise<void>;
   newProject(name: string): Promise<void>;
+  /** Eliminação lógica (recuperável); ver syncEngine.deleteProject. */
+  removeProject(id: string): Promise<void>;
+  restoreProject(id: string): Promise<void>;
   members(projectId: string): Promise<Member[]>;
   addMember(projectId: string, email: string, role: Exclude<Role, 'dono'>): Promise<void>;
   setMemberRole(projectId: string, userId: string, role: Exclude<Role, 'dono'>): Promise<void>;
@@ -170,8 +173,29 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   async loadProjects() {
     const projects = await listProjects();
     let active = activeProjectId();
-    if (!projects.some((p) => p.id === active)) active = projects[0]?.id ?? active;
+    if (!projects.some((p) => p.id === active && !p.deletedAt)) {
+      // o projeto ativo foi eliminado (aqui ou pelo dono noutro dispositivo): passa para outro
+      const next = projects.find((p) => !p.deletedAt)?.id ?? active;
+      if (next !== active) {
+        set({ projects });
+        await get().setActive(next);
+        return;
+      }
+    }
     set({ projects, activeProject: active });
+  },
+
+  async removeProject(id) {
+    await deleteProject(remote && get().user ? remote : null, id);
+    await get().loadProjects();
+    await get().refreshCounts();
+  },
+
+  async restoreProject(id) {
+    await restoreProject(remote && get().user ? remote : null, id);
+    await get().loadProjects();
+    await get().refreshCounts();
+    void get().syncNow();
   },
 
   async setActive(id) {

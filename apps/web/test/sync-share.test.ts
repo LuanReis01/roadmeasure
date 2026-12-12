@@ -18,7 +18,8 @@ import type { FileStore, OpResult, PullResult, Remote, RemoteProject, ServerOp }
 import { decodeRaw, encodeRaw, RAW_BUCKET } from '../src/features/track/rawFile';
 import type { TrackRow } from '../src/features/measure/db';
 import { TRACK_PRESETS } from '@roadmeasure/geo';
-import { syncOnce } from '../src/features/sync/syncEngine';
+import { deleteProject, restoreProject, syncOnce } from '../src/features/sync/syncEngine';
+import { LOCAL_PROJECT_ID } from '../src/features/measure/db';
 import { TrackSession } from '../src/features/track/trackDb';
 
 const A = '00000000-0000-4000-8000-00000000a002';
@@ -257,6 +258,60 @@ describe('projetos partilhados', () => {
     await syncOnce(remoteB(), B);
     expect(await measureDb.projects.get(p.id)).toMatchObject({ remoteId: p.id, role: 'dono' });
     expect(await as<{ role: string }[]>(B, 'select rm.my_projects() r')).toEqual(expect.arrayContaining([expect.objectContaining({ id: p.id, role: 'dono' })]));
+  });
+
+  it('eliminar projeto: só o dono; com alterações por enviar é recusado; nada é apagado e pode ser reposto', async () => {
+    const meas = { kind: 'distancia' as const, coords: [[-8.6, 41.17], [-8.59, 41.17]] as [number, number][], origin: 'desenho' as const, width: null, multiplier: 1, notes: '', road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null, gpsAccuracy: null };
+    // B é editor do projeto de A: não pode eliminá-lo
+    await expect(deleteProject(remoteB(), P)).rejects.toThrow(/Só o dono/);
+    expect(await as<Record<string, unknown>>(A, `select rm.entity_json('project', $1) r`, [P])).toMatchObject({ deletedAt: null });
+
+    // projeto do próprio B, com uma medição por enviar
+    const p = await createProject('A eliminar B (teste)');
+    await syncOnce(remoteB(), B);
+    setActiveProjectId(p.id);
+    const m = await createMeasurement({ ...meas, name: 'Medição do projeto a eliminar' });
+    await expect(deleteProject(remoteB(), p.id)).rejects.toThrow(/por enviar/);
+    await syncOnce(remoteB(), B);
+    await deleteProject(remoteB(), p.id);
+
+    // eliminação lógica no servidor (registada no histórico como "apagada"); medição intacta
+    expect((await as<Record<string, unknown>>(B, `select rm.entity_json('project', $1) r`, [p.id])).deletedAt).toBeTruthy();
+    expect(await as<Record<string, unknown>>(B, `select rm.entity_json('measurement', $1) r`, [m.id])).toMatchObject({ name: 'Medição do projeto a eliminar', deletedAt: null });
+    expect((await as<{ id: string; deletedAt: string | null }[]>(B, 'select rm.my_projects() r')).find((x) => x.id === p.id)?.deletedAt).toBeTruthy();
+    expect((await measureDb.projects.get(p.id))?.deletedAt).toBeTruthy();
+    expect(await measureDb.measurements.get(m.id)).toBeTruthy();
+    // projeto eliminado não aceita alterações neste dispositivo
+    await expect(createMeasurement({ ...meas, name: 'x' })).rejects.toThrow(/foi eliminado/);
+    // a sincronização seguinte mantém o estado (vem do servidor)
+    await syncOnce(remoteB(), B);
+    expect((await measureDb.projects.get(p.id))?.deletedAt).toBeTruthy();
+
+    await restoreProject(remoteB(), p.id);
+    expect(await as<Record<string, unknown>>(B, `select rm.entity_json('project', $1) r`, [p.id])).toMatchObject({ deletedAt: null });
+    await syncOnce(remoteB(), B);
+    expect((await measureDb.projects.get(p.id))?.deletedAt).toBeNull();
+    expect((await createMeasurement({ ...meas, name: 'Depois de repor' })).projectId).toBe(p.id);
+    await syncOnce(remoteB(), B);
+  });
+
+  it('eliminar projeto só deste dispositivo: sai da fila de envio e volta a ela ao repor', async () => {
+    const p = await createProject('Só local (teste)');
+    setActiveProjectId(p.id);
+    const m = await createMeasurement({ name: 'Local', kind: 'distancia', coords: [[-8.6, 41.18], [-8.59, 41.18]], origin: 'desenho', width: null, multiplier: 1, notes: '', road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null, gpsAccuracy: null });
+    expect((await pendingOps()).some((o) => o.entityId === m.id)).toBe(true);
+    await deleteProject(null, p.id);
+    expect((await measureDb.projects.get(p.id))?.deletedAt).toBeTruthy();
+    expect((await pendingOps()).some((o) => o.entityId === m.id)).toBe(false);
+    expect(await measureDb.measurements.get(m.id)).toMatchObject({ name: 'Local' }); // os dados ficam
+    // o "Projeto local" por omissão nunca é eliminado
+    await expect(deleteProject(null, LOCAL_PROJECT_ID)).rejects.toThrow(/não pode ser eliminado/);
+    await restoreProject(null, p.id);
+    expect((await pendingOps()).some((o) => o.entityId === m.id)).toBe(true);
+    // é enviado normalmente na sincronização seguinte
+    await syncOnce(remoteB(), B);
+    expect(await as<Record<string, unknown>>(B, `select rm.entity_json('measurement', $1) r`, [m.id])).toMatchObject({ name: 'Local', projectId: p.id });
+    setActiveProjectId(P);
   });
 
   it('removido do projeto: os dados ficam neste dispositivo, mas deixam de poder ser alterados', async () => {

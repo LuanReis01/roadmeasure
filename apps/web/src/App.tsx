@@ -46,10 +46,10 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-700 bg-slate-900 px-3">
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-slate-700 bg-slate-900 px-2 sm:gap-3 sm:px-3">
         <button
           onClick={() => setPanelOpen((o) => !o)}
-          className="rounded p-1.5 text-slate-300 hover:bg-slate-700"
+          className="shrink-0 rounded p-1.5 text-slate-300 hover:bg-slate-700"
           aria-label={panelOpen ? 'Fechar painel' : 'Abrir painel'}
           aria-expanded={panelOpen}
         >
@@ -59,9 +59,9 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.8.0 · relatórios</span>
+          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.8.1 · relatórios</span>
         </div>
-        <div className="flex flex-1 justify-center">
+        <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
         </div>
         <ProjectMenu />

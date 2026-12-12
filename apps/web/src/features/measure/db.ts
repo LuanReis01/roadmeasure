@@ -100,6 +100,11 @@ export interface LocalProject {
   role?: 'dono' | 'editor' | 'leitor' | null;
   /** Deixou de ser membro (removido pelo dono): os dados locais ficam, mas nada é enviado. */
   revoked?: boolean;
+  /**
+   * Eliminado (eliminação lógica): deixa de aparecer na lista, mas as medições e os percursos
+   * ficam guardados e o projeto pode ser reposto. Nada é apagado fisicamente.
+   */
+  deletedAt?: string | null;
 }
 
 export interface BackupRow {

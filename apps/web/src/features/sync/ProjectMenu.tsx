@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { LocalProject } from '../measure/db';
-import { readOnlyReason, ROLE_LABEL } from '../measure/projects';
+import { canManageDeletion, readOnlyReason, ROLE_LABEL } from '../measure/projects';
 import type { Member, Role } from './remote';
 import { useSyncStore } from './syncStore';
 
 const btn = 'rounded px-2 py-1 text-xs';
 const input = 'w-full rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm';
+/** Menu do cabeçalho: no telemóvel ocupa a largura do ecrã (não sai pela esquerda); no computador fica ancorado ao botão. */
+export const HEADER_MENU =
+  'fixed inset-x-2 top-14 z-50 max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-9 sm:w-80';
 
 function roleText(p: LocalProject) {
   if (p.revoked) return 'Sem acesso';
@@ -22,21 +25,21 @@ export default function ProjectMenu() {
   const ro = readOnlyReason(active);
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative min-w-0 shrink">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex max-w-[11rem] items-center gap-1.5 rounded px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+        className="flex max-w-[6.5rem] items-center gap-1.5 rounded px-1.5 py-1 text-xs text-slate-300 hover:bg-slate-700 sm:max-w-[11rem] sm:px-2"
         aria-expanded={open}
         title="Projeto ativo: as medições e os percursos novos entram neste projeto"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0">
           <path d="M3 7h6l2 2h10v10H3z" />
         </svg>
         <span className="truncate">{active?.name ?? 'Projeto local'}</span>
-        {ro && <span className="rounded bg-slate-700 px-1 text-[10px] text-slate-300">só leitura</span>}
+        {ro && <span className="hidden rounded bg-slate-700 px-1 text-[10px] text-slate-300 sm:inline">só leitura</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-9 z-50 w-80 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200 shadow-xl">
+        <div className={HEADER_MENU}>
           {sharing ? <MembersPanel projectId={sharing} onBack={() => setSharing(null)} /> : <ProjectList onShare={setSharing} onClose={() => setOpen(false)} />}
         </div>
       )}
@@ -45,9 +48,37 @@ export default function ProjectMenu() {
 }
 
 function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onClose: () => void }) {
-  const { projects, activeProject, setActive, newProject, user, configured } = useSyncStore();
+  const { projects, activeProject, setActive, newProject, removeProject, restoreProject, user, configured } = useSyncStore();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const live = projects.filter((p) => !p.deletedAt);
+  const deleted = projects.filter((p) => p.deletedAt);
+
+  async function act(fn: () => Promise<void>, ok: string) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await fn();
+      setNotice(ok);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function askDelete(p: LocalProject) {
+    const shared = !!p.remoteId;
+    const text =
+      `Eliminar o projeto "${p.name}"?\n\n` +
+      `Deixa de aparecer na lista${shared ? ' — também para os colegas com acesso' : ''}.\n` +
+      'As medições, os percursos e o histórico NÃO são apagados: ficam guardados e o projeto pode ser reposto em "Projetos eliminados".';
+    if (confirm(text)) void act(() => removeProject(p.id), `Projeto "${p.name}" eliminado. Pode repô-lo em "Projetos eliminados".`);
+  }
+
   async function create(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -67,8 +98,8 @@ function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onCl
         </button>
       </div>
       <ul className="max-h-64 space-y-1 overflow-y-auto">
-        {projects.map((p) => (
-          <li key={p.id} className={`flex items-center gap-2 rounded p-1.5 ${p.id === activeProject ? 'bg-slate-800 ring-1 ring-sky-600' : 'hover:bg-slate-800'}`}>
+        {live.map((p) => (
+          <li key={p.id} className={`flex items-center gap-1.5 rounded p-1.5 ${p.id === activeProject ? 'bg-slate-800 ring-1 ring-sky-600' : 'hover:bg-slate-800'}`}>
             <button className="min-w-0 flex-1 text-left" onClick={() => void setActive(p.id)}>
               <span className="block truncate text-sm">{p.name}</span>
               <span className={`text-[11px] ${p.revoked ? 'text-red-300' : 'text-slate-400'}`}>{roleText(p)}</span>
@@ -78,9 +109,42 @@ function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onCl
                 Partilhar
               </button>
             )}
+            {canManageDeletion(p) && (
+              <button
+                disabled={busy}
+                className={`${btn} border border-red-900 text-red-300 hover:bg-red-950 disabled:opacity-50`}
+                title="Eliminar o projeto (os dados ficam guardados e pode ser reposto)"
+                onClick={() => askDelete(p)}
+              >
+                Eliminar
+              </button>
+            )}
           </li>
         ))}
       </ul>
+      {notice && <p className="text-xs text-emerald-300">{notice}</p>}
+      {deleted.length > 0 && (
+        <details className="rounded border border-slate-700 p-1.5">
+          <summary className="cursor-pointer text-xs text-slate-400">Projetos eliminados ({deleted.length})</summary>
+          <ul className="mt-1.5 space-y-1">
+            {deleted.map((p) => (
+              <li key={p.id} className="flex items-center gap-1.5 rounded p-1 text-xs">
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-slate-300">{p.name}</span>
+                  <span className="text-[11px] text-slate-500">eliminado em {new Date(p.deletedAt!).toLocaleDateString('pt-PT')}</span>
+                </div>
+                {canManageDeletion(p) ? (
+                  <button disabled={busy} className={`${btn} border border-slate-600 hover:bg-slate-700 disabled:opacity-50`} onClick={() => void act(() => restoreProject(p.id), `Projeto "${p.name}" reposto.`)}>
+                    Repor
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-slate-500">só o dono repõe</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <form onSubmit={create} className="space-y-1.5 border-t border-slate-700 pt-2">
         <label className="text-xs text-slate-400" htmlFor="novo-projeto">
           Novo projeto
