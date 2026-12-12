@@ -123,9 +123,13 @@ npm run preview
 
 Os dados da porta 4173 são separados dos da 5173 (outra origem): pode precisar de entrar outra vez.
 
-## Parte 6 — Telemóvel (depois da publicação em HTTPS)
+## Parte 6 — Telemóvel
 
-O GPS e a instalação no telemóvel só funcionam em **HTTPS**. Ficam para depois da Etapa 10 (publicação gratuita no Cloudflare Pages — precisa de criar a conta Cloudflare). Nessa altura:
+O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação está publicada em:
+
+**https://luanreis01.github.io/roadmeasure/**
+
+(atualiza-se sozinha alguns minutos depois de cada envio para o GitHub; quando houver versão nova aparece o aviso "Há uma versão nova da aplicação"). Abra o endereço no Chrome (Android) ou Safari (iPhone), entre com a conta de teste e:
 
 | # | O que fazer | O que deve acontecer |
 |---|---|---|

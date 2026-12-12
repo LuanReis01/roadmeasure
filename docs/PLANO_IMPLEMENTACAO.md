@@ -93,16 +93,17 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 |---|---|
 | Etapa 1 — Auditoria | **100 %** ([AUDITORIA_ESTADO_ATUAL.md](AUDITORIA_ESTADO_ATUAL.md)) |
 | Etapa 2 — Arquitetura e planos | **100 %** (7 documentos) — aprovada em 2026-12-12 (Supabase, sem Fastify por agora) |
-| Etapa 0 — Git | **0 %** — aguarda instalação do Git / repositório GitHub pelo utilizador |
+| Etapa 0 — Git | **100 %** — repositório público https://github.com/LuanReis01/roadmeasure (público por exigência do GitHub Pages gratuito; sem segredos — ver §13) |
 | Etapa 3a — Modelo local uniforme | **≈ 80 %** — medições v2 feitas; PK v3 (fila de envio das referências) adiada para a Etapa 6 |
 | Etapa 7 — Medição por pontos + percurso GPS | **≈ 85 %** — falta o teste de campo (telemóvel, HTTPS) e afinar os limites dos filtros |
 | Etapa 3b — Base central (SQL, RLS, sincronização) | **≈ 95 %** — instalada e verificada no Supabase real (2026-12-12); falta importar a RRN |
-| Etapa 5 — Utilizadores e projetos | **≈ 80 %** — entrada, projetos, projeto ativo, partilha por email (dono/editor/leitor); falta aplicar a 0004 no Supabase e o teste real |
-| Etapa 6 — Sincronização | **≈ 90 %** — medições, referências PK e percursos GPS completos (posições no Storage), com conflitos sem sobreposição; falta aplicar 0004/0005 no Supabase e o teste real |
-| Etapa 8 — Cartografia e uso sem rede | **≈ 70 %** — aplicação instalável e a abrir sem rede (verificado no navegador), RRN no dispositivo, mapa/imagem já vistos guardados com limite, atualizações com aviso; falta teste no telemóvel e mosaicos próprios (PMTiles, avaliação) |
+| Etapa 5 — Utilizadores e projetos | **≈ 80 %** — entrada, projetos, projeto ativo, partilha por email (dono/editor/leitor); 0004 aplicada e verificada no Supabase (2026-12-12); falta o teste real com contas |
+| Etapa 6 — Sincronização | **≈ 90 %** — medições, referências PK e percursos GPS completos (posições no Storage), com conflitos sem sobreposição; 0004/0005 aplicadas e verificadas; falta o teste real com contas |
+| Etapa 8 — Cartografia e uso sem rede | **≈ 75 %** — aplicação instalável e a abrir sem rede (verificado no navegador), RRN no dispositivo, mapa/imagem já vistos guardados com limite, atualizações com aviso; publicada em HTTPS (§13); falta teste no telemóvel e mosaicos próprios (PMTiles, avaliação) |
+| Etapa 10 — Publicação HTTPS | **≈ 80 %** — GitHub Pages (gratuito) em vez do Cloudflare Pages: https://luanreis01.github.io/roadmeasure/, publicada automaticamente com testes a cada envio; falta o teste no telemóvel |
 | Etapa 9 — Relatórios PDF e Excel | **≈ 85 %** — PDF e Excel gerados no dispositivo (também sem rede), com identificação, totais por tipo/estrada, mapa e notas; falta validar o modelo com o cliente e as áreas por tipo de sinalização (depende do catálogo) |
-| Conclusão global do RoadMeasure (âmbito novo) | **≈ 79 %** (ver §6 a §12) |
-| Testes | 227 executados, 227 aprovados, 0 falhados · guia de testes manuais: [GUIA_TESTES.md](GUIA_TESTES.md) |
+| Conclusão global do RoadMeasure (âmbito novo) | **≈ 82 %** (ver §6 a §13) |
+| Testes | 229 executados, 229 aprovados, 0 falhados (também na compilação automática do GitHub) · guia de testes manuais: [GUIA_TESTES.md](GUIA_TESTES.md) |
 
 ## 6. Registo — Etapas 3a e 7 (2026-12-12)
 
@@ -207,6 +208,20 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 - [GUIA_TESTES.md](GUIA_TESTES.md): passo a passo dos testes manuais (contas, sincronização, partilha, PK, percursos, sem rede, telemóvel, relatórios) com registo de resultados.
 
 **Problemas encontrados e corrigidos**: medições sem PK na mesma estrada eram ordenadas como se estivessem no PK 0 (apanhado pelos testes); título do PDF com "—" mal codificado nos metadados (visto no leitor de PDF do navegador — metadados passaram a UTF-16); coluna "Criada" cortava a hora (passou a só data; a hora fica no Excel).
+
+## 13. Registo — Git, GitHub e publicação HTTPS (2026-12-12)
+
+**Feito**
+- Migrações 0004 e 0005 aplicadas no Supabase real e verificadas (bucket privado `gps-percursos`, 3 políticas, sem apagar; funções fechadas a anónimos).
+- Git instalado; repositório **público** https://github.com/LuanReis01/roadmeasure (escolha do utilizador: GitHub Pages gratuito exige repositório público). Autor dos commits `LuanReis01` com o endereço "noreply" do GitHub (o e-mail pessoal não fica no histórico).
+- Verificado antes do envio: `.env.local` e `.claude/` fora do Git; nenhum segredo nem caminho local nos ficheiros.
+- Aplicação preparada para funcionar numa pasta (`/roadmeasure/`): `base` do Vite por `RM_BASE_PATH` (só na compilação do GitHub; localmente continua `/`), registo e âmbito do service worker, rotas do service worker (`routeOf` com a pasta; outros sites do mesmo domínio github.io nunca são intercetados), lista de ficheiros guardados e manifesto com caminhos relativos.
+- `.github/workflows/pages.yml`: a cada envio para `main` corre `npm ci`, **os testes**, compila e publica. Usa só valores públicos (variáveis do repositório `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` — chave publishable, protegida por RLS). Sem custos (GitHub Actions e Pages gratuitos para repositórios públicos).
+- Endereço para o telemóvel: **https://luanreis01.github.io/roadmeasure/**
+
+**Problemas encontrados e corrigidos**: na máquina do GitHub (mais rápida) um teste falhava porque duas ações do histórico de PK no mesmo milissegundo ficavam com a mesma hora e podiam aparecer pela ordem errada — erro real da aplicação; a hora do histórico passou a ser sempre crescente no dispositivo (+1 ms), com teste novo. O navegador embutido do ambiente de desenvolvimento não instala service workers de sites da internet (confirmado com outra aplicação pública), por isso o uso sem rede da versão publicada só pode ser confirmado no telemóvel.
+
+**Pendente**: testes no telemóvel (GUIA_TESTES, Parte 6) e com contas reais (Partes 1–3).
 
 **Verificação independente**: PDF aberto no leitor de PDF do Chromium (2 páginas, texto e mapa corretos); Excel descompactado pelo leitor ZIP do Windows e as 9 partes XML lidas pelo leitor XML do .NET sem erros. Não há Excel/LibreOffice nesta máquina: a abertura no Excel fica no guia de testes (passo 7.6).
 
