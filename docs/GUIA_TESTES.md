@@ -1,6 +1,6 @@
 # RoadMeasure — Guia de testes passo a passo
 
-Data: 2026-12-12 · Versão da aplicação: **v0.8.2**
+Data: 2026-12-12 · Versão da aplicação: **v0.9.0**
 
 Este guia cobre tudo o que ficou "para testar no fim": contas reais, sincronização, partilha de projetos, percursos GPS na base central, uso sem rede e relatórios. Para cada passo: **o que fazer** → **o que deve acontecer**. Se algo não corresponder, anote o número do passo, o que viu (captura de ecrã) e a hora.
 
@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.8.2 · relatórios"**, "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.9.0 · relatórios"**, "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.8.2 · relatórios"
 npm test
 ```
 
-→ **231 testes aprovados, 0 falhados** (≈ 30 s).
+→ **244 testes aprovados, 0 falhados** (≈ 30 s).
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -137,8 +137,12 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 |---|---|---|
 | 6.0 | Cabeçalho | Mostra o botão **Entrar** (com contorno azul); ao tocar abre o formulário de e-mail e palavra-passe, dentro do ecrã |
 | 6.1 | Android/Chrome: menu ⋮ → **Instalar aplicação**; iPhone/Safari: Partilhar → **Adicionar ao ecrã principal** | Ícone no ecrã principal |
-| 6.1b | Botão de localização (◎, à direita) → permitir a localização | O mapa aproxima até ao nível de rua e mostra o **ponto azul** da sua posição; o painel do GPS fica recolhido (▾ mostra os detalhes) |
-| 6.1c | Afastar/arrastar o mapa e tocar outra vez no ◎ | Volta a centrar e aproximar na posição (o GPS **não** desliga; desliga-se no × do painel) |
+| 6.0b | Barra flutuante à direita: **Medir**, **GPS**, **PK**, **+**/**−** | Botões grandes; **Medir** abre o menu com todas as ferramentas (Linha, 2 pontos, Área, Contar, Percurso a pé/de carro), que fecha ao escolher ou ao tocar fora |
+| 6.0c | Medir → **2 pontos** → tocar num ponto de uma estrada nacional (EN/IC/IP/A) → tocar noutro ponto da mesma estrada, depois de uma curva ou rotunda | Ao **2.º toque** a medição conclui sozinha; a linha **acompanha a estrada** (curvas, rotunda) e fica guardada como "Pela estrada N (EN…)" |
+| 6.0d | Repetir com um ponto numa rua municipal (longe de estradas nacionais) | Guardada em **linha reta**, com o aviso do motivo ("a mais de 40 m de uma estrada da rede nacional") |
+| 6.0e | Medir → Linha → colocar 4 pontos → **⌫ Apagar** | Apaga o último ponto; com um vértice selecionado (tocar nele), apaga esse vértice |
+| 6.1b | Botão **GPS** (na barra à direita) → permitir a localização | O mapa aproxima até ao nível de rua e mostra o **ponto azul** da sua posição; o painel do GPS fica recolhido (▾ mostra os detalhes) |
+| 6.1c | Afastar/arrastar o mapa e tocar outra vez em **GPS** | Volta a centrar e aproximar na posição (o GPS **não** desliga; desliga-se no × do painel) |
 | 6.2 | **A pé**: Percurso GPS ~200 m numa rua, com uma pausa a meio | Distância próxima da real (± 5 %); a pausa não conta |
 | 6.3 | **De carro** (passageiro): ~2 km | Saltos de GPS rejeitados (ver "Rever pontos") |
 | 6.4 | Modo avião → abrir a aplicação → medir e registar um PK | Funciona; fica "por enviar" |
@@ -171,7 +175,7 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 | 3 Referências PK | | |
 | 4 Percurso GPS na base central | | |
 | 5 Sem rede (computador) | | |
-| 6 Telemóvel | | 1.ª ronda (2026-12-12): faltava "Entrar" no telemóvel, ponto da posição/aproximar e eliminar projeto — corrigidos na v0.8.2 |
+| 6 Telemóvel | | 1.ª ronda (2026-12-12): faltava "Entrar" no telemóvel, ponto da posição/aproximar e eliminar projeto — corrigidos na v0.9.0 |
 | 7 Relatórios | | |
 
 Depois dos testes, para limpar: apagar o projeto de teste não é possível pela aplicação (nada é apagado fisicamente — de propósito). Pode ficar arquivado; ou, se quiser mesmo removê-lo, posso preparar o SQL para correr consigo no SQL Editor.

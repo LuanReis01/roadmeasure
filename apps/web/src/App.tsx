@@ -11,7 +11,7 @@ import TrackPanel from './features/track/TrackPanel';
 import MeasurePanel from './features/measure/MeasurePanel';
 import { useMeasureStore } from './features/measure/measureStore';
 import PkRefsPanel from './features/pk/PkRefsPanel';
-import RegisterRefButton from './features/pk/RegisterRefButton';
+import MapRail from './components/MapRail';
 import RegisterRefDialog from './features/pk/RegisterRefDialog';
 import { useRefUi } from './features/pk/refUiStore';
 import SyncButton from './features/sync/SyncButton';
@@ -60,7 +60,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.8.2 · relatórios</span>
+          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.9.0 · relatórios</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
@@ -97,7 +97,7 @@ export default function App() {
           <TrackPanel />
           <GpsControl />
           <IdentifyCard />
-          <RegisterRefButton />
+          <MapRail />
           <RegisterRefDialog />
         </main>
       </div>

@@ -50,7 +50,7 @@ export class SegmentIndex<P> {
   }
 
   /** Segmento mais próximo de `p` até `maxDist` metros (null se nenhum). Filtro opcional por linha. */
-  nearest(p: LonLat, maxDist: number, filter?: (props: P) => boolean): NearestHit<P> | null {
+  nearest(p: LonLat, maxDist: number, filter?: (props: P, lineIndex: number) => boolean): NearestHit<P> | null {
     const k = metersPerDegree(p[1]);
     const rx = Math.ceil(maxDist / k.x / this.cellDeg);
     const ry = Math.ceil(maxDist / k.y / this.cellDeg);
@@ -69,7 +69,7 @@ export class SegmentIndex<P> {
           if (seen.has(id)) continue;
           seen.add(id);
           const line = this.lines[li];
-          if (filter && !filter(line.props)) continue;
+          if (filter && !filter(line.props, li)) continue;
           const a = line.coords[s];
           const b = line.coords[s + 1];
           const ax = (a[0] - p[0]) * k.x;

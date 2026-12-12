@@ -91,7 +91,7 @@ export default function MapView() {
       attributionControl: { compact: true },
       hash: 'mapa',
     });
-    m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+    // aproximar/afastar/norte: na barra flutuante (components/MapRail.tsx), com botões maiores para toque
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 140 }), 'bottom-right');
 
     m.on('style.load', () => {

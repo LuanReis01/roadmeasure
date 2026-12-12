@@ -3,7 +3,9 @@
  * - clique/toque acrescenta vértice; no 1.º vértice de uma área fecha e conclui;
  * - arrastar um vértice move-o; arrastar/clicar num ponto médio insere um vértice;
  * - clicar num vértice seleciona-o (para apagar);
- * - teclado: Enter conclui, Esc cancela/desseleciona, Ctrl+Z / Ctrl+Y desfaz/refaz, Delete apaga vértice.
+ * - medição por pontos: o 2.º toque conclui (caminho pela estrada ou linha reta);
+ * - teclado: Enter conclui, Esc cancela/desseleciona, Ctrl+Z / Ctrl+Y desfaz/refaz,
+ *   Delete/Backspace apaga o vértice selecionado ou o último ponto.
  */
 import { useEffect } from 'react';
 import type { Map as MlMap, MapLayerMouseEvent, MapLayerTouchEvent, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
@@ -79,7 +81,12 @@ export function useDrawing() {
       const mid = hitAt(e.point, DRAFT_MID);
       const p = snapPoint(map, [e.lngLat.lng, e.lngLat.lat]);
       if (mid) st().insertVertex(Number(mid.properties.insertAt), p);
-      else st().addVertex(p);
+      else {
+        st().addVertex(p);
+        // medição por pontos: o 2.º toque é o ponto final e conclui a medição
+        const nd = st().draft;
+        if (nd && nd.kind === 'distancia' && !nd.editingId && nd.coords.length === 2) void st().finish();
+      }
     };
 
     const startDrag = (e: MapLayerMouseEvent | MapLayerTouchEvent, mid: boolean) => {
@@ -130,7 +137,7 @@ export function useDrawing() {
       else if (e.key === 'Escape') {
         if (d.selected !== null) st().selectVertex(null);
         else if (!d.coords.length || confirm('Cancelar a medição em curso?')) st().cancel();
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && d.selected !== null) st().removeVertex(d.selected);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && d.coords.length) st().removeLast();
       else return;
       e.preventDefault();
     };

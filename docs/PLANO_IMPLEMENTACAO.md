@@ -243,3 +243,21 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 **Recálculo da percentagem**: Etapa 9 0 → 85 %. Total ≈ 79 %.
 
 **Pendente**: validar o modelo de relatório com o cliente (o plano pede "validar modelos de relatório"); áreas por tipo de sinalização (precisa do catálogo de sinalização); mapa com imagem de fundo (exigiria rever termos das fontes); CSV/KML se forem pedidos.
+
+## 15. Registo — 2.ª ronda de observações (telemóvel/tablet) → v0.9.0 (2026-12-12)
+
+**Pedido**: (1) botão Apagar ao lado de Desfazer/Refazer; (2) medição por pontos: o 2.º toque conclui e a linha segue a estrada (curvas, rotundas); (3) opções numa barra flutuante lateral, simples, que mostra tudo quando acionada; (4) uso confortável em telemóvel e tablet.
+
+**Feito**
+- **Apagar** (⌫) no painel de desenho: apaga o vértice selecionado ou, sem seleção, o último ponto (também Delete/Backspace). Desfazer/Refazer mantêm-se.
+- **2 pontos pela estrada**: motor próprio `packages/geo/src/roadRoute.ts` — grafo da Rede Rodoviária Nacional (extremos, vértices partilhados, entroncamentos em "T" e extremos a < 3 m ligados) e caminho mais curto (Dijkstra) entre os pontos encaixados no eixo (≤ 40 m). Corre num **Web Worker** (`roadWorker.ts`, ~1,4 s a preparar a rede, sem congelar o ecrã; cada caminho em milissegundos). Sem serviços externos (funciona sem rede).
+  - Guardado como **Linha** "Pela estrada N (EN… → …)", com nota da origem e do afastamento ao eixo (pode ser editada como qualquer linha). Não foi preciso migração: o tipo `distancia` continua a ser só de 2 pontos em linha reta.
+  - Se não for possível (ponto a > 40 m de uma estrada nacional, sem ligação, pontos coincidentes ou rede indisponível) → guarda **em linha reta** e **avisa o motivo** (nunca em silêncio).
+  - Opção "Pela estrada / Linha reta" no painel (guardada como preferência).
+  - Limitações (indicadas na nota): só a rede nacional (sem ruas municipais); não considera sentidos de trânsito.
+- **Barra flutuante** (`components/MapRail.tsx`) à direita: Medir (menu com todas as ferramentas), GPS, PK, aproximar/afastar e repor o norte (só com o mapa rodado). Substitui a barra de ferramentas do topo, o botão "Registar referência PK" e os controlos de zoom do MapLibre.
+- **Toque**: botões ≥ 44–48 px em ecrãs táteis (`pointer-coarse`), painel de desenho sempre em baixo, painel do GPS ao lado da barra.
+
+**Testes**: 244/244 (+12: caminho pela estrada — curva, mudança de estrada, cruzamento a meio de linha, rotunda, "T", extremos próximos, fora da rede, sem ligação, pontos coincidentes; decisão do que gravar — linha pela estrada vs reta com aviso). Verificado com a RRN real (ex.: EN13 8,1 km em reta → 8,3 km pela estrada) e no navegador em 375×812 e 768×1024, sem erros na consola.
+
+**Pendente**: confirmar no telemóvel/tablet (GUIA_TESTES 6.0b–6.0e).

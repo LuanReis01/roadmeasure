@@ -3,6 +3,7 @@ import type { LonLat, MeasureKind } from '@roadmeasure/geo';
 import type { Measurement, MeasureOrigin } from './db';
 import { createMeasurement, deleteMeasurement, listMeasurements, restoreMeasurement, updateMeasurement, type NewMeasurement } from './measureRepo';
 import { activeProjectId } from './projects';
+import { planTwoPointMeasurement } from './roadMeasure';
 
 export interface Draft {
   kind: MeasureKind;
@@ -18,13 +19,18 @@ export interface Draft {
 export const KIND_NAME: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância', percurso: 'Percurso' };
 const HISTORY_MAX = 200;
 const PREFS_KEY = 'roadmeasure.measurePrefs.v1';
-const prefs = (() => {
+type Prefs = { snap: boolean; followRoad: boolean };
+const prefs: Prefs = (() => {
   try {
-    return { snap: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') } as { snap: boolean };
+    return { snap: false, followRoad: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') } as Prefs;
   } catch {
-    return { snap: false };
+    return { snap: false, followRoad: true };
   }
 })();
+const savePrefs = (p: Partial<Prefs>) => {
+  Object.assign(prefs, p);
+  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+};
 
 interface MeasureState {
   list: Measurement[];
@@ -37,6 +43,12 @@ interface MeasureState {
   future: LonLat[][];
   /** Encaixar vértices no eixo oficial da estrada. */
   snap: boolean;
+  /** Medição por pontos: seguir a estrada (RRN) entre os 2 pontos em vez da linha reta. */
+  followRoad: boolean;
+  /** A calcular o caminho pela estrada (medição por pontos). */
+  routing: boolean;
+  /** Aviso breve ao utilizador (ex.: guardada em linha reta). */
+  notice: string | null;
 
   load(): Promise<void>;
   select(id: string | null): void;
@@ -53,6 +65,8 @@ interface MeasureState {
   addVertex(p: LonLat, gpsAccuracy?: number): void;
   insertVertex(i: number, p: LonLat): void;
   removeVertex(i: number): void;
+  /** Apagar: o vértice selecionado ou, sem seleção, o último ponto colocado. */
+  removeLast(): void;
   selectVertex(i: number | null): void;
   undo(): void;
   redo(): void;
@@ -60,7 +74,11 @@ interface MeasureState {
   finish(): Promise<Measurement | null>;
   saveDraft(d: Draft): Promise<Measurement | null>;
   setSnap(v: boolean): void;
+  setFollowRoad(v: boolean): void;
+  setNotice(text: string | null): void;
 }
+
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useMeasureStore = create<MeasureState>((set, get) => ({
   list: [],
@@ -71,6 +89,9 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   past: [],
   future: [],
   snap: prefs.snap,
+  followRoad: prefs.followRoad,
+  routing: false,
+  notice: null,
 
   async load() {
     // só o projeto ativo (ver projects.ts)
@@ -102,7 +123,9 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
 
   startDraw(kind) {
-    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null });
+    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null });
+    // medição por pontos pela estrada: preparar já a rede (em segundo plano) para o 2.º toque ser imediato
+    if (kind === 'distancia' && get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
   },
   editGeometry(id) {
     const m = get().list.find((x) => x.id === id);
@@ -145,6 +168,11 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     get().checkpoint();
     set({ draft: { ...d, coords: d.coords.filter((_, k) => k !== i), selected: null } });
   },
+  removeLast() {
+    const d = get().draft;
+    if (!d || !d.coords.length) return;
+    get().removeVertex(d.selected ?? d.coords.length - 1);
+  },
   selectVertex(i) {
     const d = get().draft;
     if (d) set({ draft: { ...d, selected: i } });
@@ -164,17 +192,45 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
   async finish() {
     const d = get().draft;
-    if (!d) return null;
+    if (!d || get().routing) return null;
     try {
       return await get().saveDraft(d);
     } catch (e) {
       // ex.: projeto ativo só de leitura — o desenho fica aberto (pode ser cancelado)
       alert((e as Error).message);
       return null;
+    } finally {
+      set({ routing: false });
     }
   },
   async saveDraft(d) {
     let saved: Measurement | null = null;
+    if (!d.editingId && d.kind === 'distancia' && d.coords.length === 2 && get().followRoad) {
+      // medição por pontos pela estrada: linha ao longo do eixo da RRN (ou linha reta, com aviso)
+      set({ routing: true });
+      const [a, b] = d.coords;
+      const result = await import('./roadFollow').then((m) => m.roadPath(a, b)).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
+      const count = (k: MeasureKind) => get().list.filter((m) => m.kind === k).length;
+      const plan = planTwoPointMeasurement(a, b, result, count);
+      saved = await get().create({
+        name: plan.name,
+        kind: plan.kind,
+        coords: plan.coords,
+        origin: d.origin,
+        width: null,
+        multiplier: 1,
+        notes: plan.notes,
+        road: null,
+        pkStart: null,
+        pkEnd: null,
+        pkQuality: null,
+        pkSource: null,
+        gpsAccuracy: d.gpsAccuracy,
+      });
+      set({ draft: null, past: [], future: [], selectedId: saved.id });
+      if (plan.notice) get().setNotice(plan.notice);
+      return saved;
+    }
     if (d.editingId) {
       // editar a geometria de uma medição entre PK torna-a uma medição desenhada (deixa de ser "entre PK")
       const old = get().list.find((x) => x.id === d.editingId);
@@ -203,7 +259,17 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     return saved;
   },
   setSnap(v) {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ snap: v }));
+    savePrefs({ snap: v });
     set({ snap: v });
+  },
+  setFollowRoad(v) {
+    savePrefs({ followRoad: v });
+    set({ followRoad: v });
+    if (v) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
+  },
+  setNotice(text) {
+    clearTimeout(noticeTimer);
+    set({ notice: text });
+    if (text) noticeTimer = setTimeout(() => set({ notice: null }), 9000);
   },
 }));

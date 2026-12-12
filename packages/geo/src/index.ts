@@ -9,3 +9,4 @@ export * from './pkio';
 export * from './measure';
 export * from './pkrefs';
 export * from './track';
+export * from './roadRoute';

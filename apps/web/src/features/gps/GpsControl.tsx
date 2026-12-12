@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatDms, lonLatToPtTm06 } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { setGpsData } from '../../map/gpsLayer';
@@ -36,9 +36,47 @@ function LocateIcon() {
   );
 }
 
-/** Botão permanente de localização + painel com dados do GPS e identificação de estrada/PK. */
+/** Zoom mínimo ao centrar na posição (nível de rua). */
+const LOCATE_ZOOM = 17;
+/** Centrar (com aproximação) na próxima posição recebida. */
+const firstFix = { current: true };
+
+/** Botão de localização: liga o GPS ou, se já ligado, centra e aproxima sempre na posição atual. */
+export function locateMe() {
+  const { status, fix, start, setFollow } = useGpsStore.getState();
+  const map = useMapStore.getState().map;
+  if (status === 'off') {
+    firstFix.current = true;
+    start();
+    return;
+  }
+  setFollow(true);
+  if (fix && map) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: 800 });
+  else firstFix.current = true; // ainda sem posição: centra quando chegar
+}
+
+/** Botão de localização (na barra flutuante do mapa). */
+export function GpsButton({ className }: { className: string }) {
+  const active = useGpsStore((s) => s.status !== 'off');
+  const follow = useGpsStore((s) => s.follow);
+  const label = !active ? 'Mostrar a minha localização (GPS)' : 'Centrar e aproximar na minha posição';
+  return (
+    <button
+      onClick={locateMe}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      className={`${className} ${active ? (follow ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-white text-blue-600 hover:bg-slate-100') : 'text-slate-200'}`}
+    >
+      <LocateIcon />
+      <span className="text-[9px] font-semibold leading-none">GPS</span>
+    </button>
+  );
+}
+
+/** Painel com dados do GPS e identificação de estrada/PK (o botão está na barra flutuante). */
 export default function GpsControl() {
-  const { status, fix, follow, updates, start, stop, setFollow } = useGpsStore();
+  const { status, fix, follow, updates, stop, setFollow } = useGpsStore();
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
   const engine = usePkStore((s) => s.engine);
@@ -47,23 +85,7 @@ export default function GpsControl() {
   const [now, setNow] = useState(Date.now());
   // no telemóvel o painel começa recolhido: aberto, tapava o centro do mapa (onde está a posição)
   const [expanded, setExpanded] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640);
-  const firstFix = useRef(true);
   const active = status !== 'off';
-
-  /** Zoom mínimo ao centrar na posição (nível de rua). */
-  const LOCATE_ZOOM = 17;
-
-  /** Botão de localização: liga o GPS ou, se já ligado, centra e aproxima sempre na posição atual. */
-  function locate() {
-    if (!active) {
-      firstFix.current = true;
-      start();
-      return;
-    }
-    setFollow(true);
-    if (fix && map) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: 800 });
-    else firstFix.current = true; // ainda sem posição: centra quando chegar
-  }
 
   // relógio para a idade da posição
   useEffect(() => {
@@ -110,20 +132,9 @@ export default function GpsControl() {
 
   return (
     <>
-      <button
-        onClick={locate}
-        title={!active ? 'Mostrar a minha localização (GPS)' : 'Centrar e aproximar na minha posição'}
-        aria-label={!active ? 'Mostrar a minha localização (GPS)' : 'Centrar e aproximar na minha posição'}
-        aria-pressed={active}
-        className={`absolute right-[10px] top-[112px] z-10 flex h-[29px] w-[29px] items-center justify-center rounded shadow ring-1 ring-black/10 ${
-          active ? (follow ? 'bg-blue-600 text-white' : 'bg-white text-blue-600') : 'bg-white text-slate-700 hover:bg-slate-100'
-        }`}
-      >
-        <LocateIcon />
-      </button>
-
       {active && (
-        <div className="absolute right-3 top-[150px] z-20 w-72 max-w-[calc(100%-1.5rem)] rounded border border-slate-600 bg-slate-900/95 text-xs shadow-xl backdrop-blur">
+        // à esquerda da barra flutuante (que ocupa a direita); no telemóvel ocupa a largura disponível
+        <div className="absolute left-2 right-[4.5rem] top-2 z-20 rounded-lg border border-slate-600 bg-slate-900/95 text-xs shadow-xl backdrop-blur sm:left-auto sm:w-80 pointer-coarse:text-sm">
           <div className="flex items-center gap-2 border-b border-slate-700 px-3 py-1.5">
             <span className={`inline-block h-2.5 w-2.5 rounded-full ${quality ? SIGNAL_COLOR[quality] : 'animate-pulse bg-slate-400'}`} />
             <span className="font-semibold text-slate-100">GPS</span>

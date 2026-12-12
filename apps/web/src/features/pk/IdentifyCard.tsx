@@ -38,7 +38,7 @@ export default function IdentifyCard() {
   };
 
   return (
-    <div className="absolute bottom-3 left-3 z-20 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded border border-slate-600 bg-slate-900/95 shadow-xl backdrop-blur">
+    <div className="absolute bottom-3 left-2 z-20 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-5rem)] overflow-y-auto rounded border border-slate-600 bg-slate-900/95 shadow-xl backdrop-blur">
       <div className="flex items-center gap-2 border-b border-slate-700 px-3 py-2">
         <span className="rounded px-1.5 py-0.5 text-sm font-bold text-white" style={{ background: color }}>
           {road ? road.ref || 'S/ designação' : 'Ponto'}
