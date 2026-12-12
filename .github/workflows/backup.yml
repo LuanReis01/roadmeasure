@@ -50,9 +50,11 @@ jobs:
           PGPASSWORD: ensaio
         run: |
           export PATH="$PGCLIENT:$PATH"
+          # os papéis (anon, authenticated, service_role) são do servidor: criam-se uma vez
+          grep '^create role' db/test/supabase-shim.sql | psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q
           for db in origem destino; do
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q -c "create database $db"
-            psql -h localhost -U postgres -d $db -v ON_ERROR_STOP=1 -q -f db/test/supabase-shim.sql
+            grep -v '^create role' db/test/supabase-shim.sql | psql -h localhost -U postgres -d $db -v ON_ERROR_STOP=1 -q
             for f in db/migrations/0*.sql; do psql -h localhost -U postgres -d $db -v ON_ERROR_STOP=1 -q -f "$f"; done
           done
           psql -h localhost -U postgres -d origem -v ON_ERROR_STOP=1 -q -f db/backup/ensaio-dados.sql
