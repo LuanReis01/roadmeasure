@@ -11,7 +11,7 @@
  */
 import type { LonLat } from './crs';
 import { geodesicDistance } from './geodesic';
-import { CalibratedRoute, Route, chainLines, type CalibrationPoint } from './linref';
+import { CalibratedRoute, Route, chainLines, type CalibrationPoint, type PkQuality } from './linref';
 
 export type RefStatus = 'por-validar' | 'validada' | 'rejeitada';
 export type KmDirection = 'crescente' | 'decrescente';
@@ -121,6 +121,10 @@ export interface RefCalibOptions {
   /** Distância máxima ao eixo para a referência ser usada (m). */
   maxOffset?: number;
   sourceName?: string;
+  /** Classificação dos PK calculados (por omissão: observado). */
+  quality?: PkQuality;
+  /** Identificador da fonte (por omissão: 'refs'). */
+  sourceId?: string;
 }
 
 /** Limites aproximados de Portugal (Continente, Açores, Madeira). */
@@ -327,7 +331,7 @@ export function calibrateReferences(roadLines: Map<string, LonLat[][]>, refs: Ob
           const runPts = mono.slice(start, i + 1);
           if (runPts.length >= 2) {
             const calib: CalibrationPoint[] = runPts.map((p) => ({ along: p.along, pk: p.pk }));
-            const route = new CalibratedRoute(road, ax, calib, 'observado', 'refs', sourceName);
+            const route = new CalibratedRoute(road, ax, calib, opts.quality ?? 'observado', opts.sourceId ?? 'refs', sourceName);
             runs.push({ road, axis: axisIdx, route, refIds: runPts.map((p) => p.id), segments: segs.slice(start, i) });
             runPts.forEach((p) => used.add(p.id));
             cov.calibrated += runPts[runPts.length - 1].along - runPts[0].along;

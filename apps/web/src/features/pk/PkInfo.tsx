@@ -1,6 +1,7 @@
 import { formatPk, type PkResult } from '@roadmeasure/geo';
 import { CALIB_COLOR, CALIB_LABEL, QUALITY_COLOR, QUALITY_LABEL, type Identification } from './pkEngine';
 import { usePkStore } from './pkStore';
+import { OSM_SOURCE_ID } from './osmPk';
 
 const CARDINAL = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 export const cardinal = (deg: number) => CARDINAL[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
@@ -62,7 +63,11 @@ export function PkBlock({ ident }: { ident: Identification | null }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         <dt className="text-slate-400">Tipo</dt>
         <dd className="text-slate-100">
-          {pk.quality === 'observado' ? 'Interpolado entre referências observadas' : `Interpolado entre marcos importados (${QUALITY_LABEL[pk.quality].toLowerCase()})`}
+          {pk.quality === 'observado'
+            ? 'Interpolado entre referências observadas'
+            : pk.sourceId === OSM_SOURCE_ID
+              ? 'Interpolado entre marcos do OpenStreetMap (não oficial, aproximado)'
+              : `Interpolado entre marcos importados (${QUALITY_LABEL[pk.quality].toLowerCase()})`}
         </dd>
         {c && (
           <>
@@ -79,6 +84,20 @@ export function PkBlock({ ident }: { ident: Identification | null }) {
             <dt className="text-slate-400">Referência mais próxima</dt>
             <dd className="text-slate-100">
               {c.nearestDistance < 0.5 ? 'coincide com a referência observada ' : `${Math.round(c.nearestDistance)} m de `}◆ {formatPk(c.nearest.pk)} ({c.nearest.user}, {fmtDate(c.nearest.observedAt)})
+            </dd>
+          </>
+        )}
+        {ident.span && (
+          <>
+            <dt className="text-slate-400">Qualidade do troço</dt>
+            <dd>
+              <span className="font-semibold" style={{ color: CALIB_COLOR[ident.span.quality] }}>
+                {CALIB_LABEL[ident.span.quality]}
+              </span>
+            </dd>
+            <dt className="text-slate-400">Entre marcos</dt>
+            <dd className="text-slate-100">
+              {formatPk(Math.min(ident.span.fromPk, ident.span.toPk))} e {formatPk(Math.max(ident.span.fromPk, ident.span.toPk))} ({(ident.span.length / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} km)
             </dd>
           </>
         )}

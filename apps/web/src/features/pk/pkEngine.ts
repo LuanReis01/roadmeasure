@@ -26,6 +26,7 @@ import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { PkAxisRow, PkDataset, PkMarkerRow } from './db';
 import type { RrnData, RrnProps } from './rrnData';
 import { toObserved, type PkReference } from './refsModel';
+import { OSM_SOURCE_ID, OSM_SOURCE_NAME, osmToRefs, type OsmPkData } from './osmPk';
 
 /** Prioridade quando há várias fontes no mesmo local. */
 /** Distância máxima (m) entre faixas de rodagem separadas da mesma estrada. */
@@ -67,6 +68,8 @@ export interface Identification {
   pk: PkResult | null;
   /** Detalhes do cálculo quando o PK vem de referências observadas. */
   calc: CalcInfo | null;
+  /** Troço entre marcos de fonte externa (ex.: OpenStreetMap): qualidade e PK dos marcos que o delimitam. */
+  span: { quality: CalibQuality; fromPk: number; toPk: number; length: number } | null;
   /** O ponto está num eixo com referências, mas fora do intervalo calibrado. */
   outside: { road: string; ranges: string[]; distance: number } | null;
 }
@@ -76,9 +79,11 @@ export interface BuildReport {
   routes: number;
   markersUsed: number;
   markersTotal: number;
+  /** Marcos do OpenStreetMap (fonte não oficial), se ativa. */
+  osm: { markers: number; used: number; roads: number; km: number; osmTimestamp: string | null } | null;
 }
 
-type RouteMeta = { run: CalibRun | null };
+type RouteMeta = { run: CalibRun | null; source: 'refs' | 'osm' | 'import' };
 
 export class PkEngine {
   private routeIndex: SegmentIndex<{ i: number }>;
@@ -92,9 +97,9 @@ export class PkEngine {
     readonly markers: (PkMarkerRow & { quality: PkQuality; sourceName: string })[],
     readonly refs: PkReference[],
     readonly refCalib: RefCalibration,
-    runs: (CalibRun | null)[],
+    meta: RouteMeta[],
   ) {
-    this.meta = runs.map((run) => ({ run }));
+    this.meta = meta;
     this.routeIndex = new SegmentIndex(
       routes.map((r, i) => ({ coords: r.route.coords, props: { i } })),
       0.01,
@@ -109,9 +114,10 @@ export class PkEngine {
     markers: PkMarkerRow[],
     axes: PkAxisRow[],
     refs: PkReference[] = [],
+    osm: OsmPkData | null = null,
   ): { engine: PkEngine; report: BuildReport } {
     const routes: CalibratedRoute[] = [];
-    const runs: (CalibRun | null)[] = [];
+    const runs: RouteMeta[] = [];
     const warnings: string[] = [];
     let used = 0;
 
@@ -119,12 +125,34 @@ export class PkEngine {
     const refCalib = calibrateReferences(rrn.roadLines, refs.map(toObserved), { sourceName: 'Referências observadas (IPKm)' });
     for (const run of refCalib.runs) {
       routes.push(run.route);
-      runs.push(run);
+      runs.push({ run, source: 'refs' });
     }
 
-    // 2) conjuntos importados
-    const active = datasets.filter((d) => d.enabled);
     const engineMarkers: PkEngine['markers'] = [];
+
+    // 2) marcos do OpenStreetMap — não oficial; mesma validação das referências observadas
+    //    (sequência, duplicados, escala PK/geometria, sem extrapolação)
+    let osmReport: BuildReport['osm'] = null;
+    if (osm) {
+      const osmCalib = calibrateReferences(rrn.roadLines, osmToRefs(osm), { sourceName: OSM_SOURCE_NAME, quality: 'nao-oficial', sourceId: OSM_SOURCE_ID });
+      for (const run of osmCalib.runs) {
+        routes.push(run.route);
+        runs.push({ run, source: 'osm' });
+      }
+      for (const [lon, lat, road, pk, id] of osm.markers)
+        engineMarkers.push({ id, datasetId: OSM_SOURCE_ID, road, pk, lon, lat, quality: 'nao-oficial', sourceName: OSM_SOURCE_NAME });
+      const cov = osmCalib.coverage.filter((c) => c.calibrated > 0);
+      osmReport = {
+        markers: osm.markers.length,
+        used: osmCalib.used.size,
+        roads: cov.length,
+        km: cov.reduce((s, c) => s + c.calibrated, 0) / 1000,
+        osmTimestamp: osm.osmTimestamp,
+      };
+    }
+
+    // 3) conjuntos importados
+    const active = datasets.filter((d) => d.enabled);
     for (const ds of active) {
       const ms = markers.filter((m) => m.datasetId === ds.id);
       ms.forEach((m) => engineMarkers.push({ ...m, quality: ds.classification, sourceName: ds.name }));
@@ -136,7 +164,7 @@ export class PkEngine {
         );
         for (const r of rep.routes) {
           routes.push(r);
-          runs.push(null);
+          runs.push({ run: null, source: 'import' });
         }
         used += rep.used;
         warnings.push(...rep.warnings.map((w) => `${ds.name}: ${w}`));
@@ -151,7 +179,7 @@ export class PkEngine {
           routes.push(
             new CalibratedRoute(a.road, a.coords, [{ along: 0, pk: a.pkStart }, { along: len, pk: a.pkEnd }], ds.classification, ds.id, ds.name),
           );
-          runs.push(null);
+          runs.push({ run: null, source: 'import' });
           const ratio = Math.abs(a.pkEnd - a.pkStart) / len;
           if (ratio < 0.9 || ratio > 1.1)
             warnings.push(`${ds.name}: eixo ${a.road} ${formatPk(a.pkStart)}–${formatPk(a.pkEnd)} com escala PK/geometria ${ratio.toFixed(3)}.`);
@@ -162,7 +190,7 @@ export class PkEngine {
     }
     return {
       engine: new PkEngine(rrn, routes, engineMarkers, refs, refCalib, runs),
-      report: { warnings, routes: routes.length, markersUsed: used, markersTotal: engineMarkers.length },
+      report: { warnings, routes: routes.length, markersUsed: used, markersTotal: engineMarkers.filter((m) => m.datasetId !== OSM_SOURCE_ID).length, osm: osmReport },
     };
   }
 
@@ -171,6 +199,7 @@ export class PkEngine {
     const road = this.rrn.index.nearest(p, maxDist);
     let pk: PkResult | null = null;
     let calc: CalcInfo | null = null;
+    let span: Identification['span'] = null;
     let outside: Identification['outside'] = null;
     if (this.routes.length) {
       const sameRoad = (i: number) => !road || this.routes[i].road === road.line.props.ref;
@@ -196,16 +225,18 @@ export class PkEngine {
           .sort((a, b) => QUALITY_RANK[a.res.quality] - QUALITY_RANK[b.res.quality] || a.res.offset - b.res.offset)[0];
         pk = best.res;
         calc = this.calcInfo(best.i, p);
+        span = this.spanInfo(best.i, p);
       } else if (candidates.length) {
         const c = candidates.sort((a, b) => a.res.distanceToReference - b.res.distanceToReference)[0];
         outside = { road: c.res.road, ranges: this.rangesFor(c.res.road), distance: c.res.distanceToReference };
       }
     }
-    return { road, pk, calc, outside };
+    return { road, pk, calc, span, outside };
   }
 
   private calcInfo(routeIdx: number, p: LonLat): CalcInfo | null {
-    const run = this.meta[routeIdx]?.run;
+    const m = this.meta[routeIdx];
+    const run = m?.source === 'refs' ? m.run : null;
     if (!run) return null;
     const along = run.route.route.project(p).along;
     const seg = run.segments.find((s) => along >= s.alongFrom - 1e-6 && along <= s.alongTo + 1e-6) ?? run.segments[0];
@@ -215,6 +246,16 @@ export class PkEngine {
     const dFrom = Math.abs(along - seg.alongFrom);
     const dTo = Math.abs(seg.alongTo - along);
     return { quality: seg.quality, from, to, nearest: dFrom <= dTo ? from : to, nearestDistance: Math.min(dFrom, dTo) };
+  }
+
+  private spanInfo(routeIdx: number, p: LonLat): Identification['span'] {
+    const m = this.meta[routeIdx];
+    if (!m?.run || m.source !== 'osm') return null;
+    const r = m.run.route;
+    const along = r.route.project(p).along;
+    const seg = m.run.segments.find((s) => along >= s.alongFrom - 1e-6 && along <= s.alongTo + 1e-6) ?? m.run.segments[0];
+    const pkAt = (a: number) => r.locate(r.route.pointAt(a)).pk;
+    return { quality: seg.quality, fromPk: pkAt(seg.alongFrom), toPk: pkAt(seg.alongTo), length: seg.alongTo - seg.alongFrom };
   }
 
   /** Localização do PK `pk` (m) na estrada `road`. */
@@ -259,7 +300,7 @@ export class PkEngine {
     const features: Feature<Point>[] = [];
     this.routes.forEach((r, i) => {
       const run = this.meta[i]?.run ?? null;
-      const refPks = run ? run.refIds.map((id) => this.refById.get(id)?.pk) : [];
+      const refPks = run && this.meta[i].source === 'refs' ? run.refIds.map((id) => this.refById.get(id)?.pk) : [];
       for (const t of r.ticks(step)) {
         const km = Math.round(t.pk) % 1000 === 0;
         let calib: CalibQuality | null = null;

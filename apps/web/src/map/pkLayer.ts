@@ -5,6 +5,7 @@
 import type { ExpressionSpecification, GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import type { FeatureCollection, LineString, Point } from 'geojson';
 import { CALIB_COLOR, QUALITY_COLOR } from '../features/pk/pkEngine';
+import { OSM_ATTRIBUTION } from '../features/pk/osmPk';
 
 export const PK_TICKS = 'pk-ticks';
 export const PK_MARKERS = 'pk-markers';
@@ -15,8 +16,11 @@ const MARKER_LAYERS = ['pk-marker', 'pk-marker-label', 'pk-ref', 'pk-ref-label']
 /** Ordem de prioridade no clique: referência observada, marco importado, marca calculada. */
 export const PK_CLICKABLE = ['pk-ref', 'pk-marker', 'pk-tick-major', 'pk-tick-minor'];
 
-/** Marcas calculadas a partir de referências observadas são identificadas como tal no rótulo. */
-const CALC_SUFFIX: ExpressionSpecification = ['case', ['==', ['get', 'quality'], 'observado'], ' (calc.)', ''];
+/**
+ * Rótulo identifica a origem quando não é oficial: calculado a partir de referências observadas
+ * ou de fonte não oficial (ex.: marcos do OpenStreetMap). PK oficiais não levam sufixo.
+ */
+const CALC_SUFFIX: ExpressionSpecification = ['match', ['get', 'quality'], 'observado', ' (calc.)', 'nao-oficial', ' (não oficial)', ''];
 
 const empty: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 const emptyLines: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
@@ -36,7 +40,8 @@ const qualityColor: ExpressionSpecification = [
 export function addPkLayers(map: MlMap) {
   if (map.getSource(PK_TICKS)) return;
   map.addSource(PK_TICKS, { type: 'geojson', data: empty });
-  map.addSource(PK_MARKERS, { type: 'geojson', data: empty });
+  // atribuição exigida pela ODbL quando os marcos do OpenStreetMap estão ativos (fonte não oficial de PK)
+  map.addSource(PK_MARKERS, { type: 'geojson', data: empty, attribution: OSM_ATTRIBUTION });
   map.addSource(PK_REFS, { type: 'geojson', data: empty });
   map.addSource(PK_CALIB, { type: 'geojson', data: emptyLines });
 

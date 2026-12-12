@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { pkDb, deleteDataset, type PkDataset } from './db';
 import { PkEngine, type BuildReport } from './pkEngine';
 import { loadRrnData } from './rrnData';
+import { loadOsmPk } from './osmPk';
 import type { PkReference } from './refsModel';
 
 const PREFS_KEY = 'roadmeasure.pkPrefs.v1';
@@ -9,6 +10,8 @@ interface Prefs {
   showTicks: boolean;
   showMarkers: boolean;
   tickMinZoom: number;
+  /** Usar os marcos quilométricos do OpenStreetMap (fonte não oficial). */
+  useOsm: boolean;
 }
 function loadPrefs(): Partial<Prefs> {
   try {
@@ -41,6 +44,7 @@ export const usePkStore = create<PkState>((set, get) => ({
   showTicks: prefs.showTicks ?? true,
   showMarkers: prefs.showMarkers ?? true,
   tickMinZoom: prefs.tickMinZoom ?? 14,
+  useOsm: prefs.useOsm ?? true,
   datasets: [],
   refs: [],
   engine: null,
@@ -54,14 +58,15 @@ export const usePkStore = create<PkState>((set, get) => ({
     const run = async () => {
       set({ status: 'loading', error: null });
       try {
-        const [rrn, datasets, markers, axes, refs] = await Promise.all([
+        const [rrn, datasets, markers, axes, refs, osm] = await Promise.all([
           loadRrnData(),
           pkDb.datasets.orderBy('importedAt').toArray(),
           pkDb.markers.toArray(),
           pkDb.axes.toArray(),
           pkDb.refs.toArray(),
+          get().useOsm ? loadOsmPk() : Promise.resolve(null),
         ]);
-        const { engine, report } = PkEngine.build(rrn, datasets, markers, axes, refs);
+        const { engine, report } = PkEngine.build(rrn, datasets, markers, axes, refs, osm);
         set((s) => ({ datasets, refs, engine, report, status: 'ready', version: s.version + 1 }));
       } catch (e) {
         set({ status: 'error', error: (e as Error).message });
@@ -82,10 +87,12 @@ export const usePkStore = create<PkState>((set, get) => ({
   },
 
   setPrefs: (p) => {
+    const osmChanged = p.useOsm !== undefined && p.useOsm !== get().useOsm;
     set(p);
-    const { showTicks, showMarkers, tickMinZoom } = get();
+    if (osmChanged) void get().refresh();
+    const { showTicks, showMarkers, tickMinZoom, useOsm } = get();
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ showTicks, showMarkers, tickMinZoom }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ showTicks, showMarkers, tickMinZoom, useOsm }));
     } catch {
       /* preferências não persistem; sem impacto funcional */
     }

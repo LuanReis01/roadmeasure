@@ -14,6 +14,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/geo && tsc -p apps/web --noEmit",
     "data:rrn": "node scripts/build-rrn.mjs",
+    "data:osm-pk": "node scripts/build-osm-pk.mjs",
     "db:rrn-sql": "node scripts/rrn-to-sql.mjs",
     "test:db": "vitest run db/test"
   },

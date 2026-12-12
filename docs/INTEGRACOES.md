@@ -14,6 +14,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 | 8 | Importação de PK (ficheiros autorizados) | ✅ Ativa (CSV e GeoJSON testados no browser; KML em testes automáticos; Shapefile ZIP ainda sem teste) | 11/12/2026 |
 | 9 | Geolocalização do browser (GPS) | ✅ Implementada — testada com posição simulada; falta teste de campo em telemóvel | 11/12/2026 |
 | 10 | Pacotes de sincronização de referências PK (entre utilizadores) | ✅ Ativa (ficheiro JSON; testada em testes automáticos e no browser) — sem servidor | 11/12/2026 |
+| 11 | OpenStreetMap — marcos quilométricos (`highway=milestone`) | ✅ Ativa (ficheiro estático; **PK não oficial**) — testada no browser (A22, A1) | 12/12/2026 |
 
 ---
 
@@ -54,13 +55,14 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 - **Conteúdo verificado:** 4077 troços; atributos `roadnumber, categoria, distrito, road1–4, estado, gestao, n_vias`; geometria `Polyline` sem valores M.
 - **Não contém PK** nem sentido de quilometragem.
 - **Processamento:** `npm run data:rrn` → `scripts/build-rrn.mjs` descarrega o ZIP, converte PT-TM06 → WGS84 (proj4), simplifica (tolerância ≈ 1,5 m) e gera `apps/web/public/data/rrn.geojson` (12 MB, ~509 mil vértices) e `rrn-index.json` (879 estradas pesquisáveis, sem ramos de ligação).
-- **Também disponível:** "Rede Nacional de Autoestradas 1:10 000" via WFS INSPIRE (ArcGIS Online) — ainda não avaliado.
+- **Também disponível:** "Rede Nacional de Autoestradas 1:10 000" via WFS INSPIRE — **avaliado em 12/12/2026: também não tem PK** (camadas `tn_rn_roadlink`, `road`, `eroad`; sem MarkerPost nem valores M).
+- **Pesquisa de fontes de PK (12/12/2026):** os 5 conjuntos da IP no dados.gov.pt (RRN, RFN, estações, ecopistas, autoestradas) não têm PK; pesquisas por "marcos quilométricos", "ponto quilométrico" e "pk estrada" no dados.gov.pt sem resultados; a ANSR não publica dados com localização. Fonte não oficial adotada: secção 11. Pedido formal à IP: [PEDIDO_IP_PK.md](PEDIDO_IP_PK.md).
 
 ## 6. IPKm
 
 - App móvel da IP que indica o PK a partir do GPS (rede rodoviária e ferroviária sob gestão da IP).
 - **Não foi encontrada API pública, serviço WMS/WFS, nem conjunto de dados de PK em dados.gov.pt.**
-- **Estado do pedido à IP (11/12/2026):** ainda não foi feito — depende do cliente. Pedir: (1) marcos quilométricos georreferenciados (estrada, PK, coordenadas) ou eixos calibrados (com PK inicial/final ou valores M); (2) licença/condições de utilização; (3) periodicidade de atualização. Contacto sugerido: área de dados abertos / SIG da IP (via dados.gov.pt ou geral@infraestruturasdeportugal.pt).
+- **Estado do pedido à IP (12/12/2026):** texto pronto em [PEDIDO_IP_PK.md](PEDIDO_IP_PK.md); envio pelo responsável do projeto. Pedir: (1) marcos quilométricos georreferenciados (estrada, PK, coordenadas) ou eixos calibrados (com PK inicial/final ou valores M); (2) licença/condições de utilização; (3) periodicidade de atualização. Contacto sugerido: área de dados abertos / SIG da IP (via dados.gov.pt ou geral@infraestruturasdeportugal.pt).
 - **Alternativa implementada (Fase 2):** importação de dados autorizados — ver secção 8.
 - **Fluxo adotado (sistema próprio de referências, v0.3.1):** o utilizador consulta a app IPKm **no seu telemóvel**, no local, e regista no RoadMeasure o PK lido + a posição GPS (botão "Registar referência PK"). O RoadMeasure **não comunica com a IPKm**: não há API privada, extração automática, captura de ecrã nem leitura de dados da app. O campo "PK lido em" (IPKm / marco no terreno / outra) documenta a origem da leitura. Ver docs/PK_REFERENCIAS_RELATORIO.md.
 
@@ -120,3 +122,13 @@ Base própria no dispositivo (IndexedDB `roadmeasure-pk` v2, tabelas `refs` e `r
 
 - **Não implementada nesta fase**, por três razões: (a) sem chave de API para testar; (b) os Termos proíbem cache/offline e criação de conteúdo derivado (digitalizar sobre as imagens), o que entra em conflito com medir sobre a imagem; (c) os ortofotomapas DGT são abertos e de melhor resolução em Portugal Continental.
 - **Para ativar no futuro:** chave restringida por *HTTP referrer* (chave de browser, nunca chave de servidor no frontend), variável `VITE_GOOGLE_MAPS_API_KEY`, com Map Tiles API (2D) como nova entrada em `basemaps.ts`, apenas para consulta.
+
+## 11. OpenStreetMap — marcos quilométricos (fonte NÃO OFICIAL)
+
+- **O que é:** nós `highway=milestone` do OpenStreetMap em Portugal, com `ref` (estrada) e `distance` (km). São marcos no terreno registados por voluntários; **não são dados da IP**.
+- **Licença:** ODbL 1.0 — atribuição "© contribuidores OpenStreetMap" (no rodapé do mapa e no painel). A base derivada mantém a ODbL.
+- **Processamento:** `npm run data:osm-pk` → `scripts/build-osm-pk.mjs` faz **uma** consulta à Overpass API e gera `apps/web/public/data/osm-pk.json` (≈ 76 KB). Normaliza `A 1`→`A1`, `N 2`→`EN2`, `R 222`→`ER222`; aceita `12,5`, `12.5 km`, `100+250`; rejeita o resto (contado no ficheiro). Atualização manual (sugestão: mensal). `--input ficheiro.json` reprocessa uma resposta guardada sem rede.
+- **A aplicação nunca consulta a Overpass em funcionamento** — usa só o ficheiro estático (incluído na cache sem rede).
+- **No motor de PK:** os marcos passam pela mesma validação das referências observadas (sequência, duplicados, afastamento ao eixo ≤ 50 m, escala PK/geometria). PK **calculado só entre marcos, nunca extrapolado**; classificado **Não oficial**; rótulo "(não oficial)" nas marcas de 100 m; o cartão de identificação mostra a qualidade do troço e os marcos que o delimitam. As referências observadas e os dados oficiais têm prioridade.
+- **Dados de 12/12/2026:** 1 764 marcos → 1 624 com estrada e PK válidos → 722 usados na calibração; ≈ 1 436 km com PK em 49 estradas (sobretudo A1, A4, A22, A25, A17, A29). Muitos marcos são rejeitados por duplicados (os dois sentidos) ou longe do eixo da RRN.
+- **Desligar:** separador Camadas → "Marcos quilométricos do OpenStreetMap".

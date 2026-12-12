@@ -5,7 +5,7 @@ import ImportDialog from './ImportDialog';
 
 /** Secção do painel lateral: camada de PK, conjuntos de dados e importação. */
 export default function PkPanel() {
-  const { datasets, refs, report, status, error, showTicks, showMarkers, tickMinZoom, setPrefs, setDatasetEnabled, removeDataset } = usePkStore();
+  const { datasets, refs, report, status, error, showTicks, showMarkers, tickMinZoom, useOsm, setPrefs, setDatasetEnabled, removeDataset } = usePkStore();
   const [importing, setImporting] = useState(false);
   const [showWarnings, setShowWarnings] = useState(false);
 
@@ -31,15 +31,34 @@ export default function PkPanel() {
       )}
       <label className="flex cursor-pointer items-start gap-2 rounded px-2 py-1 hover:bg-slate-800">
         <input type="checkbox" checked={showMarkers} onChange={(e) => setPrefs({ showMarkers: e.target.checked })} className="mt-0.5 accent-sky-500" />
-        <span className="text-sm text-slate-100">Referências observadas e marcos importados</span>
+        <span className="text-sm text-slate-100">Referências observadas e marcos (importados e OpenStreetMap)</span>
       </label>
+
+      <div className="mt-2 rounded border border-orange-800/60 px-2 py-1.5">
+        <label className="flex cursor-pointer items-start gap-2">
+          <input type="checkbox" checked={useOsm} onChange={(e) => setPrefs({ useOsm: e.target.checked })} className="mt-0.5 accent-orange-500" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm text-slate-100">Marcos quilométricos do OpenStreetMap</span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+              <QualityBadge quality="nao-oficial" />
+              {useOsm && report?.osm
+                ? `${report.osm.used}/${report.osm.markers} marcos usados · ≈ ${Math.round(report.osm.km).toLocaleString('pt-PT')} km com PK em ${report.osm.roads} estradas`
+                : 'desligado'}
+            </span>
+            <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
+              Dados comunitários lidos dos marcos no terreno (sobretudo autoestradas). PK calculado só entre marcos, nunca extrapolado; as suas referências observadas têm prioridade.
+              {report?.osm?.osmTimestamp && ` Dados de ${new Date(report.osm.osmTimestamp).toLocaleDateString('pt-PT')}.`} © contribuidores OpenStreetMap (ODbL).
+            </span>
+          </span>
+        </label>
+      </div>
 
       <div className="mt-2 space-y-1">
         {status === 'loading' && <p className="px-2 text-xs text-slate-400">A preparar dados de PK…</p>}
         {status === 'error' && <p className="px-2 text-xs text-red-400">{error}</p>}
-        {datasets.length === 0 && refs.length === 0 && status !== 'loading' && (
+        {datasets.length === 0 && refs.length === 0 && !(useOsm && report?.osm) && status !== 'loading' && (
           <p className="rounded border border-amber-700/60 bg-amber-950/40 px-2 py-1.5 text-[11px] leading-snug text-amber-200">
-            Sem dados de PK. Os dados abertos da IP não incluem PK. Registe referências observadas (botão "Registar referência PK", separador PK) ou importe dados autorizados.
+            Sem dados de PK. Os dados abertos da IP não incluem PK. Registe referências observadas (botão PK na barra do mapa), ative os marcos do OpenStreetMap ou importe dados autorizados.
           </p>
         )}
         {refs.length > 0 && (

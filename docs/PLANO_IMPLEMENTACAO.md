@@ -261,3 +261,21 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 **Testes**: 244/244 (+12: caminho pela estrada — curva, mudança de estrada, cruzamento a meio de linha, rotunda, "T", extremos próximos, fora da rede, sem ligação, pontos coincidentes; decisão do que gravar — linha pela estrada vs reta com aviso). Verificado com a RRN real (ex.: EN13 8,1 km em reta → 8,3 km pela estrada) e no navegador em 375×812 e 768×1024, sem erros na consola.
 
 **Pendente**: confirmar no telemóvel/tablet (GUIA_TESTES 6.0b–6.0e).
+
+## 16. Registo — PK nas estradas: marcos do OpenStreetMap (não oficial) → v0.10.0 (2026-12-12)
+
+**Pedido**: fazer os PK aparecerem nas estradas; procurar ferramentas e aplicações com PK georreferenciados.
+
+**Pesquisa** (detalhe em INTEGRACOES §5, §6 e §11): nenhum dado aberto oficial tem PK (5 conjuntos da IP no dados.gov.pt, WFS INSPIRE de autoestradas, ANSR); o IPKm não tem API (sem scraping). A única fonte aberta com PK georreferenciados é o OpenStreetMap (`highway=milestone`, ODbL), adotada como **não oficial**. Pedido formal à IP redigido: `docs/PEDIDO_IP_PK.md` (envio pelo responsável).
+
+**Feito**
+- `scripts/build-osm-pk.mjs` (`npm run data:osm-pk`): uma consulta Overpass → `apps/web/public/data/osm-pk.json` (76 KB, 1 624 marcos). A aplicação nunca consulta a Overpass.
+- Motor de PK: nova fonte calibrada com `calibrateReferences` (mesma validação das referências observadas; classificação `nao-oficial`; sem extrapolação). Prioridade: oficial > observado > manual > não oficial.
+- Mapa: marcas de 100 m com "(não oficial)", atribuição ODbL no rodapé; cartão com "Interpolado entre marcos do OpenStreetMap (não oficial, aproximado)", qualidade do troço e marcos que o delimitam; opção para ligar/desligar (Camadas → PK), guardada como preferência.
+- Resultado com dados reais: 722 marcos usados, ≈ 1 436 km com PK em 49 estradas (A1, A4, A22, A25, A17, A29…).
+
+**Testes**: 249/249 (+5: normalização das tags OSM, classificação não oficial e fonte, troço e qualidade, sem extrapolação, prioridade das referências observadas, fonte desligada). Verificado no navegador: A22 16+300 e pesquisa "A1 100+250".
+
+**Limitações**: cobertura sobretudo em autoestradas; troços longos entre marcos (ex.: A1 61+100–199+000) aparecem como "Razoável"; marcos rejeitados (duplicados nos dois sentidos, longe do eixo da RRN) não entram.
+
+**Pendente**: resposta da IP; atualizar `osm-pk.json` periodicamente; confirmar no telemóvel (GUIA_TESTES 3.5–3.6).
