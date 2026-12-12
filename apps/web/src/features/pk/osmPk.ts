@@ -30,6 +30,21 @@ export function loadOsmPk(): Promise<OsmPkData | null> {
   return promise;
 }
 
+/** Diferença de PK (m) até à qual uma referência observada substitui o marco OSM da mesma estrada (o "mesmo quilómetro"). */
+export const OSM_REPLACE_PK = 500;
+
+/**
+ * Junta as referências observadas (registadas à mão) aos marcos do OpenStreetMap: cada referência
+ * observada SUBSTITUI os marcos OSM da mesma estrada com PK a menos de `OSM_REPLACE_PK` m, e
+ * acrescenta-se aos restantes. Assim, uma única referência corrige ou prolonga o troço OSM;
+ * duas ou mais formam ainda o seu próprio troço "observado", com prioridade.
+ */
+export function mergeObservedIntoOsm(osmRefs: ObservedRef[], observed: ObservedRef[]): { refs: ObservedRef[]; replaced: number } {
+  const active = observed.filter((r) => r.status !== 'rejeitada');
+  const kept = osmRefs.filter((o) => !active.some((r) => r.road === o.road && Math.abs(r.pk - o.pk) < OSM_REPLACE_PK));
+  return { refs: [...kept, ...active], replaced: osmRefs.length - kept.length };
+}
+
 /** Converte os marcos em referências para o motor de calibração (validação de sequência, duplicados, escala). */
 export function osmToRefs(d: OsmPkData): ObservedRef[] {
   return d.markers.map(([lon, lat, road, pk, id]) => ({

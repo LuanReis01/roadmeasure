@@ -279,3 +279,4 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 **Limitações**: cobertura sobretudo em autoestradas; troços longos entre marcos (ex.: A1 61+100–199+000) aparecem como "Razoável"; marcos rejeitados (duplicados nos dois sentidos, longe do eixo da RRN) não entram.
 
 **Pendente**: resposta da IP; atualizar `osm-pk.json` periodicamente; confirmar no telemóvel (GUIA_TESTES 3.5–3.6).
+**Atualização v0.10.1 (2026-12-12)** — pedido: "manter a opção de adicionar PK manualmente; basta atualizar um PK e a ferramenta recalcula todos os possíveis". As referências registadas (botão PK, já existente) entram também na calibração dos marcos OSM: uma única referência substitui o marco OSM do mesmo quilómetro (< 500 m de PK) e prolonga o troço até ela, sem extrapolar. O cartão indica quando o troço termina numa referência registada (◆). Os marcos OSM não são editados. Testes: 252/252 (+3: prolongar, corrigir, referência rejeitada ignorada).

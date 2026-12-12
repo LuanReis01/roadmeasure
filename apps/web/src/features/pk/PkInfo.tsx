@@ -46,7 +46,7 @@ export function PkBlock({ ident }: { ident: Identification | null }) {
           : cov.used < 2
             ? `${cov.refs} referência(s) registada(s), ${cov.used} utilizável(is).`
             : 'este troço não está entre referências compatíveis.'}{' '}
-        São precisas pelo menos 2 referências observadas válidas na mesma estrada.
+        São precisas pelo menos 2 referências na mesma estrada — as registadas por si ou, com a camada OpenStreetMap ligada, 1 registada junto a um marco OSM já basta.
       </p>
     );
   }
@@ -97,7 +97,15 @@ export function PkBlock({ ident }: { ident: Identification | null }) {
             </dd>
             <dt className="text-slate-400">Entre marcos</dt>
             <dd className="text-slate-100">
-              {formatPk(Math.min(ident.span.fromPk, ident.span.toPk))} e {formatPk(Math.max(ident.span.fromPk, ident.span.toPk))} ({(ident.span.length / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} km)
+              {(() => {
+                const s = ident.span;
+                const ends = [
+                  { pk: s.fromPk, obs: s.fromObserved },
+                  { pk: s.toPk, obs: s.toObserved },
+                ].sort((a, b) => a.pk - b.pk);
+                const fmt = (e: { pk: number; obs: boolean }) => (e.obs ? `◆ ${formatPk(e.pk)} (referência registada)` : `${formatPk(e.pk)} (OSM)`);
+                return `${fmt(ends[0])} e ${fmt(ends[1])} · ${(s.length / 1000).toLocaleString('pt-PT', { maximumFractionDigits: 1 })} km`;
+              })()}
             </dd>
           </>
         )}

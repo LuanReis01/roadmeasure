@@ -46,7 +46,8 @@ export default function PkPanel() {
                 : 'desligado'}
             </span>
             <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
-              Dados comunitários lidos dos marcos no terreno (sobretudo autoestradas). PK calculado só entre marcos, nunca extrapolado; as suas referências observadas têm prioridade.
+              Dados comunitários lidos dos marcos no terreno (sobretudo autoestradas). PK calculado só entre marcos, nunca extrapolado. Basta registar um PK (botão PK) para a ferramenta recalcular os troços à volta: substitui o marco OSM do mesmo quilómetro e prolonga a cobertura.
+              {useOsm && report?.osm && report.osm.observedUsed > 0 && ` Neste momento: ${report.osm.observedUsed} referência(s) sua(s) em uso, ${report.osm.replaced} marco(s) OSM substituído(s).`}
               {report?.osm?.osmTimestamp && ` Dados de ${new Date(report.osm.osmTimestamp).toLocaleDateString('pt-PT')}.`} © contribuidores OpenStreetMap (ODbL).
             </span>
           </span>

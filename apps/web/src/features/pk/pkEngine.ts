@@ -26,7 +26,7 @@ import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { PkAxisRow, PkDataset, PkMarkerRow } from './db';
 import type { RrnData, RrnProps } from './rrnData';
 import { toObserved, type PkReference } from './refsModel';
-import { OSM_SOURCE_ID, OSM_SOURCE_NAME, osmToRefs, type OsmPkData } from './osmPk';
+import { OSM_SOURCE_ID, OSM_SOURCE_NAME, mergeObservedIntoOsm, osmToRefs, type OsmPkData } from './osmPk';
 
 /** Prioridade quando há várias fontes no mesmo local. */
 /** Distância máxima (m) entre faixas de rodagem separadas da mesma estrada. */
@@ -69,7 +69,7 @@ export interface Identification {
   /** Detalhes do cálculo quando o PK vem de referências observadas. */
   calc: CalcInfo | null;
   /** Troço entre marcos de fonte externa (ex.: OpenStreetMap): qualidade e PK dos marcos que o delimitam. */
-  span: { quality: CalibQuality; fromPk: number; toPk: number; length: number } | null;
+  span: { quality: CalibQuality; fromPk: number; toPk: number; length: number; fromObserved: boolean; toObserved: boolean } | null;
   /** O ponto está num eixo com referências, mas fora do intervalo calibrado. */
   outside: { road: string; ranges: string[]; distance: number } | null;
 }
@@ -80,7 +80,17 @@ export interface BuildReport {
   markersUsed: number;
   markersTotal: number;
   /** Marcos do OpenStreetMap (fonte não oficial), se ativa. */
-  osm: { markers: number; used: number; roads: number; km: number; osmTimestamp: string | null } | null;
+  osm: {
+    markers: number;
+    used: number;
+    /** Referências observadas que entraram nos troços OSM. */
+    observedUsed: number;
+    /** Marcos OSM substituídos por referências observadas próximas. */
+    replaced: number;
+    roads: number;
+    km: number;
+    osmTimestamp: string | null;
+  } | null;
 }
 
 type RouteMeta = { run: CalibRun | null; source: 'refs' | 'osm' | 'import' };
@@ -131,10 +141,14 @@ export class PkEngine {
     const engineMarkers: PkEngine['markers'] = [];
 
     // 2) marcos do OpenStreetMap — não oficial; mesma validação das referências observadas
-    //    (sequência, duplicados, escala PK/geometria, sem extrapolação)
+    //    (sequência, duplicados, escala PK/geometria, sem extrapolação). As referências observadas
+    //    válidas entram também aqui e substituem os marcos OSM próximos (atualização manual).
     let osmReport: BuildReport['osm'] = null;
     if (osm) {
-      const osmCalib = calibrateReferences(rrn.roadLines, osmToRefs(osm), { sourceName: OSM_SOURCE_NAME, quality: 'nao-oficial', sourceId: OSM_SOURCE_ID });
+      const badRefs = new Set(refCalib.issues.filter((i) => i.severity === 'erro').map((i) => i.refId));
+      const observed = refs.filter((r) => !badRefs.has(r.id)).map(toObserved);
+      const merged = mergeObservedIntoOsm(osmToRefs(osm), observed);
+      const osmCalib = calibrateReferences(rrn.roadLines, merged.refs, { sourceName: OSM_SOURCE_NAME, quality: 'nao-oficial', sourceId: OSM_SOURCE_ID });
       for (const run of osmCalib.runs) {
         routes.push(run.route);
         runs.push({ run, source: 'osm' });
@@ -144,7 +158,9 @@ export class PkEngine {
       const cov = osmCalib.coverage.filter((c) => c.calibrated > 0);
       osmReport = {
         markers: osm.markers.length,
-        used: osmCalib.used.size,
+        used: [...osmCalib.used].filter((id) => id.startsWith('osm:')).length,
+        observedUsed: [...osmCalib.used].filter((id) => !id.startsWith('osm:')).length,
+        replaced: merged.replaced,
         roads: cov.length,
         km: cov.reduce((s, c) => s + c.calibrated, 0) / 1000,
         osmTimestamp: osm.osmTimestamp,
@@ -255,7 +271,14 @@ export class PkEngine {
     const along = r.route.project(p).along;
     const seg = m.run.segments.find((s) => along >= s.alongFrom - 1e-6 && along <= s.alongTo + 1e-6) ?? m.run.segments[0];
     const pkAt = (a: number) => r.locate(r.route.pointAt(a)).pk;
-    return { quality: seg.quality, fromPk: pkAt(seg.alongFrom), toPk: pkAt(seg.alongTo), length: seg.alongTo - seg.alongFrom };
+    return {
+      quality: seg.quality,
+      fromPk: pkAt(seg.alongFrom),
+      toPk: pkAt(seg.alongTo),
+      length: seg.alongTo - seg.alongFrom,
+      fromObserved: !seg.fromRef.startsWith('osm:'),
+      toObserved: !seg.toRef.startsWith('osm:'),
+    };
   }
 
   /** Localização do PK `pk` (m) na estrada `road`. */

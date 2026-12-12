@@ -91,6 +91,32 @@ describe('marcos quilométricos do OpenStreetMap (fonte não oficial)', () => {
     expect(engine.identify(at(2200), 30).pk!.quality).toBe('nao-oficial');
   });
 
+  it('1 referência registada à mão prolonga o troço OSM (sem extrapolar além dela)', () => {
+    // marcos OSM até ao km 5 da estrada; referência registada no km 7 (PK 17+000)
+    const { engine, report } = PkEngine.build(rrn, [], [], [], [ref('r1', 7000, 17_000)], osm);
+    const id = engine.identify(at(6000), 30);
+    expect(id.pk!.quality).toBe('nao-oficial');
+    expect(id.pk!.pk).toBeCloseTo(16_000, -1);
+    expect(id.span!.toObserved || id.span!.fromObserved).toBe(true);
+    expect(report.osm).toMatchObject({ observedUsed: 1, replaced: 0 });
+    expect(engine.identify(at(8000), 30).pk).toBeNull(); // além da referência: nada
+  });
+
+  it('1 referência registada à mão corrige os marcos OSM próximos (substitui-os)', () => {
+    // OSM diz 13+000 no km 3; a referência registada diz 13+050
+    const { engine, report } = PkEngine.build(rrn, [], [], [], [ref('r1', 3000, 13_050)], osm);
+    expect(report.osm!.replaced).toBe(1); // só o marco 13+000 (mesmo quilómetro, < 500 m de PK)
+    expect(engine.identify(at(3000), 30).pk!.pk).toBeCloseTo(13_050, -1);
+    expect(engine.identify(at(2500), 30).pk!.pk).toBeCloseTo(12_525, -1);
+  });
+
+  it('referência rejeitada não altera os marcos OSM', () => {
+    const r = { ...ref('r1', 3000, 13_050), status: 'rejeitada' as const };
+    const { engine, report } = PkEngine.build(rrn, [], [], [], [r], osm);
+    expect(report.osm).toMatchObject({ replaced: 0, observedUsed: 0 });
+    expect(engine.identify(at(3000), 30).pk!.pk).toBeCloseTo(13_000, -1);
+  });
+
   it('desligado (null): nenhum PK desta fonte', () => {
     const { engine, report } = PkEngine.build(rrn, [], [], [], [], null);
     expect(engine.identify(at(3500), 30).pk).toBeNull();

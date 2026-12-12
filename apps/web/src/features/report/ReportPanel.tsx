@@ -7,7 +7,7 @@ import { useSyncStore } from '../sync/syncStore';
 import { loadRrnData } from '../pk/rrnData';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
 
-export const APP_VERSION = 'v0.10.0';
+export const APP_VERSION = 'v0.10.1';
 const KINDS: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
 function download(bytes: Uint8Array, name: string, type: string) {

@@ -1,6 +1,6 @@
 # RoadMeasure — Guia de testes passo a passo
 
-Data: 2026-12-12 · Versão da aplicação: **v0.10.0**
+Data: 2026-12-12 · Versão da aplicação: **v0.10.1**
 
 Este guia cobre tudo o que ficou "para testar no fim": contas reais, sincronização, partilha de projetos, percursos GPS na base central, uso sem rede e relatórios. Para cada passo: **o que fazer** → **o que deve acontecer**. Se algo não corresponder, anote o número do passo, o que viu (captura de ecrã) e a hora.
 
@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.10.0 · relatórios"**, "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.10.1 · relatórios"**, "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.10.0 · relatórios
 npm test
 ```
 
-→ **249 testes aprovados, 0 falhados** (≈ 30 s).
+→ **252 testes aprovados, 0 falhados** (≈ 30 s).
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -86,6 +86,7 @@ Correr cada ficheiro **uma só vez**. Se preferir, posso fazê-lo consigo no nav
 | 3.2 | Sincronizar; abrir a referência | Estado "sincronizada" |
 | 3.3 | Registar 2 referências na mesma estrada e passar o rato entre elas | Barra inferior mostra "PK … (calc.)" — calculado; fora do intervalo entre referências não aparece valor (sem extrapolação) |
 | 3.5 | Separador **Camadas** → "Marcos quilométricos do OpenStreetMap" ligado; pesquisar `A22 16+300` | Marcas laranja com "(não oficial)"; o cartão diz "Interpolado entre marcos do OpenStreetMap (não oficial, aproximado)", qualidade do troço e marcos que o delimitam. Rodapé do mapa: "Marcos PK © contribuidores OpenStreetMap (ODbL)" |
+| 3.5b | Numa autoestrada com marcas OSM, registar **1** referência PK num marco real que esteja além do último marco OSM (ou que corrija um) | Sem mais nada a fazer, as marcas passam a chegar até à referência; o cartão mostra "◆ … (referência registada)" como limite do troço |
 | 3.6 | Desligar "Marcos quilométricos do OpenStreetMap" | As marcas da A22 desaparecem (sem outras fontes nessa estrada) |
 | 3.4 | As referências "TESTE" antigas deste navegador (de testes anteriores) | Só são enviadas se carregar **Enviar referências antigas** — não as envie se não quiser |
 
