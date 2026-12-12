@@ -97,13 +97,14 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 | Etapa 3a — Modelo local uniforme | **≈ 80 %** — medições v2 feitas; PK v3 (fila de envio das referências) adiada para a Etapa 6 |
 | Etapa 7 — Medição por pontos + percurso GPS | **≈ 85 %** — falta o teste de campo (telemóvel, HTTPS) e afinar os limites dos filtros |
 | Etapa 3b — Base central (SQL, RLS, sincronização) | **≈ 95 %** — instalada e verificada no Supabase real (2026-12-12); falta importar a RRN |
-| Etapa 5 — Utilizadores e projetos | **≈ 80 %** — entrada, projetos, projeto ativo, partilha por email (dono/editor/leitor); 0004 aplicada e verificada no Supabase (2026-12-12); falta o teste real com contas |
+| Etapa 4 — Persistência central (cópias) | **≈ 70 %** — cópia diária + restauro verificado automaticamente (ensaio no CI aprovado), pedido diário contra a pausa; falta o dono do repositório definir 2 segredos para a cópia real ([COPIAS_SEGURANCA.md](COPIAS_SEGURANCA.md)) |
+| Etapa 5 — Utilizadores e projetos | **≈ 85 %** — entrada, projetos, projeto ativo, mudar o nome, eliminar/repor, partilha por email (dono/editor/leitor); 0004 aplicada e verificada no Supabase (2026-12-12); falta o teste real com contas |
 | Etapa 6 — Sincronização | **≈ 90 %** — medições, referências PK e percursos GPS completos (posições no Storage), com conflitos sem sobreposição; 0004/0005 aplicadas e verificadas; falta o teste real com contas |
 | Etapa 8 — Cartografia e uso sem rede | **≈ 75 %** — aplicação instalável e a abrir sem rede (verificado no navegador), RRN no dispositivo, mapa/imagem já vistos guardados com limite, atualizações com aviso; publicada em HTTPS (§13); falta teste no telemóvel e mosaicos próprios (PMTiles, avaliação) |
 | Etapa 10 — Publicação HTTPS | **≈ 80 %** — GitHub Pages (gratuito) em vez do Cloudflare Pages: https://luanreis01.github.io/roadmeasure/, publicada automaticamente com testes a cada envio; falta o teste no telemóvel |
 | Etapa 9 — Relatórios PDF e Excel | **≈ 85 %** — PDF e Excel gerados no dispositivo (também sem rede), com identificação, totais por tipo/estrada, mapa e notas; falta validar o modelo com o cliente e as áreas por tipo de sinalização (depende do catálogo) |
-| Conclusão global do RoadMeasure (âmbito novo) | **≈ 83 %** (ver §6 a §14) |
-| Testes | 231 executados, 231 aprovados, 0 falhados (também na compilação automática do GitHub) · guia de testes manuais: [GUIA_TESTES.md](GUIA_TESTES.md) |
+| Conclusão global do RoadMeasure (âmbito novo) | **≈ 86 %** (ver §6 a §17; o que falta depende sobretudo de testes de campo e de decisões/dados do cliente — ver [ENTREGA.md](ENTREGA.md)) |
+| Testes | 254 executados, 254 aprovados, 0 falhados (também na compilação automática do GitHub) · guia de testes manuais: [GUIA_TESTES.md](GUIA_TESTES.md) |
 
 ## 6. Registo — Etapas 3a e 7 (2026-12-12)
 
@@ -280,3 +281,17 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 
 **Pendente**: resposta da IP; atualizar `osm-pk.json` periodicamente; confirmar no telemóvel (GUIA_TESTES 3.5–3.6).
 **Atualização v0.10.1 (2026-12-12)** — pedido: "manter a opção de adicionar PK manualmente; basta atualizar um PK e a ferramenta recalcula todos os possíveis". As referências registadas (botão PK, já existente) entram também na calibração dos marcos OSM: uma única referência substitui o marco OSM do mesmo quilómetro (< 500 m de PK) e prolonga o troço até ela, sem extrapolar. O cartão indica quando o troço termina numa referência registada (◆). Os marcos OSM não são editados. Testes: 252/252 (+3: prolongar, corrigir, referência rejeitada ignorada).
+## 17. Registo — Fecho desta fase → v0.11.0 (2026-12-12)
+
+**Pedido**: "vou adicionar o PK quando estiver em campo; por agora, finalize o projeto". Fechado tudo o que não depende de testes de campo nem de decisões/dados do cliente.
+
+**Feito**
+- **Mudar o nome de projetos** (Etapa 5): botão "Nome" na lista de projetos. Só o dono (ou qualquer um se o projeto só existe no dispositivo); o "Projeto local" mantém o nome. Chega aos outros membros na sincronização (sem migração: usa o `sync_push` existente).
+- **Cópias de segurança** (Etapa 4): `.github/workflows/backup.yml` + `db/backup/` — ensaio diário de cópia e restauro numa base vazia com comparação de contagens (**aprovado no GitHub Actions**: 18 tabelas, contagens iguais); pedido diário contra a pausa do Supabase (testado: 200); cópia real cifrada (AES-256, 30 dias) que se ativa com 2 segredos. Ver [COPIAS_SEGURANCA.md](COPIAS_SEGURANCA.md).
+- **Documento de entrega**: [ENTREGA.md](ENTREGA.md) — o que está feito, como usar no terreno, manutenção e o que falta (com quem decide).
+
+**Testes**: 254/254 (+2: mudar o nome com RLS real; dados de ensaio da cópia). Ensaio de restauro aprovado no CI.
+
+**Recálculo da percentagem**: Etapa 4 0 → 70 %; Etapa 5 80 → 85 %. Total ≈ 86 %.
+
+**Pendente**: ver ENTREGA.md §4.

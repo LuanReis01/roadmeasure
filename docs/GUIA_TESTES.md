@@ -1,6 +1,6 @@
 # RoadMeasure — Guia de testes passo a passo
 
-Data: 2026-12-12 · Versão da aplicação: **v0.10.1**
+Data: 2026-12-12 · Versão da aplicação: **v0.11.0**
 
 Este guia cobre tudo o que ficou "para testar no fim": contas reais, sincronização, partilha de projetos, percursos GPS na base central, uso sem rede e relatórios. Para cada passo: **o que fazer** → **o que deve acontecer**. Se algo não corresponder, anote o número do passo, o que viu (captura de ecrã) e a hora.
 
@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.10.1 · relatórios"**, "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.11.0 · relatórios"**, "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.10.1 · relatórios
 npm test
 ```
 
-→ **252 testes aprovados, 0 falhados** (≈ 30 s).
+→ **254 testes aprovados, 0 falhados** (≈ 30 s).
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -76,6 +76,7 @@ Correr cada ficheiro **uma só vez**. Se preferir, posso fazê-lo consigo no nav
 | 2.4 | Conta B: escolher "Teste guia" e criar uma **Linha** | Sincroniza; na conta A, após sincronizar, a linha de B aparece com autor B |
 | 2.5 | **Conflito**: com as duas contas abertas, alterar o nome da MESMA medição em A e em B, cada uma antes de sincronizar a outra | A segunda a sincronizar vê **Conflito** no painel de sincronização, com **Manter a deste dispositivo** ou **Usar a do servidor**. Nada é sobreposto sem decisão |
 | 2.6 | Conta A: em Partilhar, mudar B para **Só leitura** | Em B (após sincronizar): o projeto mostra "só leitura"; ao tentar guardar uma medição aparece "… é só de leitura para si" |
+| 2.6b | Conta A: botão do projeto → **Nome** em "Teste guia" → "Teste guia 2" | Muda logo em A; em B aparece o novo nome depois de sincronizar. Em B (editor) o botão **Nome** não aparece |
 | 2.7 | Conta A: **remover** B do projeto | Em B: o projeto fica marcado como sem acesso; os dados locais ficam, mas nada é enviado nem recebido |
 
 ## Parte 3 — Referências PK
