@@ -1,0 +1,239 @@
+/**
+ * Estado da ligação à base central. Sem configuração (VITE_SUPABASE_*) a aplicação fica em modo local.
+ * Sincroniza ao entrar, ao voltar a ter rede, a cada 2 minutos e pouco depois de cada alteração local.
+ */
+import { create } from 'zustand';
+import { measureDb, type LocalProject } from '../measure/db';
+import { useMeasureStore } from '../measure/measureStore';
+import { activeProjectId, createProject, listProjects, setActiveProjectId } from '../measure/projects';
+import { pkDb } from '../pk/db';
+import { setUserName, userName } from '../pk/identity';
+import { usePkStore } from '../pk/pkStore';
+import { allowOldRefs, retryRef } from './refSync';
+import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
+import { conflicts, publishProject, resolveKeepMine, resolveUseServer, syncCounts, syncOnce, type SyncReport } from './syncEngine';
+
+export type SyncStatus = 'local' | 'sem-sessao' | 'a-sincronizar' | 'sincronizado' | 'pendente' | 'erro';
+
+export interface RefusedItem {
+  key: string;
+  kind: 'medição' | 'percurso' | 'referência PK';
+  name: string;
+  message: string;
+  /** referências: id para "tentar de novo" */
+  refId?: string;
+}
+
+interface SyncState {
+  configured: boolean;
+  user: { id: string; email: string } | null;
+  status: SyncStatus;
+  busy: boolean;
+  online: boolean;
+  last: SyncReport | null;
+  lastError: string | null;
+  counts: Awaited<ReturnType<typeof syncCounts>>;
+  conflictList: Awaited<ReturnType<typeof conflicts>>;
+  refusedList: RefusedItem[];
+  /** projetos locais e projeto ativo */
+  projects: LocalProject[];
+  activeProject: string;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+  syncNow(): Promise<void>;
+  refreshCounts(): Promise<void>;
+  keepMine(seq: number): Promise<void>;
+  useServer(seq: number): Promise<void>;
+  sendOldRefs(): Promise<void>;
+  retryRef(id: string): Promise<void>;
+  loadProjects(): Promise<void>;
+  setActive(id: string): Promise<void>;
+  newProject(name: string): Promise<void>;
+  members(projectId: string): Promise<Member[]>;
+  addMember(projectId: string, email: string, role: Exclude<Role, 'dono'>): Promise<void>;
+  setMemberRole(projectId: string, userId: string, role: Exclude<Role, 'dono'>): Promise<void>;
+  removeMember(projectId: string, userId: string): Promise<void>;
+}
+
+const cfg = remoteConfig();
+const remote = cfg ? new SupabaseRemote(cfg) : null;
+
+function statusOf(s: Pick<SyncState, 'configured' | 'user' | 'counts' | 'lastError'>): SyncStatus {
+  if (!s.configured) return 'local';
+  if (!s.user) return 'sem-sessao';
+  if (s.lastError) return 'erro';
+  const c = s.counts;
+  return c.pending + c.conflicts + c.refused + c.refConflicts > 0 ? 'pendente' : 'sincronizado';
+}
+
+function needRemote() {
+  if (!remote || !useSyncStore.getState().user) throw new Error('Entre na base central para gerir a partilha.');
+  return remote;
+}
+
+/** Id do projeto na base central (cria-o primeiro, se ainda só existir neste dispositivo). */
+async function remoteIdOf(projectId: string) {
+  return publishProject(needRemote(), projectId);
+}
+
+export const useSyncStore = create<SyncState>((set, get) => ({
+  configured: !!remote,
+  user: remote?.user ?? null,
+  status: 'local',
+  busy: false,
+  online: typeof navigator === 'undefined' ? true : navigator.onLine,
+  last: null,
+  lastError: null,
+  counts: { pending: 0, conflicts: 0, refused: 0, refConflicts: 0, refsWaiting: 0 },
+  conflictList: [],
+  refusedList: [],
+  projects: [],
+  activeProject: activeProjectId(),
+
+  async refreshCounts() {
+    const uid = get().user?.id ?? null;
+    const [counts, conflictList, ops, refs] = await Promise.all([syncCounts(uid), conflicts(), measureDb.outbox.toArray(), pkDb.refs.toArray()]);
+    const refusedOps = ops.filter((o) => o.error && !o.conflict);
+    const refusedList: RefusedItem[] = await Promise.all(
+      refusedOps.map(async (o) => ({
+        key: `op-${o.seq}`,
+        kind: o.entity === 'track' ? ('percurso' as const) : ('medição' as const),
+        name: (o.entity === 'track' ? (await measureDb.tracks.get(o.entityId))?.name : (await measureDb.measurements.get(o.entityId))?.name) ?? o.entityId,
+        message: o.error!.message,
+      })),
+    );
+    for (const r of refs) {
+      if (r.syncError && r.syncError.rev === r.rev) refusedList.push({ key: `ref-${r.id}`, kind: 'referência PK', name: `${r.road} PK ${(r.pk / 1000).toFixed(3).replace('.', '+')}`, message: r.syncError.message, refId: r.id });
+    }
+    set({ counts, conflictList, refusedList });
+    set({ status: get().busy ? 'a-sincronizar' : statusOf(get()) });
+  },
+
+  async signIn(email, password) {
+    if (!remote) throw new Error('Base central não configurada.');
+    const s = await remote.signIn(email, password);
+    if (!userName()) setUserName(s.user.email.split('@')[0]);
+    set({ user: s.user, lastError: null });
+    await get().syncNow();
+  },
+
+  async signOut() {
+    await remote?.signOut();
+    set({ user: null, last: null, lastError: null });
+    await get().refreshCounts();
+  },
+
+  async syncNow() {
+    const { user, busy } = get();
+    if (!remote || !user || busy) return;
+    set({ busy: true, status: 'a-sincronizar' });
+    try {
+      const last = await syncOnce(remote, user.id);
+      set({ last, lastError: null });
+      if (last.received || last.conflicts || last.projectsAdded) await useMeasureStore.getState().load();
+      if (last.refs.received || last.refs.conflicts || last.refs.applied) await usePkStore.getState().refresh();
+    } catch (e) {
+      const msg = (e as Error).message;
+      set({ lastError: navigator.onLine ? msg : 'Sem rede — as alterações ficam guardadas neste dispositivo.', user: remote.user });
+    } finally {
+      set({ busy: false });
+      await get().loadProjects();
+      await get().refreshCounts();
+    }
+  },
+
+  async keepMine(seq) {
+    await resolveKeepMine(seq);
+    await useMeasureStore.getState().load();
+    await get().syncNow();
+    await get().refreshCounts();
+  },
+
+  async useServer(seq) {
+    await resolveUseServer(seq);
+    await useMeasureStore.getState().load();
+    await get().refreshCounts();
+  },
+
+  async sendOldRefs() {
+    const u = get().user;
+    if (!u) return;
+    allowOldRefs(u.id);
+    await get().syncNow();
+  },
+
+  async retryRef(id) {
+    await retryRef(id);
+    await get().syncNow();
+  },
+
+  async loadProjects() {
+    const projects = await listProjects();
+    let active = activeProjectId();
+    if (!projects.some((p) => p.id === active)) active = projects[0]?.id ?? active;
+    set({ projects, activeProject: active });
+  },
+
+  async setActive(id) {
+    setActiveProjectId(id);
+    set({ activeProject: id });
+    useMeasureStore.getState().select(null);
+    await useMeasureStore.getState().load();
+  },
+
+  async newProject(name) {
+    const p = await createProject(name);
+    await get().loadProjects();
+    await get().setActive(p.id);
+    void get().syncNow();
+  },
+
+  async members(projectId) {
+    const p = await measureDb.projects.get(projectId);
+    if (!p?.remoteId) return [];
+    return needRemote().members(p.remoteId);
+  },
+
+  async addMember(projectId, email, role) {
+    await needRemote().addMember(await remoteIdOf(projectId), email, role);
+    await get().loadProjects();
+  },
+
+  async setMemberRole(projectId, userId, role) {
+    await needRemote().setMemberRole(await remoteIdOf(projectId), userId, role);
+  },
+
+  async removeMember(projectId, userId) {
+    await needRemote().removeMember(await remoteIdOf(projectId), userId);
+  },
+}));
+
+let started = false;
+/** Arranque: contagens, sincronização automática e reação a alterações locais. */
+export function startSync() {
+  if (started) return;
+  started = true;
+  const st = useSyncStore.getState;
+  void st().loadProjects();
+  void st().refreshCounts();
+  if (!remote) return;
+  void st().syncNow();
+  window.addEventListener('online', () => {
+    useSyncStore.setState({ online: true });
+    void st().syncNow();
+  });
+  window.addEventListener('offline', () => useSyncStore.setState({ online: false }));
+  setInterval(() => void st().syncNow(), 120_000);
+  // alterações locais: sincroniza ~5 s depois da última
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      void st().refreshCounts();
+      void st().syncNow();
+    }, 5000);
+  };
+  measureDb.outbox.hook('creating', soon);
+  pkDb.refs.hook('creating', soon);
+  pkDb.refs.hook('updating', soon);
+}

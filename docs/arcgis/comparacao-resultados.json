@@ -1,0 +1,655 @@
+{
+ "geradoEm": "2026-12-12T19:26:39.044Z",
+ "estrutura": [
+  {
+   "road": "A1",
+   "parts": 64,
+   "rings": 0,
+   "chains": 2,
+   "primaryAxes": 1,
+   "twinAxes": 1,
+   "longestKm": 302.77940310185005,
+   "totalKm": 302.77940310185005
+  },
+  {
+   "road": "A25",
+   "parts": 33,
+   "rings": 0,
+   "chains": 2,
+   "primaryAxes": 1,
+   "twinAxes": 1,
+   "longestKm": 198.62884055061315,
+   "totalKm": 198.62884055061315
+  },
+  {
+   "road": "IC2",
+   "parts": 198,
+   "rings": 23,
+   "chains": 94,
+   "primaryAxes": 66,
+   "twinAxes": 28,
+   "longestKm": 30.036182890352315,
+   "totalKm": 297.5926139841322
+  },
+  {
+   "road": "EN1",
+   "parts": 373,
+   "rings": 29,
+   "chains": 193,
+   "primaryAxes": 119,
+   "twinAxes": 74,
+   "longestKm": 11.990754639264452,
+   "totalKm": 154.30901940675727
+  },
+  {
+   "road": "EN10",
+   "parts": 258,
+   "rings": 33,
+   "chains": 150,
+   "primaryAxes": 86,
+   "twinAxes": 64,
+   "longestKm": 17.933518659010794,
+   "totalKm": 154.09489853976692
+  },
+  {
+   "road": "EN125",
+   "parts": 245,
+   "rings": 34,
+   "chains": 159,
+   "primaryAxes": 80,
+   "twinAxes": 79,
+   "longestKm": 7.128419120300896,
+   "totalKm": 74.52416027683142
+  }
+ ],
+ "casos": [
+  {
+   "caseId": "crescente",
+   "title": "A25 (eixo real) — PK crescente no sentido de digitalização",
+   "rows": [
+    {
+     "check": "Comprimento do eixo (m)",
+     "a": "5000.00 (geodésico, elipsoide GRS80)",
+     "b": "5000.07 (planar PT-TM06) · 5000.00 (geodetic)",
+     "diff": "0.07 (14 ppm)",
+     "ok": true,
+     "note": "Medida acumulada antes da calibração: o ArcGIS Pro usa o comprimento no sistema da rota (planar). O geodésico do ArcGIS coincide com o RoadMeasure."
+    },
+    {
+     "check": "Projeção da referência 50000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 51000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 52000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 53000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 54000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Validação das referências",
+     "a": "sem problemas",
+     "b": "sem validação (calibra qualquer sequência)",
+     "diff": "—",
+     "ok": true
+    },
+    {
+     "check": "Sentido da quilometragem",
+     "a": "crescente",
+     "b": "crescente",
+     "diff": "—",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.55959)",
+     "a": "50000.00",
+     "b": "50000.00",
+     "diff": "-0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.69116, -8.55303)",
+     "a": "50598.21",
+     "b": "50598.21",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.54642)",
+     "a": "51196.41",
+     "b": "51196.41",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68566, -8.53984)",
+     "a": "51894.32",
+     "b": "51894.32",
+     "diff": "-0.001",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68266, -8.53465)",
+     "a": "52442.67",
+     "b": "52442.67",
+     "diff": "0.001",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68326, -8.52750)",
+     "a": "53090.73",
+     "b": "53090.73",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68876, -8.51619)",
+     "a": "—",
+     "b": "—",
+     "diff": "—",
+     "ok": true,
+     "note": "fora do intervalo calibrado nos dois"
+    },
+    {
+     "check": "Posição do PK 50000",
+     "a": "40.689500, -8.559619",
+     "b": "40.689500, -8.559619",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 50250",
+     "a": "40.690619, -8.557056",
+     "b": "40.690619, -8.557056",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 51500",
+     "a": "40.687892, -8.543481",
+     "b": "40.687892, -8.543481",
+     "diff": "0.001 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 52900",
+     "a": "40.682348, -8.529410",
+     "b": "40.682348, -8.529410",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 53999",
+     "a": "40.688572, -8.519508",
+     "b": "40.688572, -8.519508",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 54000",
+     "a": "40.688575, -8.519497",
+     "b": "40.688575, -8.519497",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 54100",
+     "a": "—",
+     "b": "—",
+     "diff": "—",
+     "ok": true
+    }
+   ],
+   "maxPkDiff": 0.0012370271288091317,
+   "maxPosDiff": 0.0011117900171306744
+  },
+  {
+   "caseId": "decrescente",
+   "title": "A25 (eixo real) — PK decrescente no sentido de digitalização",
+   "rows": [
+    {
+     "check": "Comprimento do eixo (m)",
+     "a": "5000.00 (geodésico, elipsoide GRS80)",
+     "b": "5000.07 (planar PT-TM06) · 5000.00 (geodetic)",
+     "diff": "0.07 (14 ppm)",
+     "ok": true,
+     "note": "Medida acumulada antes da calibração: o ArcGIS Pro usa o comprimento no sistema da rota (planar). O geodésico do ArcGIS coincide com o RoadMeasure."
+    },
+    {
+     "check": "Projeção da referência 80000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 79000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 78000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 77000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 76000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Validação das referências",
+     "a": "sem problemas",
+     "b": "sem validação (calibra qualquer sequência)",
+     "diff": "—",
+     "ok": true
+    },
+    {
+     "check": "Sentido da quilometragem",
+     "a": "decrescente",
+     "b": "decrescente",
+     "diff": "—",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.55959)",
+     "a": "80000.00",
+     "b": "80000.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.69116, -8.55303)",
+     "a": "79401.79",
+     "b": "79401.79",
+     "diff": "-0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.54642)",
+     "a": "78803.59",
+     "b": "78803.59",
+     "diff": "-0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68566, -8.53984)",
+     "a": "78105.68",
+     "b": "78105.68",
+     "diff": "0.001",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68266, -8.53465)",
+     "a": "77557.33",
+     "b": "77557.33",
+     "diff": "-0.001",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68326, -8.52750)",
+     "a": "76909.27",
+     "b": "76909.27",
+     "diff": "-0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68876, -8.51619)",
+     "a": "—",
+     "b": "—",
+     "diff": "—",
+     "ok": true,
+     "note": "fora do intervalo calibrado nos dois"
+    },
+    {
+     "check": "Posição do PK 80000",
+     "a": "40.689500, -8.559619",
+     "b": "40.689500, -8.559619",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 79500",
+     "a": "40.691152, -8.554187",
+     "b": "40.691152, -8.554187",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 78250",
+     "a": "40.686496, -8.541150",
+     "b": "40.686496, -8.541150",
+     "diff": "0.002 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 76010",
+     "a": "40.688536, -8.519604",
+     "b": "40.688536, -8.519604",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 76000",
+     "a": "40.688575, -8.519497",
+     "b": "40.688575, -8.519497",
+     "diff": "0.000 m",
+     "ok": true
+    }
+   ],
+   "maxPkDiff": 0.001237027143361047,
+   "maxPosDiff": 0.0016038482041203985
+  },
+  {
+   "caseId": "alinhamento",
+   "title": "A25 (eixo real) — mudança de alinhamento / PK incompatível (52+000 registado como 53+000)",
+   "rows": [
+    {
+     "check": "Comprimento do eixo (m)",
+     "a": "5000.00 (geodésico, elipsoide GRS80)",
+     "b": "5000.07 (planar PT-TM06) · 5000.00 (geodetic)",
+     "diff": "0.07 (14 ppm)",
+     "ok": true,
+     "note": "Medida acumulada antes da calibração: o ArcGIS Pro usa o comprimento no sistema da rota (planar). O geodésico do ArcGIS coincide com o RoadMeasure."
+    },
+    {
+     "check": "Projeção da referência 50000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 51000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 53000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 54000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 55000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Validação das referências",
+     "a": "mudanca-alinhamento, mudanca-alinhamento",
+     "b": "sem validação (calibra qualquer sequência)",
+     "diff": "RoadMeasure deteta; ArcGIS não",
+     "ok": true
+    },
+    {
+     "check": "Sentido da quilometragem",
+     "a": "crescente",
+     "b": "crescente",
+     "diff": "—",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.55959)",
+     "a": "50000.00",
+     "b": "50000.00",
+     "diff": "-0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.69116, -8.55303)",
+     "a": "50598.21",
+     "b": "50598.21",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.54642)",
+     "a": "—",
+     "b": "51392.82",
+     "diff": "—",
+     "ok": false
+    },
+    {
+     "check": "PK de um ponto (40.68566, -8.53984)",
+     "a": "—",
+     "b": "52788.63",
+     "diff": "—",
+     "ok": false
+    },
+    {
+     "check": "PK de um ponto (40.68266, -8.53465)",
+     "a": "—",
+     "b": "53442.67",
+     "diff": "—",
+     "ok": false
+    },
+    {
+     "check": "PK de um ponto (40.68326, -8.52750)",
+     "a": "—",
+     "b": "54090.73",
+     "diff": "—",
+     "ok": false
+    },
+    {
+     "check": "PK de um ponto (40.68876, -8.51619)",
+     "a": "—",
+     "b": "—",
+     "diff": "—",
+     "ok": true,
+     "note": "fora do intervalo calibrado nos dois"
+    },
+    {
+     "check": "Posição do PK 50500",
+     "a": "40.691152, -8.554187",
+     "b": "40.691152, -8.554187",
+     "diff": "0.000 m",
+     "ok": true
+    },
+    {
+     "check": "Posição do PK 51500",
+     "a": "—",
+     "b": "40.689233, -8.545866",
+     "diff": "—",
+     "ok": false
+    },
+    {
+     "check": "Posição do PK 53500",
+     "a": "—",
+     "b": "40.682455, -8.534025",
+     "diff": "—",
+     "ok": false
+    }
+   ],
+   "maxPkDiff": 0.00008173172682290897,
+   "maxPosDiff": 0.00009583964456142323
+  },
+  {
+   "caseId": "sequencia",
+   "title": "A25 (eixo real) — referência fora de sequência (erro de introdução 51+000 → 57+000)",
+   "rows": [
+    {
+     "check": "Comprimento do eixo (m)",
+     "a": "5000.00 (geodésico, elipsoide GRS80)",
+     "b": "5000.07 (planar PT-TM06) · 5000.00 (geodetic)",
+     "diff": "0.07 (14 ppm)",
+     "ok": true,
+     "note": "Medida acumulada antes da calibração: o ArcGIS Pro usa o comprimento no sistema da rota (planar). O geodésico do ArcGIS coincide com o RoadMeasure."
+    },
+    {
+     "check": "Projeção da referência 50000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 57000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 52000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 53000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Projeção da referência 54000 (afastamento m)",
+     "a": "3.00",
+     "b": "3.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "Validação das referências",
+     "a": "fora-de-sequencia",
+     "b": "sem validação (calibra qualquer sequência)",
+     "diff": "RoadMeasure deteta; ArcGIS não",
+     "ok": true
+    },
+    {
+     "check": "Sentido da quilometragem",
+     "a": "crescente",
+     "b": "crescente",
+     "diff": "—",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.55959)",
+     "a": "50000.00",
+     "b": "50000.00",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.69116, -8.55303)",
+     "a": "50598.20",
+     "b": "54187.44",
+     "diff": "3589.234",
+     "ok": false
+    },
+    {
+     "check": "PK de um ponto (40.68947, -8.54642)",
+     "a": "51196.41",
+     "b": "56017.95",
+     "diff": "4821.537",
+     "ok": false
+    },
+    {
+     "check": "PK de um ponto (40.68566, -8.53984)",
+     "a": "51894.32",
+     "b": "52528.41",
+     "diff": "634.097",
+     "ok": false
+    },
+    {
+     "check": "PK de um ponto (40.68266, -8.53465)",
+     "a": "52442.67",
+     "b": "52442.67",
+     "diff": "0.001",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68326, -8.52750)",
+     "a": "53090.73",
+     "b": "53090.73",
+     "diff": "0.000",
+     "ok": true
+    },
+    {
+     "check": "PK de um ponto (40.68876, -8.51619)",
+     "a": "—",
+     "b": "—",
+     "diff": "—",
+     "ok": true,
+     "note": "fora do intervalo calibrado nos dois"
+    },
+    {
+     "check": "Posição do PK 50500",
+     "a": "40.691152, -8.554187",
+     "b": "40.689873, -8.558928",
+     "diff": "425.242 m",
+     "ok": false
+    },
+    {
+     "check": "Posição do PK 52500",
+     "a": "40.682455, -8.534025",
+     "b": "40.690922, -8.555851 | 40.685654, -8.539755 | 40.682455, -8.534025",
+     "diff": "0.001 m",
+     "ok": false,
+     "note": "ArcGIS devolve 3 posições (medidas não monótonas)"
+    },
+    {
+     "check": "Posição do PK 53500",
+     "a": "40.686090, -8.524373",
+     "b": "40.691152, -8.554187 | 40.686777, -8.541615 | 40.686090, -8.524373",
+     "diff": "0.000 m",
+     "ok": false,
+     "note": "ArcGIS devolve 3 posições (medidas não monótonas)"
+    }
+   ],
+   "maxPkDiff": 4821.536571221666,
+   "maxPosDiff": 425.2424201066559
+  }
+ ]
+}

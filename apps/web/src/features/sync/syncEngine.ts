@@ -1,0 +1,535 @@
+/**
+ * Sincronização com a base central: medições, resumos de percursos GPS, projetos (e membros) e
+ * referências de PK observadas (estas em refSync.ts).
+ *
+ * Regras (do plano aprovado):
+ *  - o IndexedDB continua a ser a cópia de trabalho; tudo funciona sem rede;
+ *  - uma alteração só deixa a fila de envio depois de o servidor a confirmar ("aplicada");
+ *  - cada envio leva a última revisão do servidor conhecida (`syncRev`): se entretanto alguém
+ *    alterou o mesmo registo, o servidor responde "conflito" e NADA é sobreposto — a operação fica
+ *    na fila, marcada, até o utilizador escolher a versão (a outra fica no histórico);
+ *  - operações recusadas (permissão/validação) ficam na fila com o motivo;
+ *  - a receção só substitui um registo local se não houver alterações locais por enviar;
+ *  - projetos: o papel (dono/editor/leitor) vem do servidor; num projeto só de leitura ou de que
+ *    o utilizador foi removido nada é enviado (os dados locais ficam);
+ *  - percursos: o resumo (estado, filtros, contagens) vai para a base; as posições completas vão
+ *    num ficheiro gzip para o Storage privado `gps-percursos` (uploadRawTracks/downloadRawTracks).
+ */
+import { isUsed } from '@roadmeasure/geo';
+import { quantities, measureDb, LOCAL_PROJECT_ID, type LocalProject, type Measurement, type MeasureHistoryEntry, type OutboxOp, type TrackRow } from '../measure/db';
+import { diffMeasurement, enqueue } from '../measure/measureRepo';
+import { deviceId, userName } from '../pk/identity';
+import { decodeRaw, encodeRaw, rawPath, RAW_BUCKET, RAW_MIME } from '../track/rawFile';
+import { applyRefChanges, pushRefs, refCounts, type RefReport } from './refSync';
+import type { OpResult, PullResult, Remote, ServerOp } from './remote';
+
+export interface SyncReport {
+  sent: number;
+  applied: number;
+  conflicts: number;
+  refused: number;
+  received: number;
+  /** operações que ficaram por enviar nesta vez (ex.: projeto só de leitura) */
+  skipped: number;
+  /** projetos novos recebidos (partilhados por outros) */
+  projectsAdded: number;
+  refs: RefReport;
+  /** ficheiros de posições GPS enviados / recebidos / com falha (a falha não impede o resto) */
+  rawUploaded: number;
+  rawDownloaded: number;
+  rawFailed: number;
+  rawError?: string;
+  at: string;
+}
+
+const BATCH = 50;
+const cursorKey = (userId: string) => `roadmeasure.sync.cursor.${userId}`;
+const who = () => userName() || '—';
+
+const UNIT: Record<string, 'm' | 'm2' | 'un'> = { m: 'm', 'm²': 'm2', un: 'un' };
+
+/** Medição local → formato do servidor (rm.apply_op). */
+export function toServer(m: Measurement, remoteProjectId: string): Record<string, unknown> {
+  const q = quantities(m);
+  return {
+    projectId: remoteProjectId,
+    kind: m.kind,
+    name: m.name,
+    coords: m.coords,
+    breaks: m.breaks,
+    origin: m.origin,
+    width: m.width,
+    multiplier: m.multiplier,
+    notes: m.notes,
+    road: m.road,
+    pkStart: m.pkStart,
+    pkEnd: m.pkEnd,
+    pkQuality: m.pkQuality,
+    pkSource: m.pkSource,
+    gpsAccuracy: m.gpsAccuracy,
+    trackId: m.trackId,
+    calcVersion: m.calcVersion,
+    calc: {
+      length_m: m.kind === 'area' ? q.geo.length : m.kind === 'pontos' ? null : q.geo.length,
+      area_m2: m.kind === 'area' ? q.geo.area : null,
+      count_un: m.kind === 'pontos' ? q.geo.vertices : null,
+      quantity: q.main.value,
+      unit: UNIT[q.main.unit],
+    },
+    createdBy: m.createdBy,
+    deviceId: m.deviceId,
+    createdAt: m.createdAt,
+    updatedAt: m.updatedAt,
+    deletedAt: m.deletedAt,
+  };
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+/** Medição do servidor (rm.entity_json) → registo local. */
+export function fromServer(d: Record<string, unknown>, localProjectId: string, base?: Measurement): Measurement {
+  return {
+    id: String(d.id),
+    name: String(d.name ?? ''),
+    kind: d.kind as Measurement['kind'],
+    coords: d.coords as Measurement['coords'],
+    origin: d.origin as Measurement['origin'],
+    width: num(d.width),
+    multiplier: num(d.multiplier) ?? 1,
+    notes: String(d.notes ?? ''),
+    road: (d.road as string) ?? null,
+    pkStart: num(d.pkStart),
+    pkEnd: num(d.pkEnd),
+    pkQuality: (d.pkQuality as Measurement['pkQuality']) ?? null,
+    pkSource: (d.pkSource as string) ?? null,
+    gpsAccuracy: num(d.gpsAccuracy),
+    createdAt: String(d.createdAt),
+    updatedAt: String(d.updatedAt),
+    projectId: localProjectId,
+    rev: (base?.rev ?? 0) + 1,
+    deviceId: String(d.deviceId ?? ''),
+    createdBy: String(d.createdBy ?? ''),
+    updatedBy: d.updatedById && d.updatedById === d.createdById ? String(d.createdBy ?? '') : d.deviceId === deviceId() ? who() : 'outro utilizador',
+    deletedAt: (d.deletedAt as string) ?? null,
+    calcVersion: num(d.calcVersion) ?? 1,
+    breaks: (d.breaks as number[] | null) ?? null,
+    trackId: (d.trackId as string) ?? null,
+    syncRev: Number(d.rev),
+  };
+}
+
+/** Resumo de um percurso para o servidor (as posições ficam no dispositivo). */
+export async function trackToServer(t: TrackRow, remoteProjectId: string): Promise<Record<string, unknown>> {
+  const pts = (await measureDb.trackPoints.where('trackId').equals(t.id).toArray()).filter((p) => p.manual !== 'adicionado');
+  const rejected: Record<string, number> = {};
+  let used = 0;
+  for (const p of pts) {
+    if (isUsed(p)) used++;
+    else {
+      const k = p.excluded ? 'excluido-manualmente' : (p.reason ?? 'outro');
+      rejected[k] = (rejected[k] ?? 0) + 1;
+    }
+  }
+  return {
+    projectId: remoteProjectId,
+    measurementId: t.measurementId,
+    name: t.name,
+    mode: t.mode,
+    status: t.status,
+    opts: t.opts,
+    includeGaps: t.includeGaps,
+    startedAt: t.startedAt,
+    endedAt: t.endedAt,
+    pointsTotal: pts.length,
+    pointsUsed: used,
+    rejected,
+    rawFile: t.rawPath ?? null,
+    deviceId: t.deviceId,
+    createdAt: t.startedAt,
+    updatedAt: t.updatedAt,
+  };
+}
+
+/** Percurso recebido (resumo do servidor); as posições chegam depois (rawPending). */
+function trackFromServer(d: Record<string, unknown>, localProjectId: string, raw: string): TrackRow {
+  return {
+    id: String(d.id),
+    name: String(d.name ?? ''),
+    mode: d.mode as TrackRow['mode'],
+    status: d.status as TrackRow['status'],
+    opts: d.opts as TrackRow['opts'],
+    includeGaps: Boolean(d.includeGaps),
+    part: 0,
+    startedAt: new Date(String(d.startedAt)).toISOString(),
+    endedAt: d.endedAt ? new Date(String(d.endedAt)).toISOString() : null,
+    updatedAt: new Date(String(d.updatedAt)).toISOString(),
+    measurementId: (d.measurementId as string) ?? null,
+    projectId: localProjectId,
+    deviceId: String(d.deviceId ?? ''),
+    createdBy: 'outro utilizador',
+    rev: 1,
+    syncRev: Number(d.rev),
+    // nada a enviar: a versão local é a do servidor
+    rawUploadedRev: 1,
+    rawPath: null,
+    rawPending: raw,
+  };
+}
+
+function history(m: Measurement, action: MeasureHistoryEntry['action'], changes: MeasureHistoryEntry['changes'], reason: string): MeasureHistoryEntry {
+  return { id: crypto.randomUUID(), measurementId: m.id, at: new Date().toISOString(), user: who(), deviceId: deviceId(), action, rev: m.rev, changes, reason };
+}
+
+/** Garante que o projeto local existe no servidor (cria-o na primeira sincronização). */
+async function ensureRemoteProject(remote: Remote, p: LocalProject): Promise<string> {
+  if (p.remoteId) return p.remoteId;
+  const remoteId = p.id === LOCAL_PROJECT_ID ? crypto.randomUUID() : p.id;
+  const [r] = await remote.push([{ op_id: crypto.randomUUID(), entity: 'project', id: remoteId, base_rev: null, data: { name: p.name, deviceId: deviceId(), createdAt: p.createdAt } }]);
+  if (r?.status !== 'aplicada') throw new Error(`O servidor recusou criar o projeto "${p.name}": ${r?.error ?? r?.status}`);
+  await measureDb.projects.update(p.id, { remoteId, remoteRev: r.rev ?? 1, role: 'dono', revoked: false });
+  p.remoteId = remoteId;
+  p.role = 'dono';
+  return remoteId;
+}
+
+/** Cria o projeto na base central, se ainda não existir (ex.: antes de o partilhar); devolve o id remoto. */
+export async function publishProject(remote: Remote, localId: string): Promise<string> {
+  const p = await measureDb.projects.get(localId);
+  if (!p) throw new Error('Projeto inexistente.');
+  return ensureRemoteProject(remote, p);
+}
+
+async function applyResult(op: OutboxOp, r: OpResult, report: SyncReport) {
+  await measureDb.transaction('rw', measureDb.measurements, measureDb.tracks, measureDb.outbox, async () => {
+    const cur = await measureDb.outbox.get(op.seq!);
+    const now = new Date().toISOString();
+    if (r.status === 'aplicada') {
+      report.applied++;
+      if (op.entity === 'track') await measureDb.tracks.update(op.entityId, { syncRev: r.rev ?? null });
+      else await measureDb.measurements.update(op.entityId, { syncRev: r.rev ?? null });
+      // só sai da fila se não houve outra alteração local entretanto (essa terá outro opId)
+      if (cur && cur.opId === op.opId) await measureDb.outbox.delete(op.seq!);
+    } else if (r.status === 'conflito') {
+      report.conflicts++;
+      if (cur && cur.opId === op.opId) await measureDb.outbox.update(op.seq!, { conflict: { serverRev: r.rev ?? 0, server: r.server ?? {}, at: now }, error: null });
+    } else {
+      report.refused++;
+      if (cur && cur.opId === op.opId) await measureDb.outbox.update(op.seq!, { error: { code: r.code ?? '', message: r.error ?? 'Recusada pelo servidor.', at: now } });
+    }
+  });
+}
+
+const canWrite = (p: LocalProject) => !p.revoked && p.role !== 'leitor';
+
+/** Envia a fila de medições e percursos. */
+async function pushOutbox(remote: Remote, report: SyncReport) {
+  const ops = await measureDb.outbox.orderBy('seq').toArray();
+  const ready: { op: OutboxOp; server: ServerOp }[] = [];
+  const sending = new Set<string>();
+  const projects = new Map((await measureDb.projects.toArray()).map((p) => [p.id, p]));
+  const projectOf = async (id: string, createdAt: string) => {
+    let p = projects.get(id);
+    if (!p) {
+      p = { id, name: id === LOCAL_PROJECT_ID ? 'Projeto local' : 'Projeto', createdAt };
+      await measureDb.projects.put(p);
+      projects.set(id, p);
+    }
+    return p;
+  };
+  for (const op of ops) {
+    if (op.conflict) continue; // espera decisão do utilizador
+    if (op.entity === 'measurement') {
+      const m = await measureDb.measurements.get(op.entityId);
+      if (!m) continue;
+      const p = await projectOf(m.projectId, m.createdAt);
+      if (!canWrite(p)) {
+        report.skipped++;
+        continue;
+      }
+      const rp = await ensureRemoteProject(remote, p);
+      sending.add(m.id);
+      ready.push({ op, server: { op_id: op.opId, entity: 'measurement', id: m.id, base_rev: m.syncRev ?? null, data: toServer(m, rp) } });
+    } else if (op.entity === 'track') {
+      const t = await measureDb.tracks.get(op.entityId);
+      if (!t) continue;
+      const p = await projectOf(t.projectId, t.startedAt);
+      if (!canWrite(p)) {
+        report.skipped++;
+        continue;
+      }
+      // a medição do percurso tem de existir no servidor antes do resumo
+      if (t.measurementId && !sending.has(t.measurementId) && (await measureDb.measurements.get(t.measurementId))?.syncRev == null) {
+        report.skipped++;
+        continue;
+      }
+      const rp = await ensureRemoteProject(remote, p);
+      ready.push({ op, server: { op_id: op.opId, entity: 'track', id: t.id, base_rev: t.syncRev ?? null, data: await trackToServer(t, rp) } });
+    }
+  }
+  for (let i = 0; i < ready.length; i += BATCH) {
+    const chunk = ready.slice(i, i + BATCH);
+    const results = await remote.push(chunk.map((c) => c.server));
+    report.sent += chunk.length;
+    for (const c of chunk) {
+      const r = results.find((x) => x.op_id === c.op.opId);
+      if (r) await applyResult(c.op, r, report);
+    }
+  }
+}
+
+/**
+ * Envia o ficheiro das posições de cada percurso terminado cuja revisão ainda não foi enviada.
+ * Uma falha (ex.: sem armazenamento configurado) não impede o resto da sincronização: o percurso
+ * continua completo neste dispositivo e volta a ser tentado na próxima vez.
+ */
+async function uploadRawTracks(remote: Remote, report: SyncReport) {
+  if (!remote.files) return;
+  const projects = new Map((await measureDb.projects.toArray()).map((p) => [p.id, p]));
+  for (const t of await measureDb.tracks.where('status').equals('terminado').toArray()) {
+    if (t.rawUploadedRev === t.rev || t.rawPending) continue;
+    const p = projects.get(t.projectId);
+    if (!p || !canWrite(p)) continue;
+    try {
+      const path = rawPath(await ensureRemoteProject(remote, p), t.id);
+      const points = await measureDb.trackPoints.where('trackId').equals(t.id).toArray();
+      await remote.files.put(RAW_BUCKET, path, await encodeRaw(t, points), RAW_MIME);
+      await measureDb.transaction('rw', measureDb.tracks, measureDb.outbox, async () => {
+        const cur = await measureDb.tracks.get(t.id);
+        await measureDb.tracks.update(t.id, { rawPath: path, rawUploadedRev: t.rev });
+        // o resumo no servidor passa a apontar para o ficheiro
+        if (cur && cur.rawPath !== path) await enqueue('track', t.id, cur.rev);
+      });
+      report.rawUploaded++;
+    } catch (e) {
+      report.rawFailed++;
+      report.rawError = (e as Error).message;
+    }
+  }
+}
+
+/** Descarrega as posições dos percursos recebidos de colegas. */
+async function downloadRawTracks(remote: Remote, report: SyncReport) {
+  if (!remote.files) return;
+  for (const t of (await measureDb.tracks.toArray()).filter((x) => x.rawPending)) {
+    try {
+      const f = await decodeRaw(await remote.files.get(RAW_BUCKET, t.rawPending!));
+      await measureDb.transaction('rw', measureDb.tracks, measureDb.trackPoints, measureDb.outbox, async () => {
+        // alterações locais por enviar têm prioridade (nada é sobreposto)
+        if (await measureDb.outbox.where('entityId').equals(t.id).first()) return;
+        // cópia de um percurso de outro dispositivo: substituída pela versão do servidor
+        await measureDb.trackPoints.where('trackId').equals(t.id).delete();
+        await measureDb.trackPoints.bulkAdd(f.points.map((p) => ({ ...p, trackId: t.id })));
+        await measureDb.tracks.update(t.id, { rawPath: t.rawPending, rawPending: null, createdBy: f.track.createdBy || t.createdBy, opts: f.track.opts ?? t.opts });
+      });
+      report.rawDownloaded++;
+    } catch (e) {
+      report.rawFailed++;
+      report.rawError = (e as Error).message;
+    }
+  }
+}
+
+/** Atualiza a lista local de projetos a partir do servidor; devolve os projetos novos. */
+async function reconcileProjects(remote: Remote): Promise<string[]> {
+  const mine = await remote.myProjects();
+  const locals = await measureDb.projects.toArray();
+  const byRemote = new Map(locals.filter((p) => p.remoteId).map((p) => [p.remoteId!, p]));
+  const fresh: string[] = [];
+  for (const rp of mine) {
+    const lp = byRemote.get(rp.id);
+    if (!lp) {
+      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false });
+      fresh.push(rp.id);
+    } else {
+      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false });
+    }
+  }
+  const ids = new Set(mine.map((p) => p.id));
+  for (const lp of locals) {
+    if (lp.remoteId && !ids.has(lp.remoteId) && !lp.revoked) await measureDb.projects.update(lp.id, { revoked: true });
+  }
+  return fresh;
+}
+
+/** Aplica as alterações recebidas do servidor (nunca sobrepõe alterações locais por enviar). */
+async function applyChanges(changes: PullResult['changes'], report: SyncReport) {
+  const byRemote = new Map((await measureDb.projects.toArray()).filter((p) => p.remoteId).map((p) => [p.remoteId!, p]));
+  const localProject = async (rp: string) => {
+    let lp = byRemote.get(rp);
+    if (!lp) {
+      lp = { id: rp, name: 'Projeto partilhado', createdAt: new Date().toISOString(), remoteId: rp, remoteRev: null, role: null };
+      await measureDb.projects.put(lp);
+      byRemote.set(rp, lp);
+    }
+    return lp;
+  };
+  for (const ch of changes) {
+    const d = ch.data;
+    if (ch.entity === 'project') {
+      const lp = await localProject(ch.id);
+      await measureDb.projects.update(lp.id, { name: String(d.name), remoteRev: ch.rev });
+    } else if (ch.entity === 'measurement') {
+      const lp = await localProject(String(d.projectId));
+      await measureDb.transaction('rw', measureDb.measurements, measureDb.history, measureDb.outbox, async () => {
+        const cur = await measureDb.measurements.get(ch.id);
+        const pending = await measureDb.outbox.where('entityId').equals(ch.id).first();
+        if (!cur) {
+          const m = fromServer(d, lp.id);
+          m.rev = 1;
+          await measureDb.measurements.add(m);
+          await measureDb.history.add(history(m, 'recebida', {}, 'Recebida da base central'));
+          report.received++;
+          return;
+        }
+        if ((cur.syncRev ?? 0) >= ch.rev) return; // já conhecida (inclui as próprias alterações)
+        if (pending) return; // há alterações locais por enviar: o envio deteta o conflito, nada é sobreposto
+        const next = fromServer(d, cur.projectId, cur);
+        await measureDb.measurements.put(next);
+        await measureDb.history.add(history(next, 'recebida', diffMeasurement(cur, next), 'Alteração recebida da base central'));
+        report.received++;
+      });
+    } else if (ch.entity === 'track') {
+      const lp = await localProject(String(d.projectId));
+      await measureDb.transaction('rw', measureDb.tracks, measureDb.outbox, async () => {
+        const cur = await measureDb.tracks.get(ch.id);
+        const raw = (d.rawFile as string | null) ?? null;
+        if (!cur) {
+          // percurso de um colega: só depois de as posições estarem no servidor
+          if (!raw) return;
+          await measureDb.tracks.add(trackFromServer(d, lp.id, raw));
+          report.received++;
+          return;
+        }
+        if ((cur.syncRev ?? 0) >= ch.rev) return;
+        if (await measureDb.outbox.where('entityId').equals(ch.id).first()) return;
+        // revisto noutro dispositivo: volta a descarregar as posições (as deste dispositivo ficam como estão)
+        const refetch = raw && cur.deviceId !== deviceId() ? { rawPending: raw } : {};
+        await measureDb.tracks.update(cur.id, {
+          name: String(d.name ?? cur.name),
+          status: d.status as TrackRow['status'],
+          includeGaps: Boolean(d.includeGaps),
+          measurementId: (d.measurementId as string) ?? cur.measurementId,
+          syncRev: ch.rev,
+          ...refetch,
+        });
+        report.received++;
+      });
+    }
+  }
+  await applyRefChanges(changes, report.refs);
+}
+
+/** Uma ronda completa: envia, atualiza os projetos e recebe as alterações dos outros. */
+export async function syncOnce(remote: Remote, userId: string): Promise<SyncReport> {
+  const report: SyncReport = {
+    sent: 0,
+    applied: 0,
+    conflicts: 0,
+    refused: 0,
+    received: 0,
+    skipped: 0,
+    projectsAdded: 0,
+    refs: { sent: 0, applied: 0, conflicts: 0, refused: 0, received: 0, waiting: 0 },
+    rawUploaded: 0,
+    rawDownloaded: 0,
+    rawFailed: 0,
+    at: new Date().toISOString(),
+  };
+
+  // —— envio ——
+  // projetos criados neste dispositivo (mesmo vazios, para poderem ser partilhados)
+  for (const p of await measureDb.projects.toArray()) {
+    if (!p.remoteId && p.id !== LOCAL_PROJECT_ID && canWrite(p)) await ensureRemoteProject(remote, p);
+  }
+  await uploadRawTracks(remote, report); // antes do resumo, que passa a indicar o ficheiro
+  await pushOutbox(remote, report);
+  await pushRefs(remote, userId, report.refs);
+
+  // —— projetos (partilhas novas, papéis, remoções) ——
+  const since = localStorage.getItem(cursorKey(userId)) ?? '0';
+  const fresh = await reconcileProjects(remote);
+  report.projectsAdded = fresh.length;
+  if (since !== '0') {
+    // projeto partilhado entretanto: recebe-o por inteiro (as alterações antigas não vêm no cursor)
+    for (const id of fresh) await applyChanges((await remote.pull('0', id)).changes, report);
+  }
+
+  // —— receção ——
+  const pulled = await remote.pull(since);
+  await applyChanges(pulled.changes, report);
+  localStorage.setItem(cursorKey(userId), pulled.cursor);
+  await downloadRawTracks(remote, report);
+  return report;
+}
+
+// —— conflitos (medições e percursos; as referências PK resolvem-se no seu detalhe) ——
+
+export async function conflicts(): Promise<(OutboxOp & { measurement: Measurement | undefined; track: TrackRow | undefined })[]> {
+  const ops = (await measureDb.outbox.toArray()).filter((o) => o.conflict);
+  return Promise.all(
+    ops.map(async (o) => ({
+      ...o,
+      measurement: o.entity === 'measurement' ? await measureDb.measurements.get(o.entityId) : undefined,
+      track: o.entity === 'track' ? await measureDb.tracks.get(o.entityId) : undefined,
+    })),
+  );
+}
+
+/**
+ * Mantém a versão local: passa a partir da revisão do servidor e volta a enviar (o servidor regista
+ * a substituição no histórico; a versão do servidor fica no histórico local).
+ */
+export async function resolveKeepMine(seq: number) {
+  await measureDb.transaction('rw', [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.tracks], async () => {
+    const op = await measureDb.outbox.get(seq);
+    if (!op?.conflict) return;
+    if (op.entity === 'track') {
+      const t = await measureDb.tracks.get(op.entityId);
+      if (!t) return;
+      await measureDb.tracks.update(t.id, { syncRev: op.conflict.serverRev });
+      await enqueue('track', t.id, t.rev);
+      return;
+    }
+    const m = await measureDb.measurements.get(op.entityId);
+    if (!m) return;
+    const server = fromServer(op.conflict.server, m.projectId, m);
+    const next: Measurement = { ...m, rev: m.rev + 1, syncRev: op.conflict.serverRev, updatedAt: new Date().toISOString(), updatedBy: who(), deviceId: deviceId() };
+    await measureDb.measurements.put(next);
+    await measureDb.history.add(history(next, 'conflito', diffMeasurement(server, next), `Conflito resolvido: mantida a versão deste dispositivo (a do servidor, rev ${op.conflict.serverRev}, fica registada aqui)`));
+    await enqueue('measurement', m.id, next.rev);
+  });
+}
+
+/** Aceita a versão do servidor (a versão local fica registada no histórico). */
+export async function resolveUseServer(seq: number) {
+  await measureDb.transaction('rw', [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.tracks], async () => {
+    const op = await measureDb.outbox.get(seq);
+    if (!op?.conflict) return;
+    if (op.entity === 'track') {
+      const t = await measureDb.tracks.get(op.entityId);
+      const d = op.conflict.server;
+      if (t) await measureDb.tracks.update(t.id, { name: String(d.name ?? t.name), status: (d.status as TrackRow['status']) ?? t.status, includeGaps: Boolean(d.includeGaps), syncRev: op.conflict.serverRev });
+      await measureDb.outbox.delete(seq);
+      return;
+    }
+    const m = await measureDb.measurements.get(op.entityId);
+    if (!m) return;
+    const next = fromServer(op.conflict.server, m.projectId, m);
+    await measureDb.measurements.put(next);
+    await measureDb.history.add(history(next, 'conflito', diffMeasurement(m, next), `Conflito resolvido: aceite a versão do servidor (rev ${op.conflict.serverRev}); a versão local fica registada aqui`));
+    await measureDb.outbox.delete(seq);
+  });
+}
+
+/** Resumo para a interface. */
+export async function syncCounts(userId?: string | null) {
+  const ops = await measureDb.outbox.toArray();
+  const r = userId ? await refCounts(userId) : { pending: 0, waiting: 0, conflicts: 0, refused: 0 };
+  return {
+    pending: ops.filter((o) => !o.conflict && !o.error).length + r.pending,
+    conflicts: ops.filter((o) => o.conflict).length,
+    refused: ops.filter((o) => o.error && !o.conflict).length + r.refused,
+    refConflicts: r.conflicts,
+    refsWaiting: r.waiting,
+  };
+}

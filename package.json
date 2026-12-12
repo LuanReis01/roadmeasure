@@ -1,0 +1,33 @@
+{
+  "name": "roadmeasure",
+  "private": true,
+  "version": "0.1.0",
+  "description": "RoadMeasure — levantamento e medição de sinalização rodoviária em Portugal",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @roadmeasure/web",
+    "build": "npm run build -w @roadmeasure/web",
+    "preview": "npm run preview -w @roadmeasure/web",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/geo && tsc -p apps/web --noEmit",
+    "data:rrn": "node scripts/build-rrn.mjs",
+    "db:rrn-sql": "node scripts/rrn-to-sql.mjs",
+    "test:db": "vitest run db/test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-postgis": "0.3.3",
+    "@turf/simplify": "^7.5.1",
+    "@xmldom/xmldom": "^0.9.12",
+    "proj4": "^2.23.0",
+    "shapefile": "^0.6.6",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

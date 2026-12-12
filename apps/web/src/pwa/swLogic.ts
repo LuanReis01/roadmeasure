@@ -1,0 +1,68 @@
+/**
+ * Regras do service worker (puras, testadas em test/pwa.test.ts).
+ *
+ *  - aplicação (HTML, JS, CSS, ícones): guardada na instalação; servida da cache, atualizada por
+ *    versão (o utilizador decide quando atualizar);
+ *  - dados da Rede Rodoviária Nacional (/data/): guardados na instalação, numa cache própria que só
+ *    muda quando o ficheiro muda;
+ *  - mapa (OpenFreeMap) e imagem (DGT): guarda os mosaicos que o utilizador VIU, com limite de número
+ *    e sem descarregamento em massa — os servidores públicos não são usados como serviço ilimitado.
+ *    Um mosaico guardado só é pedido de novo depois de 7 dias;
+ *  - base central (Supabase) e tudo o resto: sempre pela rede, nunca guardado (sessões e dados).
+ */
+
+export type Route = 'app' | 'data' | 'tiles-mapa' | 'tiles-imagem' | 'network';
+
+export const MAP_HOSTS = ['tiles.openfreemap.org'];
+export const IMAGERY_HOSTS = ['cartografia.dgterritorio.gov.pt', 'ortos.dgterritorio.gov.pt'];
+
+export interface TileLimits {
+  maxEntries: number;
+  /** a partir desta idade, com rede, o mosaico é pedido de novo */
+  refreshAfterMs: number;
+}
+
+const DAY = 86_400_000;
+/** ≈ 2500 × 50 KB ≈ 125 MB (vetorial) e 2500 × 80 KB ≈ 200 MB (imagem) no máximo */
+export const TILE_LIMITS: Record<'tiles-mapa' | 'tiles-imagem', TileLimits> = {
+  'tiles-mapa': { maxEntries: 2500, refreshAfterMs: 7 * DAY },
+  'tiles-imagem': { maxEntries: 2500, refreshAfterMs: 7 * DAY },
+};
+
+export const CACHE_PREFIX = 'roadmeasure-';
+export const cacheName = (route: Exclude<Route, 'network'>, version: string) =>
+  route === 'app' || route === 'data' ? `${CACHE_PREFIX}${route}-${version}` : `${CACHE_PREFIX}${route}`;
+
+/**
+ * Que tratamento tem um pedido. `base` = pasta onde a aplicação está publicada ("/" ou, no
+ * GitHub Pages, "/roadmeasure/"); a lista `precache` já inclui essa pasta.
+ */
+export function routeOf(url: URL, selfOrigin: string, method: string, precache: ReadonlySet<string>, mode?: string, base = '/'): Route {
+  if (method !== 'GET') return 'network';
+  if (url.origin === selfOrigin) {
+    if (!url.pathname.startsWith(base)) return 'network';
+    const rel = '/' + url.pathname.slice(base.length);
+    if (mode === 'navigate') return rel === '/' || rel === '/index.html' ? 'app' : 'network';
+    if (rel.startsWith('/data/')) return 'data';
+    if (precache.has(url.pathname)) return 'app';
+    return 'network';
+  }
+  if (url.protocol !== 'https:') return 'network';
+  if (MAP_HOSTS.includes(url.hostname)) return 'tiles-mapa';
+  if (IMAGERY_HOSTS.includes(url.hostname) && /REQUEST=GetMap/i.test(url.search)) return 'tiles-imagem';
+  return 'network';
+}
+
+/** Caches a apagar ao ativar uma versão nova (as de mosaicos ficam). */
+export function obsoleteCaches(names: string[], keep: string[]): string[] {
+  return names.filter((n) => n.startsWith(CACHE_PREFIX) && /^roadmeasure-(app|data)-/.test(n) && !keep.includes(n));
+}
+
+/** Entradas a remover para respeitar o limite (as mais antigas primeiro; `keys` em ordem de inserção). */
+export function overLimit<T>(keys: readonly T[], maxEntries: number): T[] {
+  return keys.length > maxEntries ? keys.slice(0, keys.length - maxEntries) : [];
+}
+
+export const needsRefresh = (cachedAt: number | null, now: number, limits: TileLimits) => cachedAt === null || now - cachedAt > limits.refreshAfterMs;
+
+export const CACHED_AT_HEADER = 'x-roadmeasure-guardado';

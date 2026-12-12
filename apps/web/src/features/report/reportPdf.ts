@@ -1,0 +1,291 @@
+/**
+ * Relatório em PDF (A4 vertical): identificação (projeto, utilizador, data, unidades), totais,
+ * totais por tipo e por estrada, mapa das medições (desenho vetorial a partir das geometrias —
+ * sem imagens de servidores de mapas), tabela das medições com total e notas de método.
+ * Cada página tem rodapé com projeto, data, autor e "página i de N".
+ */
+import type { LonLat } from '@roadmeasure/geo';
+import { splitAtBreaks } from '../../map/measureLayer';
+import { A4, PdfDoc, fit, wrap, type RGB } from './pdfDoc';
+import { describeFilters, fmtDate, fmtNum, fmtQty, type GroupTotal, type Report, type ReportRow, type Totals } from './reportModel';
+
+const M = 40; // margem
+const W = A4.w - 2 * M;
+const BOTTOM = A4.h - 50;
+const GREY: RGB = [0.4, 0.45, 0.5];
+const LIGHT: RGB = [0.89, 0.91, 0.94];
+const DARK: RGB = [0.06, 0.09, 0.16];
+const KIND_COLOR: Record<string, RGB> = {
+  linha: [0.02, 0.45, 0.75],
+  area: [0.85, 0.47, 0.02],
+  pontos: [0.55, 0.2, 0.7],
+  distancia: [0.1, 0.55, 0.3],
+  percurso: [0.86, 0.15, 0.15],
+};
+const lighten = (c: RGB, k = 0.75): RGB => c.map((v) => v + (1 - v) * k) as RGB;
+
+export interface PdfExtras {
+  /** Eixos de estradas para fundo do mapa (opcional, ex.: Rede Rodoviária Nacional). */
+  background?: LonLat[][];
+  backgroundAttribution?: string;
+}
+
+class Writer {
+  doc = new PdfDoc();
+  y = 0;
+  constructor(readonly rep: Report) {
+    this.newPage();
+  }
+  newPage() {
+    this.doc.addPage();
+    this.y = M;
+  }
+  ensure(h: number) {
+    if (this.y + h > BOTTOM) {
+      this.newPage();
+      return true;
+    }
+    return false;
+  }
+  heading(s: string) {
+    this.ensure(40);
+    this.y += 8;
+    this.doc.text(M, this.y + 10, s, { size: 12, bold: true, color: DARK });
+    this.y += 16;
+    this.doc.line(M, this.y, M + W, this.y, LIGHT, 1);
+    this.y += 8;
+  }
+}
+
+/** Tabela de totais (por tipo / por estrada / geral). */
+function totalsTable(w: Writer, first: string, groups: (GroupTotal | (Totals & { label: string }))[], totalRow?: Totals) {
+  const cols = [
+    { h: first, w: 155, align: 'left' as const },
+    { h: 'Medições', w: 60, align: 'right' as const },
+    { h: 'Comprimento (m)', w: 85, align: 'right' as const },
+    { h: 'Área (m²)', w: 70, align: 'right' as const },
+    { h: 'Área pintada (m²)', w: 85, align: 'right' as const },
+    { h: 'Unidades', w: 60, align: 'right' as const },
+  ];
+  const cell = (row: string[], bold = false, fill?: RGB) => {
+    w.ensure(16);
+    if (fill) w.doc.rect(M, w.y, W, 15, { fill });
+    let x = M;
+    row.forEach((v, i) => {
+      const c = cols[i];
+      const tx = c.align === 'right' ? x + c.w - 4 : x + 4;
+      w.doc.text(tx, w.y + 10.5, fit(v, c.w - 8, 8.5, bold), { size: 8.5, bold, align: c.align });
+      x += c.w;
+    });
+    w.y += 15;
+  };
+  const vals = (t: Totals & { label: string }) => [t.label, String(t.count), fmtNum(t.lengthM), fmtNum(t.areaM2), fmtNum(t.paintedM2), fmtNum(t.units, 0)];
+  cell(cols.map((c) => c.h), true, LIGHT);
+  groups.forEach((g) => cell(vals(g)));
+  if (totalRow) {
+    w.doc.line(M, w.y, M + W, w.y, DARK, 0.8);
+    cell(vals({ ...totalRow, label: 'Total' }), true);
+  }
+}
+
+/** Projeção Web Mercator (metros) — só para desenhar. */
+const merc = ([lon, lat]: LonLat): [number, number] => [(lon * Math.PI * 6378137) / 180, 6378137 * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))];
+
+function niceLength(maxM: number): number {
+  const p = 10 ** Math.floor(Math.log10(maxM));
+  for (const k of [5, 2, 1]) if (k * p <= maxM) return k * p;
+  return p;
+}
+
+function drawMap(w: Writer, rows: ReportRow[], extras: PdfExtras) {
+  const all = rows.flatMap((r) => r.coords);
+  if (!all.length) return;
+  const H = 330;
+  w.ensure(H + 30);
+  const box = { x: M, y: w.y, w: W, h: H };
+  const pts = all.map(merc);
+  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of pts) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  // margem e mínimo de 200 m de extensão
+  const span = Math.max(maxX - minX, maxY - minY, 200);
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const scale = Math.min((box.w - 40) / Math.max(maxX - minX, span * 0.3), (box.h - 40) / Math.max(maxY - minY, span * 0.3));
+  const toPage = (p: LonLat): [number, number] => {
+    const [x, y] = merc(p);
+    return [box.x + box.w / 2 + (x - cx) * scale, box.y + box.h / 2 - (y - cy) * scale];
+  };
+  const d = w.doc;
+  d.rect(box.x, box.y, box.w, box.h, { fill: [0.98, 0.98, 0.97], stroke: GREY, width: 0.6 });
+  d.clipStart(box.x, box.y, box.w, box.h);
+  // fundo: eixos de estradas
+  for (const line of extras.background ?? []) d.path(line.map(toPage), { stroke: [0.78, 0.8, 0.83], width: 1.2 });
+  for (const r of rows) {
+    const c = KIND_COLOR[r.kind];
+    if (r.kind === 'area') d.path(r.coords.map(toPage), { fill: lighten(c), stroke: c, width: 1, close: true });
+    else if (r.kind === 'pontos') r.coords.forEach((p) => { const [x, y] = toPage(p); d.circle(x, y, 2.2, { fill: c }); });
+    else if (r.kind === 'percurso') splitAtBreaks(r.coords, r.breaks).forEach((part) => d.path(part.map(toPage), { stroke: c, width: 1.6 }));
+    else d.path(r.coords.map(toPage), { stroke: c, width: 1.8, dash: r.kind === 'distancia' ? [4, 2] : undefined });
+  }
+  // números (ligam ao Nº da tabela)
+  for (const r of rows) {
+    const [x, y] = toPage(r.coords[0]);
+    const label = String(r.n);
+    const lw = Math.max(10, label.length * 5 + 4);
+    d.rect(x - lw / 2, y - 14, lw, 10, { fill: [1, 1, 1], stroke: KIND_COLOR[r.kind], width: 0.6 });
+    d.text(x, y - 6.3, label, { size: 6.5, bold: true, align: 'center', color: DARK });
+  }
+  d.clipEnd();
+  // escala (metros reais na latitude central) e norte
+  const latC = (Math.atan(Math.sinh(cy / 6378137)) * 180) / Math.PI;
+  const mPerPt = Math.cos((latC * Math.PI) / 180) / scale;
+  const len = niceLength(mPerPt * 120);
+  const lenPt = len / mPerPt;
+  const sx = box.x + 12;
+  const sy = box.y + box.h - 14;
+  d.rect(sx - 4, sy - 14, lenPt + 50, 20, { fill: [1, 1, 1] });
+  d.line(sx, sy, sx + lenPt, sy, DARK, 1.5);
+  d.line(sx, sy - 3, sx, sy + 1, DARK, 1);
+  d.line(sx + lenPt, sy - 3, sx + lenPt, sy + 1, DARK, 1);
+  d.text(sx + lenPt + 4, sy + 2, len >= 1000 ? `${fmtNum(len / 1000, len % 1000 ? 1 : 0)} km` : `${len} m`, { size: 7.5 });
+  const nx = box.x + box.w - 16;
+  const ny = box.y + 14;
+  d.path([[nx, ny], [nx - 5, ny + 14], [nx, ny + 10], [nx + 5, ny + 14]], { fill: DARK, close: true });
+  d.text(nx, ny - 2, 'N', { size: 8, bold: true, align: 'center' });
+  w.y += H + 4;
+  // legenda
+  const kinds = [...new Set(rows.map((r) => r.kind))];
+  let lx = M;
+  for (const k of kinds) {
+    const label = rows.find((r) => r.kind === k)!.kindLabel;
+    d.line(lx, w.y + 6, lx + 14, w.y + 6, KIND_COLOR[k], 2.5);
+    d.text(lx + 18, w.y + 9, label, { size: 7.5, color: GREY });
+    lx += 30 + label.length * 4.2;
+  }
+  const attr = ['Desenho esquemático (Web Mercator), sem imagem de fundo', extras.background?.length ? extras.backgroundAttribution : null].filter(Boolean).join(' · ');
+  d.text(M + W, w.y + 9, fit(attr, W - (lx - M) - 10, 7, false), { size: 7, color: GREY, align: 'right' });
+  w.y += 18;
+}
+
+const TABLE = [
+  { h: 'Nº', w: 22, align: 'right' as const },
+  { h: 'Nome', w: 128, align: 'left' as const },
+  { h: 'Tipo', w: 66, align: 'left' as const },
+  { h: 'Estrada / PK', w: 100, align: 'left' as const },
+  { h: 'Quantidade', w: 76, align: 'right' as const },
+  { h: 'Área pintada', w: 64, align: 'right' as const },
+  { h: 'Criada', w: W - 22 - 128 - 66 - 100 - 76 - 64, align: 'left' as const },
+];
+
+function tableHeader(w: Writer) {
+  w.doc.rect(M, w.y, W, 15, { fill: LIGHT });
+  let x = M;
+  for (const c of TABLE) {
+    w.doc.text(c.align === 'right' ? x + c.w - 4 : x + 4, w.y + 10.5, c.h, { size: 8, bold: true, align: c.align });
+    x += c.w;
+  }
+  w.y += 15;
+}
+
+function measureTable(w: Writer, rows: ReportRow[], totals: Totals) {
+  if (!rows.length) {
+    w.doc.text(M, w.y + 10, 'Sem medições para a seleção indicada.', { size: 9, color: GREY });
+    w.y += 20;
+    return;
+  }
+  tableHeader(w);
+  rows.forEach((r, i) => {
+    const road = r.road ? `${r.road}${r.pkStart ? ` ${r.pkStart}–${r.pkEnd}` : ''}` : '—';
+    const detail = [
+      `${r.author} · rev. ${r.rev}`,
+      r.formula,
+      r.excluded ? `não contado ${fmtNum(r.excluded)} m` : null,
+      r.gpsAccuracy !== null ? `GPS ± ${fmtNum(r.gpsAccuracy, 0)} m` : null,
+      r.pkNote,
+      r.notes ? `Obs.: ${r.notes}` : null,
+      r.warnings.length ? `Aviso: ${r.warnings.join(' ')}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const detailLines = wrap(detail, W - 30, 7).slice(0, 3);
+    const h = 13 + detailLines.length * 9 + 3;
+    if (w.ensure(h)) tableHeader(w);
+    if (i % 2 === 1) w.doc.rect(M, w.y, W, h, { fill: [0.97, 0.975, 0.98] });
+    const vals = [String(r.n), r.name, r.kindLabel, road, fmtQty(r.quantity, r.unit), r.painted !== null ? `${fmtNum(r.painted)} m²` : '', fmtDate(r.createdAt).slice(0, 10)];
+    let x = M;
+    TABLE.forEach((c, j) => {
+      const tx = c.align === 'right' ? x + c.w - 4 : x + 4;
+      w.doc.text(tx, w.y + 10, fit(vals[j], c.w - 8, 8.5, j === 0), { size: 8.5, bold: j === 0, align: c.align });
+      x += c.w;
+    });
+    detailLines.forEach((l, k) => w.doc.text(M + 26, w.y + 20 + k * 9, l, { size: 7, color: GREY }));
+    w.y += h;
+  });
+  w.ensure(32);
+  w.doc.line(M, w.y, M + W, w.y, DARK, 0.8);
+  const parts = [`${totals.count} medições`, `${fmtNum(totals.lengthM)} m`, `${fmtNum(totals.areaM2)} m² (áreas)`, `${fmtNum(totals.paintedM2)} m² pintados`, `${fmtNum(totals.units, 0)} un`];
+  w.doc.text(M + 4, w.y + 11, `Total: ${parts.join(' · ')}`, { size: 9, bold: true });
+  w.y += 20;
+}
+
+export function buildPdf(rep: Report, extras: PdfExtras = {}): Uint8Array {
+  const w = new Writer(rep);
+  const m = rep.meta;
+  const d = w.doc;
+  // cabeçalho
+  d.rect(0, 0, A4.w, 74, { fill: DARK });
+  d.text(M, 34, m.title, { size: 18, bold: true, color: [1, 1, 1] });
+  d.text(M, 54, fit(m.projectName, W - 120, 11), { size: 11, color: [0.8, 0.85, 0.9] });
+  d.text(M + W, 34, 'RoadMeasure', { size: 10, bold: true, color: [0.5, 0.75, 0.95], align: 'right' });
+  w.y = 92;
+  const info: [string, string][] = [
+    ['Projeto', m.projectName],
+    ['Gerado por', m.generatedBy],
+    ['Data', fmtDate(m.generatedAt)],
+    ['Seleção', describeFilters(m.filters)],
+    ['Unidades', 'metros (m), metros quadrados (m²), unidades (un)'],
+  ];
+  for (const [k, v] of info) {
+    d.text(M, w.y + 9, k, { size: 9, bold: true, color: GREY });
+    d.text(M + 80, w.y + 9, fit(v, W - 80, 9), { size: 9 });
+    w.y += 14;
+  }
+  w.heading('Totais');
+  totalsTable(w, 'Tipo', rep.byKind, rep.totals);
+  if (rep.byRoad.length) {
+    w.heading('Por estrada');
+    totalsTable(w, 'Estrada', rep.byRoad);
+  }
+  if (rep.rows.length) {
+    w.heading('Mapa das medições');
+    drawMap(w, rep.rows, extras);
+  }
+  w.heading(`Medições (${rep.rows.length})`);
+  measureTable(w, rep.rows, rep.totals);
+  w.heading('Notas');
+  for (const t of rep.notes) {
+    for (const [i, l] of wrap(t, W - 12, 8).entries()) {
+      w.ensure(11);
+      if (i === 0) d.text(M, w.y + 8, '•', { size: 8, color: GREY });
+      d.text(M + 10, w.y + 8, l, { size: 8, color: [0.2, 0.22, 0.26] });
+      w.y += 11;
+    }
+  }
+  // rodapés
+  const total = d.pages.length;
+  const foot = `RoadMeasure ${m.appVersion} · ${m.projectName} · gerado em ${fmtDate(m.generatedAt)} por ${m.generatedBy}`;
+  d.pages.forEach((p, i) => {
+    const tmp = new PdfDoc();
+    tmp.addPage();
+    tmp.line(M, A4.h - 34, M + W, A4.h - 34, LIGHT, 0.6);
+    tmp.text(M, A4.h - 22, fit(foot, W - 80, 7), { size: 7, color: GREY });
+    tmp.text(M + W, A4.h - 22, `Página ${i + 1} de ${total}`, { size: 7, color: GREY, align: 'right' });
+    p.push(...tmp.pages[0]);
+  });
+  return d.build({ title: `${m.title} — ${m.projectName}`, author: m.generatedBy, subject: describeFilters(m.filters), created: m.generatedAt });
+}

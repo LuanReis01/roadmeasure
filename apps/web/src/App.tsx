@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react';
+import MapView from './map/MapView';
+import SearchBox from './features/search/SearchBox';
+import LayersPanel from './features/layers/LayersPanel';
+import IdentifyCard from './features/pk/IdentifyCard';
+import GpsControl from './features/gps/GpsControl';
+import StatusBar from './components/StatusBar';
+import { usePkStore } from './features/pk/pkStore';
+import MeasureTool from './features/measure/MeasureTool';
+import TrackPanel from './features/track/TrackPanel';
+import MeasurePanel from './features/measure/MeasurePanel';
+import { useMeasureStore } from './features/measure/measureStore';
+import PkRefsPanel from './features/pk/PkRefsPanel';
+import RegisterRefButton from './features/pk/RegisterRefButton';
+import RegisterRefDialog from './features/pk/RegisterRefDialog';
+import { useRefUi } from './features/pk/refUiStore';
+import SyncButton from './features/sync/SyncButton';
+import PwaBanner from './pwa/PwaBanner';
+import ProjectMenu from './features/sync/ProjectMenu';
+
+type Tab = 'camadas' | 'pk' | 'medicoes';
+const TAB_LABEL: Record<Tab, string> = { camadas: 'Camadas', pk: 'PK', medicoes: 'Medições' };
+
+export default function App() {
+  const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [tab, setTab] = useState<Tab>('camadas');
+  const selectedMeasure = useMeasureStore((s) => s.selectedId);
+  const selectedRef = useRefUi((s) => s.selectedRefId);
+
+  useEffect(() => {
+    if (selectedRef) setTab('pk');
+  }, [selectedRef]);
+
+  // selecionar uma medição (no mapa ou ao concluir) mostra o separador Medições
+  useEffect(() => {
+    if (selectedMeasure) {
+      setTab('medicoes');
+      if (window.matchMedia('(min-width: 768px)').matches) setPanelOpen(true);
+    }
+  }, [selectedMeasure]);
+
+  // Dados de PK guardados localmente + geometria oficial (identificação estrada/PK)
+  useEffect(() => {
+    void usePkStore.getState().refresh();
+  }, []);
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-700 bg-slate-900 px-3">
+        <button
+          onClick={() => setPanelOpen((o) => !o)}
+          className="rounded p-1.5 text-slate-300 hover:bg-slate-700"
+          aria-label={panelOpen ? 'Fechar painel' : 'Abrir painel'}
+          aria-expanded={panelOpen}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M3 6h18M3 12h18M3 18h18" />
+          </svg>
+        </button>
+        <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
+          <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
+          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.8.0 · relatórios</span>
+        </div>
+        <div className="flex flex-1 justify-center">
+          <SearchBox />
+        </div>
+        <ProjectMenu />
+        <SyncButton />
+      </header>
+      <PwaBanner />
+
+      <div className="relative flex min-h-0 flex-1">
+        {panelOpen && (
+          <aside className="absolute inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-slate-700 bg-slate-900 shadow-xl md:static md:z-20 md:shadow-none">
+            <div className="flex shrink-0 border-b border-slate-700" role="tablist">
+              {(['camadas', 'pk', 'medicoes'] as Tab[]).map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={tab === t}
+                  onClick={() => setTab(t)}
+                  className={`flex-1 py-2 text-xs font-semibold uppercase tracking-wider ${tab === t ? 'border-b-2 border-sky-500 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  {TAB_LABEL[t]}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">{tab === 'camadas' ? <LayersPanel /> : tab === 'pk' ? <PkRefsPanel /> : <MeasurePanel />}</div>
+          </aside>
+        )}
+        <main className="relative min-w-0 flex-1">
+          <MapView />
+          <MeasureTool />
+          <TrackPanel />
+          <GpsControl />
+          <IdentifyCard />
+          <RegisterRefButton />
+          <RegisterRefDialog />
+        </main>
+      </div>
+
+      <StatusBar />
+    </div>
+  );
+}

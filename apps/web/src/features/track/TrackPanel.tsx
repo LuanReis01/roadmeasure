@@ -1,0 +1,241 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { MapMouseEvent } from 'maplibre-gl';
+import { REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, rejectCounts, type RejectReason } from '@roadmeasure/geo';
+import { useMapStore } from '../../store/mapStore';
+import { TRACK_POINT, setTrackData } from '../../map/trackLayer';
+import { useGpsStore, signalQuality } from '../gps/gpsStore';
+import { trackStats, useTrackStore } from './trackStore';
+
+const btn = 'rounded px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40';
+
+function duration(s: number) {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = Math.floor(s % 60);
+  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min ${String(ss).padStart(2, '0')} s`;
+}
+
+/** Percurso GPS: gravação, recuperação de percursos interrompidos e revisão dos pontos. */
+export default function TrackPanel() {
+  const st = useTrackStore();
+  const { session, track, points, reviewing, unfinished } = st;
+  const map = useMapStore((s) => s.map);
+  const styleReady = useMapStore((s) => s.styleReady);
+  const stats = useMemo(() => (track ? trackStats(track, points) : null), [track, points]);
+
+  useEffect(() => {
+    void useTrackStore.getState().checkUnfinished();
+  }, []);
+
+  // desenhar
+  useEffect(() => {
+    if (!map || !styleReady) return;
+    setTrackData(map, track ? points : null, stats?.geom ?? null, { showAll: reviewing, selectedSeq: st.selectedSeq });
+  }, [map, styleReady, track, points, stats, reviewing, st.selectedSeq]);
+
+  // cliques no mapa durante a revisão
+  useEffect(() => {
+    if (!map || !reviewing) return;
+    const onClick = (e: MapMouseEvent) => {
+      const s = useTrackStore.getState();
+      if (s.mapAction) return void s.mapClick([e.lngLat.lng, e.lngLat.lat]);
+      const hit = map.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: [TRACK_POINT] })[0];
+      s.selectPoint(hit ? Number(hit.properties.seq) : null);
+    };
+    map.on('click', onClick);
+    return () => {
+      map.off('click', onClick);
+    };
+  }, [map, reviewing]);
+
+  useEffect(() => {
+    if (!map) return;
+    map.getCanvas().style.cursor = reviewing && st.mapAction ? 'crosshair' : '';
+  }, [map, reviewing, st.mapAction]);
+
+  if (session && track) return <Recording />;
+  if (reviewing && track && stats) return <Review />;
+  if (unfinished.length) {
+    const t = unfinished[0];
+    return (
+      <Shell title="Percurso por terminar">
+        <p className="px-3 py-2 text-slate-300">
+          <b className="text-white">{t.name}</b> ({TRACK_MODE_LABEL[t.mode]}), iniciado em {new Date(t.startedAt).toLocaleString('pt-PT')}, ficou {t.status === 'pausado' ? 'em pausa' : 'a gravar'} quando a aplicação foi fechada. Os
+          pontos recebidos estão guardados.
+        </p>
+        <div className="flex flex-wrap gap-1.5 border-t border-slate-700 px-3 py-2">
+          <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500`} onClick={() => void st.recover(t)}>
+            Recuperar
+          </button>
+          <button
+            className={`${btn} text-slate-300 hover:bg-slate-700`}
+            onClick={() => confirm('Descartar este percurso? Os pontos ficam guardados, mas não é criada nenhuma medição.') && void st.recover(t).then(() => useTrackStore.getState().discard()).then(() => st.checkUnfinished())}
+          >
+            Descartar
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+  return null;
+}
+
+function Shell({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="absolute bottom-3 left-1/2 z-20 w-[min(34rem,calc(100%-1.5rem))] -translate-x-1/2 rounded border border-orange-500/70 bg-slate-900/95 text-xs shadow-xl md:bottom-auto md:top-3">
+      <div className="flex items-center gap-2 border-b border-slate-700 px-3 py-2">
+        <span className="font-semibold text-orange-300">{title}</span>
+        <span className="ml-auto">{right}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Recording() {
+  const { track, points, pause, resume, finish, discard, wakeLock } = useTrackStore();
+  const fix = useGpsStore((s) => s.fix);
+  const gpsStatus = useGpsStore((s) => s.status);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = useMemo(() => trackStats(track, points), [track, points]);
+  if (!track) return null;
+  const rec = track.status === 'gravando';
+  const lastUsed = [...points].reverse().find((p) => isUsed(p));
+  const silent = fix ? Math.round((now - fix.timestamp) / 1000) : null;
+  const q = fix ? signalQuality(fix, now) : null;
+
+  return (
+    <Shell
+      title={`${track.name} · ${TRACK_MODE_LABEL[track.mode]}`}
+      right={rec ? <span className="flex items-center gap-1 text-red-300"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />A gravar</span> : <span className="text-amber-300">Em pausa</span>}
+    >
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2">
+        <span className="font-mono text-lg text-white">{formatLength(s.distance)}</span>
+        <span className="text-slate-300">{duration(s.seconds)}</span>
+        <span className="text-slate-400">
+          {s.used} pontos usados · {s.rejected} rejeitados{s.gaps ? ` · ${s.gaps} lacunas` : ''}
+        </span>
+      </div>
+      <div className="space-y-0.5 border-t border-slate-700 px-3 py-1.5 text-slate-400">
+        <p>
+          GPS:{' '}
+          {fix ? (
+            <span className={q === 'bom' || q === 'razoável' ? 'text-green-300' : 'text-amber-300'}>
+              ± {fix.accuracy < 10 ? fix.accuracy.toFixed(1) : Math.round(fix.accuracy)} m ({q}){fix.speed !== null ? ` · ${(fix.speed * 3.6).toFixed(1)} km/h` : ''}
+            </span>
+          ) : (
+            <span className="text-amber-300">{gpsStatus === 'off' ? 'desligado' : 'à espera de posição…'}</span>
+          )}
+          {silent !== null && silent > track.opts.gapTime && <span className="text-red-300"> · sem sinal há {silent} s</span>}
+          {fix && fix.accuracy > track.opts.maxAccuracy && <span className="text-amber-300"> · precisão acima do limite (± {track.opts.maxAccuracy} m): pontos rejeitados</span>}
+        </p>
+        {lastUsed && (
+          <p>
+            Último ponto: {lastUsed.lat.toFixed(6)}, {lastUsed.lon.toFixed(6)} · {new Date(lastUsed.t).toLocaleTimeString('pt-PT')}
+          </p>
+        )}
+        <p className="text-[11px]">
+          {wakeLock ? 'Ecrã mantido ligado durante a gravação.' : 'Mantenha o ecrã ligado e a aplicação visível: com o ecrã bloqueado o navegador pode deixar de receber posições.'}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-700 px-3 py-2">
+        {rec ? (
+          <button className={`${btn} bg-amber-600 text-white hover:bg-amber-500`} onClick={() => void pause()}>
+            ❚❚ Pausar
+          </button>
+        ) : (
+          <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500`} onClick={() => void resume()}>
+            ▶ Retomar
+          </button>
+        )}
+        <button className={`${btn} bg-rose-600 text-white hover:bg-rose-500`} onClick={() => void finish()}>
+          ■ Terminar
+        </button>
+        <span className="flex-1" />
+        <button className={`${btn} font-normal text-slate-300 hover:bg-slate-700`} onClick={() => confirm('Descartar o percurso? Os pontos ficam guardados, mas não é criada nenhuma medição.') && void discard()}>
+          Descartar
+        </button>
+      </div>
+    </Shell>
+  );
+}
+
+function Review() {
+  const st = useTrackStore();
+  const { track, points, selectedSeq, mapAction } = st;
+  const s = useMemo(() => trackStats(track, points), [track, points]);
+  const counts = useMemo(() => rejectCounts(points), [points]);
+  if (!track) return null;
+  const sel = selectedSeq === null ? null : points.find((p) => p.seq === selectedSeq) ?? null;
+
+  return (
+    <Shell title={`Revisão · ${track.name}`} right={<span className="text-slate-400">{TRACK_MODE_LABEL[track.mode]}</span>}>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2">
+        <span className="font-mono text-lg text-white">{formatLength(s.distance)}</span>
+        <span className="text-slate-400">soma de {Math.max(0, s.used - 1 - s.geom.breaks.length)} segmentos válidos</span>
+        <span className="text-slate-400">{duration(s.seconds)}</span>
+      </div>
+      <div className="space-y-1 border-t border-slate-700 px-3 py-1.5 text-slate-400">
+        <p>
+          {s.received} posições recebidas · {s.used} usadas · {s.rejected} rejeitadas
+          {Object.keys(counts).length > 0 && ` (${(Object.entries(counts) as [RejectReason, number][]).map(([k, v]) => `${REJECT_LABEL[k]}: ${v}`).join('; ')})`}
+        </p>
+        {s.pauses > 0 && <p>{s.pauses} pausa(s) — o percurso durante a pausa não é contado.</p>}
+        {s.gaps > 0 && (
+          <label className="flex items-center gap-1.5 text-slate-300">
+            <input type="checkbox" checked={track.includeGaps} onChange={(e) => void st.setIncludeGaps(e.target.checked)} className="accent-orange-500" />
+            Contabilizar {s.gaps} lacuna(s) de sinal em linha reta ({formatLength(track.includeGaps ? 0 : s.gapLength)} {track.includeGaps ? 'incluídos' : 'não contados'})
+          </label>
+        )}
+        <p className="text-[11px]">Toque num ponto para o selecionar. Laranja: usado · cinzento: rejeitado · roxo: movido · verde: acrescentado.</p>
+      </div>
+      {sel && (
+        <div className="space-y-1 border-t border-slate-700 px-3 py-1.5">
+          <p className="text-slate-300">
+            Ponto {new Date(sel.t).toLocaleTimeString('pt-PT')} · {sel.manual === 'adicionado' ? 'acrescentado na revisão' : `± ${sel.acc.toFixed(1)} m`}
+            {sel.speed !== null ? ` · ${(sel.speed * 3.6).toFixed(1)} km/h` : ''} ·{' '}
+            {isUsed(sel) ? <span className="text-green-300">usado</span> : <span className="text-amber-300">não usado</span>}
+            {sel.reason ? ` · filtro: ${REJECT_LABEL[sel.reason]}` : ''}
+            {sel.excluded !== null ? ' · decisão manual' : ''}
+            {sel.manual === 'movido' ? ' · movido' : ''}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <button className={`${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`} onClick={() => void st.toggleSelected()}>
+              {isUsed(sel) ? 'Excluir' : 'Incluir'}
+            </button>
+            {sel.excluded !== null && (
+              <button className={`${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`} onClick={() => void st.resetSelected()}>
+                Seguir o filtro
+              </button>
+            )}
+            <button className={`${btn} ${mapAction === 'mover' ? 'bg-cyan-600' : 'bg-slate-700'} text-slate-100 hover:bg-slate-600`} onClick={() => st.setMapAction(mapAction === 'mover' ? null : 'mover')}>
+              Mover…
+            </button>
+            <button className={`${btn} ${mapAction === 'inserir' ? 'bg-cyan-600' : 'bg-slate-700'} text-slate-100 hover:bg-slate-600`} onClick={() => st.setMapAction(mapAction === 'inserir' ? null : 'inserir')}>
+              Acrescentar ponto a seguir…
+            </button>
+          </div>
+          {mapAction && <p className="text-cyan-300">Toque no mapa na nova posição.</p>}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-700 px-3 py-2">
+        <button
+          className={`${btn} font-normal text-slate-300 hover:bg-slate-700`}
+          title="Volta a aplicar os filtros às posições recebidas (mantém as decisões manuais)"
+          onClick={() => void st.refilterAll()}
+        >
+          Reaplicar filtros
+        </button>
+        <span className="flex-1" />
+        {st.error && <span className="text-amber-300">{st.error}</span>}
+        <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500`} onClick={() => void st.closeReview(true)}>
+          Concluir revisão
+        </button>
+      </div>
+    </Shell>
+  );
+}

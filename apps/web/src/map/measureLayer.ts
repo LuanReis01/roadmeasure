@@ -1,0 +1,206 @@
+/**
+ * Camadas das medições: guardadas (com rótulo da quantidade) e em desenho (vértices arrastáveis,
+ * pontos médios para inserir vértices, comprimento de cada segmento e linha-guia até ao cursor).
+ */
+import type { GeoJSONSource, Map as MlMap, SymbolLayerSpecification } from 'maplibre-gl';
+import type { Feature, FeatureCollection } from 'geojson';
+import { Route, formatArea, formatLength, measure, openRing, type LonLat } from '@roadmeasure/geo';
+import type { Measurement } from '../features/measure/db';
+import { quantities } from '../features/measure/db';
+import type { Draft } from '../features/measure/measureStore';
+
+export const SAVED_SRC = 'measure-saved';
+export const DRAFT_SRC = 'measure-draft';
+export const DRAFT_VERTEX = 'measure-draft-vertex';
+export const DRAFT_MID = 'measure-draft-mid';
+export const SAVED_CLICKABLE = ['measure-saved-line', 'measure-saved-fill', 'measure-saved-point'];
+
+const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
+const COLOR = '#facc15';
+const COLOR_SEL = '#22d3ee';
+const DRAFT = '#f43f5e';
+const FONT = ['Noto Sans Bold'];
+
+const labelLayout = (size: number): SymbolLayerSpecification['layout'] => ({
+  'text-field': ['get', 'label'],
+  'text-font': FONT,
+  'text-size': size,
+  'text-allow-overlap': true,
+  'text-ignore-placement': true,
+});
+
+export function addMeasureLayers(map: MlMap) {
+  if (map.getSource(SAVED_SRC)) return;
+  map.addSource(SAVED_SRC, { type: 'geojson', data: empty });
+  map.addSource(DRAFT_SRC, { type: 'geojson', data: empty });
+  const sel = ['case', ['get', 'selected'], COLOR_SEL, COLOR] as unknown as string;
+
+  // guardadas
+  map.addLayer({ id: 'measure-saved-fill', type: 'fill', source: SAVED_SRC, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': sel, 'fill-opacity': 0.25 } });
+  map.addLayer({
+    id: 'measure-saved-line',
+    type: 'line',
+    source: SAVED_SRC,
+    filter: ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': sel, 'line-width': ['case', ['get', 'selected'], 4, 3] },
+  });
+  map.addLayer({
+    id: 'measure-saved-point',
+    type: 'circle',
+    source: SAVED_SRC,
+    filter: ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'label']]],
+    paint: { 'circle-radius': 5, 'circle-color': sel, 'circle-stroke-color': '#111827', 'circle-stroke-width': 1.5 },
+  });
+  map.addLayer({
+    id: 'measure-saved-label',
+    type: 'symbol',
+    source: SAVED_SRC,
+    filter: ['has', 'label'],
+    layout: labelLayout(12),
+    paint: { 'text-color': '#111827', 'text-halo-color': sel, 'text-halo-width': 2.5 },
+  });
+
+  // em desenho
+  map.addLayer({ id: 'measure-draft-fill', type: 'fill', source: DRAFT_SRC, filter: ['==', ['get', 'kind'], 'shape'], paint: { 'fill-color': DRAFT, 'fill-opacity': 0.15 } });
+  map.addLayer({
+    id: 'measure-draft-line',
+    type: 'line',
+    source: DRAFT_SRC,
+    filter: ['in', ['get', 'kind'], ['literal', ['shape', 'line']]],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': DRAFT, 'line-width': 3 },
+  });
+  map.addLayer({
+    id: 'measure-draft-guide',
+    type: 'line',
+    source: DRAFT_SRC,
+    filter: ['==', ['get', 'kind'], 'guide'],
+    paint: { 'line-color': DRAFT, 'line-width': 2, 'line-dasharray': [2, 2] },
+  });
+  map.addLayer({
+    id: DRAFT_MID,
+    type: 'circle',
+    source: DRAFT_SRC,
+    filter: ['==', ['get', 'kind'], 'mid'],
+    paint: { 'circle-radius': 5, 'circle-color': '#ffffff', 'circle-opacity': 0.8, 'circle-stroke-color': DRAFT, 'circle-stroke-width': 1.5 },
+  });
+  map.addLayer({
+    id: DRAFT_VERTEX,
+    type: 'circle',
+    source: DRAFT_SRC,
+    filter: ['==', ['get', 'kind'], 'vertex'],
+    paint: {
+      'circle-radius': ['case', ['get', 'selected'], 9, ['get', 'first'], 8, 7],
+      'circle-color': ['case', ['get', 'selected'], COLOR_SEL, ['get', 'first'], '#ffffff', DRAFT],
+      'circle-stroke-color': ['case', ['get', 'first'], DRAFT, '#ffffff'],
+      'circle-stroke-width': 2,
+    },
+  });
+  map.addLayer({
+    id: 'measure-draft-label',
+    type: 'symbol',
+    source: DRAFT_SRC,
+    filter: ['==', ['get', 'kind'], 'label'],
+    layout: { ...labelLayout(11), 'text-offset': [0, -1.1] },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': DRAFT, 'text-halo-width': 2 },
+  });
+}
+
+/** Ponto a meio do comprimento de uma linha (para o rótulo). */
+function midAlong(coords: LonLat[]): LonLat {
+  if (coords.length < 2) return coords[0];
+  const r = new Route(coords);
+  return r.pointAt(r.length / 2);
+}
+/** Divide uma trajetória nos troços contínuos (as quebras não são desenhadas). */
+export function splitAtBreaks(coords: LonLat[], breaks: number[]): LonLat[][] {
+  const set = new Set(breaks);
+  const out: LonLat[][] = [[]];
+  coords.forEach((c, i) => {
+    if (set.has(i)) out.push([]);
+    out[out.length - 1].push(c);
+  });
+  return out;
+}
+function centroid(ring: LonLat[]): LonLat {
+  const pts = openRing(ring);
+  return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+}
+
+export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId: string | null, hiddenId: string | null) {
+  const src = map.getSource(SAVED_SRC) as GeoJSONSource | undefined;
+  if (!src) return;
+  const features: Feature[] = [];
+  for (const m of list) {
+    if (m.id === hiddenId || !m.coords.length) continue;
+    const props = { id: m.id, selected: m.id === selectedId };
+    const q = quantities(m);
+    const qty = q.extra ? `${formatValue(q.main.value, q.main.unit)} · ${formatValue(q.extra.value, q.extra.unit)}` : formatValue(q.main.value, q.main.unit);
+    const label = `${m.name}\n${qty}`;
+    if (m.kind === 'percurso' && m.coords.length >= 2) {
+      const parts = splitAtBreaks(m.coords, m.breaks ?? []).filter((p) => p.length >= 2);
+      for (const part of parts) features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: part } });
+      // rótulo no troço mais longo (não no intervalo de uma pausa)
+      const longest = parts.reduce((a, b) => (new Route(b).length > new Route(a).length ? b : a), parts[0] ?? m.coords);
+      features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: midAlong(longest) } });
+    } else if (m.kind === 'distancia' && m.coords.length === 2) {
+      features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: m.coords } });
+      for (const p of m.coords) features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: p } });
+      features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: midAlong(m.coords) } });
+    } else if (m.kind === 'linha' && m.coords.length >= 2) {
+      features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: m.coords } });
+      features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: midAlong(m.coords) } });
+    } else if (m.kind === 'area' && m.coords.length >= 3) {
+      const ring = openRing(m.coords);
+      features.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } });
+      features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: centroid(ring) } });
+    } else if (m.kind === 'pontos') {
+      for (const p of m.coords) features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: p } });
+      features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: centroid(m.coords) } });
+    }
+  }
+  src.setData({ type: 'FeatureCollection', features });
+}
+
+export function formatValue(v: number, unit: 'm' | 'm²' | 'un'): string {
+  if (unit === 'm') return formatLength(v);
+  if (unit === 'm²') return formatArea(v);
+  return `${v.toLocaleString('pt-PT')} un`;
+}
+
+export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | null) {
+  const src = map.getSource(DRAFT_SRC) as GeoJSONSource | undefined;
+  if (!src) return;
+  if (!draft) return src.setData(empty);
+  const c = draft.coords;
+  const features: Feature[] = [];
+  const closed = draft.kind === 'area' && c.length >= 3;
+  if (draft.kind !== 'pontos') {
+    if (closed) features.push({ type: 'Feature', properties: { kind: 'shape' }, geometry: { type: 'Polygon', coordinates: [[...c, c[0]]] } });
+    else if (c.length >= 2) features.push({ type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: c } });
+    if (cursor && c.length >= 1 && !(draft.kind === 'distancia' && c.length >= 2)) {
+      const guide = draft.kind === 'area' && c.length >= 2 ? [c[c.length - 1], cursor, c[0]] : [c[c.length - 1], cursor];
+      features.push({ type: 'Feature', properties: { kind: 'guide' }, geometry: { type: 'LineString', coordinates: guide } });
+    }
+    // segmentos: rótulo do comprimento e ponto médio para inserir vértice
+    const res = measure(draft.kind, c);
+    const n = closed ? c.length : c.length - 1;
+    for (let i = 0; i < n; i++) {
+      const a = c[i];
+      const b = c[(i + 1) % c.length];
+      const mid: LonLat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (draft.kind !== 'distancia') features.push({ type: 'Feature', properties: { kind: 'mid', insertAt: i + 1 }, geometry: { type: 'Point', coordinates: mid } });
+      if (res.segments[i] !== undefined)
+        features.push({ type: 'Feature', properties: { kind: 'label', label: formatLength(res.segments[i]) }, geometry: { type: 'Point', coordinates: mid } });
+    }
+  }
+  c.forEach((p, i) =>
+    features.push({
+      type: 'Feature',
+      properties: { kind: 'vertex', i, first: i === 0 && draft.kind === 'area', selected: draft.selected === i },
+      geometry: { type: 'Point', coordinates: p },
+    }),
+  );
+  src.setData({ type: 'FeatureCollection', features });
+}

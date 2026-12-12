@@ -1,0 +1,280 @@
+/**
+ * Ligação à base central (Supabase: Auth + API REST/PostgREST), só com fetch — sem SDK.
+ * Opcional: sem VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY a aplicação funciona só localmente.
+ *
+ * Segurança: só a chave PÚBLICA (anon/publishable) é usada no navegador; o acesso aos dados é
+ * decidido pelo RLS da base com o token da sessão do utilizador. Nunca colocar aqui a service_role.
+ */
+
+export interface ServerOp {
+  op_id: string;
+  entity: 'measurement' | 'project' | 'pk_ref' | 'track';
+  id: string;
+  base_rev: number | null;
+  data: Record<string, unknown>;
+  reason?: string;
+  action?: string;
+}
+
+export interface OpResult {
+  op_id: string;
+  entity: string;
+  id: string;
+  status: 'aplicada' | 'conflito' | 'recusada';
+  rev?: number;
+  duplicada?: boolean;
+  server?: Record<string, unknown> | null;
+  error?: string;
+  code?: string;
+}
+
+export interface PullResult {
+  cursor: string;
+  changes: { entity: string; id: string; rev: number; data: Record<string, unknown> }[];
+}
+
+export type Role = 'dono' | 'editor' | 'leitor';
+
+/** Projeto de que o utilizador é membro (rm.my_projects). */
+export interface RemoteProject {
+  id: string;
+  name: string;
+  description: string;
+  ownerId: string;
+  role: Role;
+  rev: number;
+  addedAt: string;
+  deletedAt: string | null;
+}
+
+/** Membro de um projeto (rm.project_members_list). */
+export interface Member {
+  userId: string;
+  name: string;
+  email: string | null;
+  role: Role;
+  addedAt: string;
+}
+
+/** O que o motor de sincronização precisa do servidor (implementado pelo Supabase ou, nos testes, pelo PGlite). */
+export interface Remote {
+  push(ops: ServerOp[]): Promise<OpResult[]>;
+  pull(since: string, project?: string | null): Promise<PullResult>;
+  myProjects(): Promise<RemoteProject[]>;
+  /** Ficheiros privados (Supabase Storage); opcional. */
+  files?: FileStore;
+}
+
+export interface FileStore {
+  /** Cria ou substitui um ficheiro. */
+  put(bucket: string, path: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  get(bucket: string, path: string): Promise<Uint8Array>;
+}
+
+/** Gestão de membros (só o dono pode alterar; o servidor verifica). */
+export interface ProjectAdmin {
+  members(project: string): Promise<Member[]>;
+  addMember(project: string, email: string, role: Exclude<Role, 'dono'>): Promise<{ changed: boolean }>;
+  setMemberRole(project: string, user: string, role: Exclude<Role, 'dono'>): Promise<{ changed: boolean }>;
+  removeMember(project: string, user: string): Promise<{ changed: boolean }>;
+}
+
+export interface Session {
+  accessToken: string;
+  refreshToken: string;
+  /** segundos desde 1970 */
+  expiresAt: number;
+  user: { id: string; email: string };
+}
+
+export interface RemoteConfig {
+  url: string;
+  anonKey: string;
+}
+
+const SESSION_KEY = 'roadmeasure.session';
+
+export function remoteConfig(): RemoteConfig | null {
+  // escrito por extenso para o Vite substituir no momento da compilação
+  const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
+  return url && anonKey ? { url: url.replace(/\/+$/, ''), anonKey } : null;
+}
+
+export class RemoteError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
+const encodePath = (p: string) => p.split('/').map(encodeURIComponent).join('/');
+
+async function json(res: Response) {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return text;
+  }
+}
+
+function authMessage(status: number, body: { error_description?: string; msg?: string; message?: string; error_code?: string } | null): string {
+  const code = body?.error_code ?? '';
+  if (code === 'invalid_credentials') return 'Email ou palavra-passe incorretos.';
+  if (code === 'email_not_confirmed') return 'O email ainda não foi confirmado.';
+  if (status === 429) return 'Demasiadas tentativas. Aguarde um pouco.';
+  return body?.error_description ?? body?.msg ?? body?.message ?? `Erro de autenticação (${status}).`;
+}
+
+function toSession(b: { access_token: string; refresh_token: string; expires_at?: number; expires_in?: number; user: { id: string; email: string } }): Session {
+  return {
+    accessToken: b.access_token,
+    refreshToken: b.refresh_token,
+    expiresAt: b.expires_at ?? Math.floor(Date.now() / 1000) + (b.expires_in ?? 3600),
+    user: { id: b.user.id, email: b.user.email },
+  };
+}
+
+/** Cliente Supabase mínimo: sessão (email + palavra-passe) e chamadas às funções rm.sync_*. */
+export class SupabaseRemote implements Remote, ProjectAdmin {
+  private session: Session | null;
+  private refreshing: Promise<Session | null> | null = null;
+
+  constructor(private cfg: RemoteConfig) {
+    try {
+      this.session = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null');
+    } catch {
+      this.session = null;
+    }
+  }
+
+  get user() {
+    return this.session?.user ?? null;
+  }
+
+  private save(s: Session | null) {
+    this.session = s;
+    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    else localStorage.removeItem(SESSION_KEY);
+  }
+
+  async signIn(email: string, password: string): Promise<Session> {
+    const res = await fetch(`${this.cfg.url}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: this.cfg.anonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+    const b = await json(res);
+    if (!res.ok) throw new RemoteError(authMessage(res.status, b), res.status, b?.error_code);
+    const s = toSession(b);
+    this.save(s);
+    return s;
+  }
+
+  async signOut() {
+    const s = this.session;
+    this.save(null);
+    if (s) {
+      await fetch(`${this.cfg.url}/auth/v1/logout`, { method: 'POST', headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${s.accessToken}` } }).catch(() => undefined);
+    }
+  }
+
+  /** Token válido (renova-o se faltar menos de 1 minuto). */
+  private async token(): Promise<string> {
+    const s = this.session;
+    if (!s) throw new RemoteError('Sem sessão iniciada.', 401);
+    if (s.expiresAt - Date.now() / 1000 > 60) return s.accessToken;
+    this.refreshing ??= (async () => {
+      const res = await fetch(`${this.cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: { apikey: this.cfg.anonKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: s.refreshToken }),
+      });
+      const b = await json(res);
+      if (!res.ok) {
+        // sessão revogada/expirada: é preciso entrar de novo (os dados locais ficam intactos)
+        if (res.status === 400 || res.status === 401) this.save(null);
+        throw new RemoteError('A sessão expirou. Entre de novo.', 401);
+      }
+      const ns = toSession(b);
+      this.save(ns);
+      return ns;
+    })().finally(() => (this.refreshing = null));
+    const ns = await this.refreshing;
+    return ns!.accessToken;
+  }
+
+  private async rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+    const res = await fetch(`${this.cfg.url}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: {
+        apikey: this.cfg.anonKey,
+        Authorization: `Bearer ${await this.token()}`,
+        'Content-Type': 'application/json',
+        'Content-Profile': 'rm',
+        'Accept-Profile': 'rm',
+      },
+      body: JSON.stringify(args),
+    });
+    const b = await json(res);
+    if (!res.ok) throw new RemoteError(b?.message ?? `Erro do servidor (${res.status}).`, res.status, b?.code);
+    return b as T;
+  }
+
+  push(ops: ServerOp[]) {
+    return this.rpc<OpResult[]>('sync_push', { ops });
+  }
+
+  pull(since: string, project: string | null = null) {
+    return this.rpc<PullResult>('sync_pull', { since, p_project: project });
+  }
+
+  myProjects() {
+    return this.rpc<RemoteProject[]>('my_projects', {});
+  }
+
+  /** Supabase Storage (contentores privados; permissões pelas políticas da migração 0005). */
+  readonly files: FileStore = {
+    put: async (bucket, path, bytes, contentType) => {
+      const res = await fetch(`${this.cfg.url}/storage/v1/object/${bucket}/${encodePath(path)}`, {
+        method: 'POST',
+        headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}`, 'Content-Type': contentType, 'x-upsert': 'true' },
+        body: bytes as BodyInit,
+      });
+      if (!res.ok) {
+        const b = await json(res);
+        throw new RemoteError(`Ficheiro não enviado: ${b?.message ?? b?.error ?? res.status}`, res.status);
+      }
+    },
+    get: async (bucket, path) => {
+      const res = await fetch(`${this.cfg.url}/storage/v1/object/authenticated/${bucket}/${encodePath(path)}`, {
+        headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}` },
+      });
+      if (!res.ok) {
+        const b = await json(res);
+        throw new RemoteError(`Ficheiro não recebido: ${b?.message ?? b?.error ?? res.status}`, res.status);
+      }
+      return new Uint8Array(await res.arrayBuffer());
+    },
+  };
+
+  members(project: string) {
+    return this.rpc<Member[]>('project_members_list', { p_project: project });
+  }
+
+  addMember(project: string, email: string, role: Exclude<Role, 'dono'>) {
+    return this.rpc<{ changed: boolean }>('add_member', { p_project: project, p_email: email, p_role: role });
+  }
+
+  setMemberRole(project: string, user: string, role: Exclude<Role, 'dono'>) {
+    return this.rpc<{ changed: boolean }>('set_member_role', { p_project: project, p_user: user, p_role: role });
+  }
+
+  removeMember(project: string, user: string) {
+    return this.rpc<{ changed: boolean }>('remove_member', { p_project: project, p_user: user });
+  }
+}

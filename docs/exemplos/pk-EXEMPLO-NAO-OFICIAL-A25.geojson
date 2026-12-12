@@ -1,0 +1,2990 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "0+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.745441,
+     40.631821
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "1+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.7345458,
+     40.6286524
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "2+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.7235353,
+     40.6255878
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "3+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.7119168,
+     40.6271178
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "4+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.7003938,
+     40.6291115
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "5+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6889926,
+     40.6314817
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "6+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6776327,
+     40.6339568
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "7+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6668663,
+     40.6373643
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "8+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6584379,
+     40.6436705
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "9+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6488649,
+     40.6489434
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "10+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.639177,
+     40.6540325
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "11+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6283226,
+     40.6514649
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "12+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6176813,
+     40.648015
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "13+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.6077896,
+     40.6435839
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "14+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5975037,
+     40.6438433
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "15+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5942533,
+     40.6523744
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "16+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5917955,
+     40.6611727
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "17+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5864611,
+     40.66897
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "18+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5759761,
+     40.6730419
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "19+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5689288,
+     40.6802347
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "20+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5621402,
+     40.6876072
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "21+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5518445,
+     40.6911466
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "22+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5416619,
+     40.6868051
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "23+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5318263,
+     40.6820428
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "24+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5227577,
+     40.6872601
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "25+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5119519,
+     40.6871904
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "26+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.5006263,
+     40.6847423
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "27+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4904137,
+     40.6804516
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "28+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4795544,
+     40.6769535
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "29+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4688656,
+     40.6757796
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "30+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.458716,
+     40.6764545
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "31+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4472963,
+     40.6771761
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "32+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4362092,
+     40.677233
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "33+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4268906,
+     40.6720652
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "34+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4208164,
+     40.6648893
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "35+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4098099,
+     40.6671626
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "36+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3984589,
+     40.6657161
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "37+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3889036,
+     40.6605672
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "38+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3804633,
+     40.6545173
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "39+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3708411,
+     40.650033
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "40+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3619125,
+     40.6556409
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "41+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3535185,
+     40.6615735
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "42+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.346269,
+     40.6684744
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "43+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3348968,
+     40.6697147
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "44+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3251553,
+     40.6657827
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "45+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3134609,
+     40.665364
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "46+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3038558,
+     40.6700329
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "47+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2955145,
+     40.6753152
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "48+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2845171,
+     40.6775815
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "49+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.275564,
+     40.6830072
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "50+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2652984,
+     40.6872491
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "51+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2536528,
+     40.6882467
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "52+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2424495,
+     40.6884605
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "53+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2310729,
+     40.6864956
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "54+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2195839,
+     40.6851847
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "55+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.2079956,
+     40.6853356
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "56+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1969016,
+     40.682225
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "57+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1853087,
+     40.6823141
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "58+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1739035,
+     40.6822504
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "59+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1627941,
+     40.6802064
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "60+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1526209,
+     40.6827177
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "61+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1418729,
+     40.6854398
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "62+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1370509,
+     40.6930578
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "63+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1294688,
+     40.6996192
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "64+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1209372,
+     40.7055037
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "65+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1133151,
+     40.7009436
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "66+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.1068673,
+     40.694459
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "67+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0981464,
+     40.6891202
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "68+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0894303,
+     40.6944771
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "69+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0790743,
+     40.6932399
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "70+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0767251,
+     40.6846673
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "71+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0772478,
+     40.6760246
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "72+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.074804,
+     40.6672248
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "73+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0758383,
+     40.6583083
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "74+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.071675,
+     40.6506585
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "75+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0621985,
+     40.645378
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "76+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0508507,
+     40.6430609
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "77+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0407705,
+     40.6385188
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "78+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.029177,
+     40.6369746
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "79+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0191811,
+     40.6321992
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "80+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0075291,
+     40.6319949
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "81+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9961923,
+     40.6295966
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "82+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.985346,
+     40.6323645
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "83+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9747773,
+     40.6319109
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "84+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9656264,
+     40.6262747
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "85+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9540499,
+     40.6245166
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "86+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9422812,
+     40.6241072
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "87+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9304768,
+     40.6239341
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "88+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9188517,
+     40.6224359
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "89+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.9080476,
+     40.6252484
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "90+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8973057,
+     40.6285674
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "91+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8865709,
+     40.6315552
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "92+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8784506,
+     40.6380915
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "93+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.870483,
+     40.6446848
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "94+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8666092,
+     40.6531587
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "95+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.86077,
+     40.6480938
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "96+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8555604,
+     40.6404535
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "97+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8465227,
+     40.6348761
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "98+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8366674,
+     40.6327446
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "99+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.825277,
+     40.6320939
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "100+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8136785,
+     40.633002
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "101+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.8031641,
+     40.6301286
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "102+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.7930376,
+     40.6279094
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "103+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.781789,
+     40.6257498
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "104+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.7708168,
+     40.6226205
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "105+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.7605672,
+     40.6182656
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "106+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.749519,
+     40.6153363
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "107+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.7381902,
+     40.6178417
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "108+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.7267631,
+     40.6160576
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "109+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.7156269,
+     40.6144004
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "110+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.704607,
+     40.6133868
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "111+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6929014,
+     40.6134711
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "112+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.681141,
+     40.61395
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "113+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6694319,
+     40.6129971
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "114+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6579574,
+     40.614381
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "115+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6462609,
+     40.6131014
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "116+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6345132,
+     40.6139288
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "117+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6227789,
+     40.6149922
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "118+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6111381,
+     40.614636
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "119+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.6031449,
+     40.621014
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "120+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.592247,
+     40.6244096
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "121+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5818303,
+     40.6210659
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "122+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5738535,
+     40.6150402
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "123+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5664085,
+     40.6085282
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "124+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5557249,
+     40.6053498
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "125+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5445839,
+     40.6077083
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "126+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5329414,
+     40.6087871
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "127+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5251996,
+     40.6152716
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "128+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5149584,
+     40.6191039
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "129+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5033158,
+     40.618582
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "130+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.492874,
+     40.6226986
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "131+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.4816561,
+     40.6237971
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "132+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.4739316,
+     40.6300432
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "133+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.4634666,
+     40.6335815
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "134+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.4525852,
+     40.6346387
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "135+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.4411661,
+     40.6334926
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "136+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.4303241,
+     40.6304096
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "137+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.419728,
+     40.6302084
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "138+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.4082886,
+     40.6285307
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "139+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3983967,
+     40.6239377
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "140+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3876089,
+     40.6274773
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "141+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3761599,
+     40.6273699
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "142+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3648505,
+     40.6261013
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "143+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3557181,
+     40.6314338
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "144+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3479769,
+     40.6380732
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "145+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.336909,
+     40.6410208
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "146+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.325406,
+     40.6409698
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "147+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3143887,
+     40.6426145
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "148+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.3037209,
+     40.6395305
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "149+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2954353,
+     40.645582
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "150+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2850058,
+     40.6452755
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "151+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2821327,
+     40.6366466
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "152+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2747333,
+     40.6314558
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "153+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2660606,
+     40.6272928
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "154+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2634407,
+     40.6187841
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "155+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2585755,
+     40.6107967
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "156+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2600775,
+     40.6021471
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "157+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2596585,
+     40.5933552
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "158+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2544632,
+     40.5853353
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "159+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2511766,
+     40.5767083
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "160+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2468736,
+     40.5685527
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "161+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2376158,
+     40.5631405
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "162+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2261713,
+     40.5621635
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "163+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.2174165,
+     40.5677082
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "164+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.207895,
+     40.5726793
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "165+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.196205,
+     40.5739468
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "166+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1852679,
+     40.5770539
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "167+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1742535,
+     40.580141
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "168+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1625577,
+     40.5813946
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "169+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1520459,
+     40.5848954
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "170+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1431942,
+     40.5908542
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "171+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1334749,
+     40.5957973
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "172+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1242293,
+     40.6005407
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "173+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1124449,
+     40.6009299
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "174+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.1009407,
+     40.6023512
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "175+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0893536,
+     40.6015092
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "176+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0784442,
+     40.6049635
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "177+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0667347,
+     40.6048
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "178+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0549975,
+     40.6037669
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "179+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0433216,
+     40.6037621
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "180+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0317089,
+     40.6043486
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "181+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0200204,
+     40.6049003
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "182+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.0099344,
+     40.6094289
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "183+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9985322,
+     40.6096897
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "184+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9869423,
+     40.6079566
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "185+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9754451,
+     40.6059536
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "186+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9639827,
+     40.6041022
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "187+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9521729,
+     40.604276
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "188+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9410015,
+     40.6063199
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "189+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9294505,
+     40.6075869
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "190+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9185702,
+     40.610887
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "191+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.9068607,
+     40.6112943
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "192+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.8955414,
+     40.6132034
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "193+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.8842274,
+     40.6142137
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "194+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.8726885,
+     40.6159094
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "195+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.8609744,
+     40.6170976
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "196+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.8492792,
+     40.6183857
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "197+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.8375162,
+     40.6184342
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "estrada": "A25",
+    "pk": "198+000",
+    "nota": "EXEMPLO - PK FICTICIO, NAO OFICIAL"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.8263394,
+     40.6155762
+    ]
+   }
+  }
+ ]
+}

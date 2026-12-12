@@ -1,0 +1,276 @@
+/**
+ * Estado do percurso GPS em curso e da revisão de um percurso.
+ * A gravação continua enquanto a aplicação estiver aberta (mesmo com o painel fechado); se a
+ * aplicação for fechada, o percurso fica guardado e é proposto para retomar ao reabrir.
+ */
+import { create } from 'zustand';
+import { buildTrackGeometry, measure, type LonLat, type TrackMode } from '@roadmeasure/geo';
+import { useGpsStore, type GpsFix } from '../gps/gpsStore';
+import { useMeasureStore } from '../measure/measureStore';
+import type { TrackPointRow, TrackRow } from '../measure/db';
+import {
+  TrackSession,
+  finishTrack,
+  insertPoint,
+  listTracks,
+  movePoint,
+  refilter,
+  resetPoint,
+  setTrackFields,
+  togglePoint,
+  toRow,
+  trackPoints,
+  unfinishedTracks,
+} from './trackDb';
+
+type WakeLockLike = { release(): Promise<void> };
+
+interface TrackState {
+  session: TrackSession | null;
+  /** Percurso mostrado (em gravação ou em revisão). */
+  track: TrackRow | null;
+  points: TrackPointRow[];
+  unfinished: TrackRow[];
+  /** Revisão: ponto selecionado e ação pendente no mapa. */
+  reviewing: boolean;
+  selectedSeq: number | null;
+  mapAction: 'mover' | 'inserir' | null;
+  wakeLock: boolean;
+  error: string | null;
+
+  checkUnfinished(): Promise<void>;
+  start(mode: TrackMode): Promise<void>;
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+  finish(): Promise<void>;
+  discard(): Promise<void>;
+  recover(t: TrackRow): Promise<void>;
+  openReview(trackId: string): Promise<void>;
+  closeReview(apply: boolean): Promise<void>;
+  selectPoint(seq: number | null): void;
+  setMapAction(a: 'mover' | 'inserir' | null): void;
+  toggleSelected(): Promise<void>;
+  resetSelected(): Promise<void>;
+  mapClick(p: LonLat): Promise<void>;
+  setIncludeGaps(v: boolean): Promise<void>;
+  refilterAll(): Promise<void>;
+}
+
+let unsubGps: (() => void) | null = null;
+let wake: WakeLockLike | null = null;
+
+async function acquireWake(set: (p: Partial<TrackState>) => void) {
+  try {
+    const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<WakeLockLike> } }).wakeLock;
+    if (!wl) return set({ wakeLock: false });
+    wake = await wl.request('screen');
+    set({ wakeLock: true });
+  } catch {
+    set({ wakeLock: false });
+  }
+}
+function releaseWake(set: (p: Partial<TrackState>) => void) {
+  void wake?.release().catch(() => undefined);
+  wake = null;
+  set({ wakeLock: false });
+}
+
+const fixToRaw = (f: GpsFix) => ({ t: f.timestamp, lon: f.lonLat[0], lat: f.lonLat[1], acc: f.accuracy, speed: f.speed, heading: f.heading, alt: f.altitude });
+
+/** Resumo de um percurso a partir dos pontos. */
+export function trackStats(track: TrackRow | null, points: TrackPointRow[]) {
+  const geom = buildTrackGeometry(points, track?.includeGaps ?? false);
+  const r = measure('percurso', geom.coords, geom.breaks);
+  const byPart = new Map<number, { a: number; b: number }>();
+  for (const p of points) {
+    const x = byPart.get(p.part);
+    if (!x) byPart.set(p.part, { a: p.t, b: p.t });
+    else {
+      x.a = Math.min(x.a, p.t);
+      x.b = Math.max(x.b, p.t);
+    }
+  }
+  let ms = 0;
+  for (const v of byPart.values()) ms += v.b - v.a;
+  const gapLen = geom.breaks.reduce((s, idx, k) => (geom.breakKinds[k] === 'lacuna' ? s + r.segments[idx - 1] : s), 0);
+  return {
+    geom,
+    distance: r.length,
+    excluded: r.excludedLength,
+    gapLength: gapLen,
+    gaps: geom.breakKinds.filter((k) => k === 'lacuna').length,
+    pauses: geom.breakKinds.filter((k) => k === 'pausa').length,
+    used: geom.coords.length,
+    received: points.filter((p) => p.manual !== 'adicionado').length,
+    rejected: points.filter((p) => p.status === 'rejeitado').length,
+    seconds: ms / 1000,
+  };
+}
+
+export const useTrackStore = create<TrackState>((set, get) => {
+  const listen = () => {
+    unsubGps?.();
+    let lastT = 0;
+    unsubGps = useGpsStore.subscribe((s, p) => {
+      const f = s.fix;
+      if (!f || f === p.fix || f.timestamp === lastT) return;
+      lastT = f.timestamp;
+      const sess = get().session;
+      if (!sess) return;
+      void sess.add(fixToRaw(f)).then((out) => {
+        if (!out.length || get().session !== sess) return;
+        const pts = [...get().points];
+        for (const r of out) {
+          const k = pts.findIndex((x) => x.seq === r.seq);
+          if (k >= 0) pts[k] = { ...pts[k], status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap };
+          else pts.push(toRow(sess.track.id, r.seq, sess.track.part, fixToRaw(f), r.decision));
+        }
+        set({ points: pts });
+      });
+    });
+  };
+  const stopListening = () => {
+    unsubGps?.();
+    unsubGps = null;
+  };
+
+  return {
+    session: null,
+    track: null,
+    points: [],
+    unfinished: [],
+    reviewing: false,
+    selectedSeq: null,
+    mapAction: null,
+    wakeLock: false,
+    error: null,
+
+    async checkUnfinished() {
+      if (get().session) return;
+      set({ unfinished: await unfinishedTracks() });
+    },
+
+    async start(mode) {
+      if (get().session) return;
+      const n = (await listTracks()).length + 1;
+      let sess: TrackSession;
+      try {
+        sess = await TrackSession.start(mode, `Percurso ${n}`);
+      } catch (e) {
+        // ex.: projeto ativo só de leitura
+        set({ error: (e as Error).message });
+        alert((e as Error).message);
+        return;
+      }
+      set({ session: sess, track: sess.track, points: [], reviewing: false, selectedSeq: null, error: null, unfinished: [] });
+      useGpsStore.getState().start();
+      useGpsStore.getState().setFollow(true);
+      listen();
+      await acquireWake(set);
+    },
+
+    async pause() {
+      const s = get().session;
+      if (!s) return;
+      await s.pause();
+      set({ track: s.track });
+      releaseWake(set);
+    },
+
+    async resume() {
+      const s = get().session;
+      if (!s) return;
+      await s.resume();
+      set({ track: s.track });
+      useGpsStore.getState().start();
+      listen();
+      await acquireWake(set);
+    },
+
+    async finish() {
+      const s = get().session;
+      if (!s) return;
+      stopListening();
+      releaseWake(set);
+      const m = await s.finish();
+      const track = (await listTracks()).find((t) => t.id === s.track.id) ?? s.track;
+      set({ session: null, track });
+      await useMeasureStore.getState().load();
+      if (m) useMeasureStore.getState().select(m.id);
+      else set({ error: 'O percurso tem menos de 2 pontos válidos — não foi criada nenhuma medição. Os pontos recebidos ficaram guardados.' });
+      // abrir a revisão logo a seguir
+      await get().openReview(s.track.id);
+    },
+
+    async discard() {
+      const s = get().session;
+      if (!s) return;
+      stopListening();
+      releaseWake(set);
+      await s.discard();
+      set({ session: null, track: null, points: [] });
+    },
+
+    async recover(t) {
+      const sess = await TrackSession.recover(t);
+      set({ session: sess, track: sess.track, points: await trackPoints(t.id), unfinished: [], reviewing: false });
+      listen();
+    },
+
+    async openReview(trackId) {
+      if (get().session) return;
+      const t = (await listTracks()).find((x) => x.id === trackId) ?? null;
+      set({ track: t, points: await trackPoints(trackId), reviewing: true, selectedSeq: null, mapAction: null });
+    },
+
+    async closeReview(apply) {
+      const t = get().track;
+      if (apply && t) {
+        await finishTrack(t.id, 'Revisão do percurso GPS');
+        await useMeasureStore.getState().load();
+      }
+      set({ reviewing: false, track: null, points: [], selectedSeq: null, mapAction: null, error: null });
+    },
+
+    selectPoint(seq) {
+      set({ selectedSeq: seq, mapAction: null });
+    },
+    setMapAction(a) {
+      set({ mapAction: a });
+    },
+
+    async toggleSelected() {
+      const { track, selectedSeq } = get();
+      if (!track || selectedSeq === null) return;
+      await togglePoint(track.id, selectedSeq);
+      set({ points: await trackPoints(track.id) });
+    },
+    async resetSelected() {
+      const { track, selectedSeq } = get();
+      if (!track || selectedSeq === null) return;
+      await resetPoint(track.id, selectedSeq);
+      set({ points: await trackPoints(track.id) });
+    },
+
+    async mapClick(p) {
+      const { track, selectedSeq, mapAction } = get();
+      if (!track || selectedSeq === null || !mapAction) return;
+      if (mapAction === 'mover') await movePoint(track.id, selectedSeq, p);
+      else await insertPoint(track.id, selectedSeq, p);
+      set({ points: await trackPoints(track.id), mapAction: null });
+    },
+
+    async setIncludeGaps(v) {
+      const t = get().track;
+      if (!t) return;
+      set({ track: await setTrackFields(t.id, { includeGaps: v }) });
+    },
+
+    async refilterAll() {
+      const t = get().track;
+      if (!t) return;
+      await refilter(t.id);
+      set({ points: await trackPoints(t.id) });
+    },
+  };
+});

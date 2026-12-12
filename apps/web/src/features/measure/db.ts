@@ -1,0 +1,221 @@
+/**
+ * Medições guardadas localmente (IndexedDB, base "roadmeasure-measure").
+ *
+ * v1: só a tabela `measurements`.
+ * v2 (modelo local uniforme, preparação da sincronização):
+ *   - cada medição passa a ter projeto, revisão (`rev`), dispositivo, autor, versão do cálculo e
+ *     eliminação lógica (`deletedAt` — nada é apagado fisicamente);
+ *   - `history`: histórico de alterações; `outbox`: fila de envio para o servidor (Etapa 6);
+ *   - `projects`: projeto local por omissão; `backups`: cópia JSON feita antes da migração;
+ *   - `tracks` / `trackPoints`: percursos GPS (todas as posições recebidas, aceites ou rejeitadas).
+ * O `id` é um UUID para evitar conflitos entre dispositivos.
+ */
+import Dexie, { type EntityTable } from 'dexie';
+import { CALC_VERSION, measure, type LonLat, type MeasureKind, type MeasureResult, type PkQuality, type TrackFilterOptions, type TrackMode, type TrackPoint } from '@roadmeasure/geo';
+
+export type MeasureOrigin = 'desenho' | 'gps' | 'pk';
+
+export const LOCAL_PROJECT_ID = 'local';
+
+export interface Measurement {
+  id: string;
+  name: string;
+  kind: MeasureKind;
+  coords: LonLat[];
+  origin: MeasureOrigin;
+  /** Largura da marca (m) — numa linha dá a área pintada (comprimento × largura). */
+  width: number | null;
+  /** Nº de elementos iguais (ex.: 2 linhas paralelas). */
+  multiplier: number;
+  notes: string;
+  /** Medição entre PK: estrada, PK inicial/final e classificação da fonte. */
+  road: string | null;
+  pkStart: number | null;
+  pkEnd: number | null;
+  pkQuality: PkQuality | null;
+  pkSource: string | null;
+  /** Pior precisão (m) dos pontos recolhidos por GPS. */
+  gpsAccuracy: number | null;
+  createdAt: string;
+  updatedAt: string;
+  // —— v2 ——
+  projectId: string;
+  /** Revisão: aumenta a cada alteração (deteção de conflitos na sincronização). */
+  rev: number;
+  deviceId: string;
+  createdBy: string;
+  updatedBy: string;
+  /** Eliminação lógica (a medição fica guardada e pode ser reposta). */
+  deletedAt: string | null;
+  /** Versão do método de cálculo usado. */
+  calcVersion: number;
+  /** Percurso: segmentos não contabilizados (pausas/lacunas), ver `measure()`. */
+  breaks: number[] | null;
+  /** Percurso: percurso GPS de origem. */
+  trackId: string | null;
+  /** Última revisão confirmada pelo servidor (null/ausente = nunca enviada). Ver features/sync. */
+  syncRev?: number | null;
+}
+
+/** Campos acrescentados na v2 (valores atribuídos às medições da v1 na migração). */
+export type V2Fields = Pick<Measurement, 'projectId' | 'rev' | 'deviceId' | 'createdBy' | 'updatedBy' | 'deletedAt' | 'calcVersion' | 'breaks' | 'trackId'>;
+
+export type HistoryAction = 'criada' | 'editada' | 'apagada' | 'reposta' | 'migrada' | 'restaurada' | 'recebida' | 'conflito';
+
+export interface MeasureHistoryEntry {
+  id: string;
+  measurementId: string;
+  at: string;
+  user: string;
+  deviceId: string;
+  action: HistoryAction;
+  /** Revisão resultante. */
+  rev: number;
+  changes: Record<string, { from: unknown; to: unknown }>;
+  reason?: string;
+}
+
+export interface OutboxOp {
+  seq?: number;
+  /** Identificador da operação (idempotência no servidor). */
+  opId: string;
+  entity: 'measurement' | 'track';
+  entityId: string;
+  op: 'upsert';
+  rev: number;
+  at: string;
+  /** O servidor tem uma versão mais recente: fica à espera de decisão do utilizador (nada é sobreposto). */
+  conflict?: { serverRev: number; server: Record<string, unknown>; at: string } | null;
+  /** Recusada pelo servidor (permissão/validação): fica na fila com o motivo. */
+  error?: { code: string; message: string; at: string } | null;
+}
+
+export interface LocalProject {
+  id: string;
+  name: string;
+  createdAt: string;
+  /** Projeto correspondente na base central (uuid) e a sua revisão. */
+  remoteId?: string | null;
+  remoteRev?: number | null;
+  role?: 'dono' | 'editor' | 'leitor' | null;
+  /** Deixou de ser membro (removido pelo dono): os dados locais ficam, mas nada é enviado. */
+  revoked?: boolean;
+}
+
+export interface BackupRow {
+  id: string;
+  at: string;
+  reason: string;
+  fromVersion: number;
+  /** Conteúdo JSON (texto) das tabelas copiadas. */
+  json: string;
+}
+
+export type TrackStatus = 'gravando' | 'pausado' | 'terminado' | 'descartado';
+
+export interface TrackRow {
+  id: string;
+  name: string;
+  mode: TrackMode;
+  status: TrackStatus;
+  opts: TrackFilterOptions;
+  /** Contabilizar as lacunas de sinal como linha reta. */
+  includeGaps: boolean;
+  /** Parte atual (aumenta em cada pausa). */
+  part: number;
+  startedAt: string;
+  endedAt: string | null;
+  updatedAt: string;
+  /** Medição criada ao terminar (null até lá). */
+  measurementId: string | null;
+  projectId: string;
+  deviceId: string;
+  createdBy: string;
+  rev: number;
+  /** Última revisão do resumo confirmada pelo servidor. */
+  syncRev?: number | null;
+  /** Ficheiro das posições na base central e a revisão local que contém (ver track/rawFile.ts). */
+  rawPath?: string | null;
+  rawUploadedRev?: number | null;
+  /** Percurso recebido de um colega: ficheiro de posições ainda por descarregar. */
+  rawPending?: string | null;
+}
+
+export interface TrackPointRow extends TrackPoint {
+  id?: number;
+  trackId: string;
+}
+
+class MeasureDb extends Dexie {
+  measurements!: EntityTable<Measurement, 'id'>;
+  history!: EntityTable<MeasureHistoryEntry, 'id'>;
+  outbox!: EntityTable<OutboxOp, 'seq'>;
+  projects!: EntityTable<LocalProject, 'id'>;
+  backups!: EntityTable<BackupRow, 'id'>;
+  tracks!: EntityTable<TrackRow, 'id'>;
+  trackPoints!: EntityTable<TrackPointRow, 'id'>;
+  constructor(name = 'roadmeasure-measure') {
+    super(name);
+    this.version(1).stores({ measurements: 'id, kind, origin, road, updatedAt' });
+    this.version(2)
+      .stores({
+        measurements: 'id, kind, origin, road, updatedAt, projectId, trackId',
+        history: 'id, measurementId, at',
+        outbox: '++seq, &opId, entityId',
+        projects: 'id',
+        backups: 'id, at',
+        tracks: 'id, status, updatedAt',
+        trackPoints: '++id, trackId, [trackId+seq]',
+      })
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        const dev = localStorage.getItem('roadmeasure.deviceId') ?? 'migracao';
+        const user = localStorage.getItem('roadmeasure.userName') || '—';
+        const old = await tx.table('measurements').toArray();
+        // 1) cópia integral antes de alterar
+        await tx.table('backups').add({ id: crypto.randomUUID(), at: now, reason: 'Antes da migração v1 → v2', fromVersion: 1, json: JSON.stringify({ measurements: old }) } satisfies BackupRow);
+        await tx.table('projects').put({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: now } satisfies LocalProject);
+        // 2) acrescentar os campos novos (os existentes ficam intactos)
+        for (const m of old as Measurement[]) {
+          const v2: V2Fields = { projectId: LOCAL_PROJECT_ID, rev: 1, deviceId: dev, createdBy: user, updatedBy: user, deletedAt: null, calcVersion: CALC_VERSION, breaks: null, trackId: null };
+          await tx.table('measurements').put({ ...m, ...v2 });
+          await tx.table('history').add({ id: crypto.randomUUID(), measurementId: m.id, at: now, user, deviceId: dev, action: 'migrada', rev: 1, changes: {}, reason: 'Migração automática v1 → v2' });
+          await tx.table('outbox').add({ opId: crypto.randomUUID(), entity: 'measurement', entityId: m.id, op: 'upsert', rev: 1, at: now } satisfies OutboxOp);
+        }
+      });
+    this.on('populate', (tx) => {
+      void tx.table('projects').add({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: new Date().toISOString() });
+    });
+  }
+}
+
+export const measureDb = new MeasureDb();
+
+export interface Quantity {
+  value: number;
+  unit: 'm' | 'm²' | 'un';
+  /** Descrição do cálculo (ex.: "125,40 m × 0,15 m × 2"). */
+  formula: string;
+}
+
+type QInput = Pick<Measurement, 'kind' | 'coords' | 'width' | 'multiplier'> & { breaks?: number[] | null };
+
+/** Grandezas geométricas + quantidade final (com largura e multiplicador). */
+export function quantities(m: QInput): { geo: MeasureResult; main: Quantity; extra: Quantity | null } {
+  const geo = measure(m.kind, m.coords, m.breaks ?? []);
+  const k = m.multiplier > 0 ? m.multiplier : 1;
+  const nf = (v: number, d = 2) => v.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const times = k !== 1 ? ` × ${k}` : '';
+  if (m.kind === 'linha') {
+    const main: Quantity = { value: geo.length * k, unit: 'm', formula: `${nf(geo.length)} m${times}` };
+    const extra = m.width && m.width > 0 ? { value: geo.length * m.width * k, unit: 'm²' as const, formula: `${nf(geo.length)} m × ${nf(m.width, 2)} m${times}` } : null;
+    return { geo, main, extra };
+  }
+  if (m.kind === 'distancia') return { geo, main: { value: geo.length * k, unit: 'm', formula: `${nf(geo.length)} m em linha reta${times}` }, extra: null };
+  if (m.kind === 'percurso') {
+    const ex = geo.excludedLength > 0 ? ` (exclui ${nf(geo.excludedLength)} m de pausas/lacunas)` : '';
+    return { geo, main: { value: geo.length * k, unit: 'm', formula: `soma de ${geo.segments.length - (m.breaks?.length ?? 0)} segmentos${ex}${times}` }, extra: null };
+  }
+  if (m.kind === 'area') return { geo, main: { value: geo.area * k, unit: 'm²', formula: `${nf(geo.area)} m²${times}` }, extra: null };
+  return { geo, main: { value: geo.vertices * k, unit: 'un', formula: `${geo.vertices} pontos${times}` }, extra: null };
+}

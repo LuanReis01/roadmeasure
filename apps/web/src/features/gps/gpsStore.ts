@@ -1,0 +1,102 @@
+/**
+ * Localização GPS em tempo real (W3C Geolocation API: GNSS no telemóvel/tablet; Wi-Fi/IP em
+ * computadores sem GPS). Requer contexto seguro (HTTPS ou localhost).
+ */
+import { create } from 'zustand';
+
+export interface GpsFix {
+  lonLat: [number, number];
+  /** Raio de precisão horizontal a 95 % (m), conforme o dispositivo. */
+  accuracy: number;
+  /** m/s, ou null se o dispositivo não fornecer. */
+  speed: number | null;
+  /** Rumo (graus) do deslocamento, ou null. */
+  heading: number | null;
+  altitude: number | null;
+  altitudeAccuracy: number | null;
+  timestamp: number;
+}
+
+export type GpsStatus = 'off' | 'requesting' | 'ok' | 'denied' | 'unavailable' | 'timeout' | 'insecure' | 'unsupported';
+
+export const GPS_STATUS_LABEL: Record<GpsStatus, string> = {
+  off: 'Desligado',
+  requesting: 'A obter posição…',
+  ok: 'Ativo',
+  denied: 'Permissão negada',
+  unavailable: 'Posição indisponível',
+  timeout: 'Sem sinal (tempo esgotado)',
+  insecure: 'Requer HTTPS',
+  unsupported: 'Não suportado',
+};
+
+export type SignalQuality = 'bom' | 'razoável' | 'fraco' | 'mau' | 'desatualizado';
+
+/** Classificação do sinal pela precisão e pela idade da última posição. */
+export function signalQuality(fix: GpsFix, now = Date.now()): SignalQuality {
+  if (now - fix.timestamp > 15000) return 'desatualizado';
+  if (fix.accuracy <= 5) return 'bom';
+  if (fix.accuracy <= 15) return 'razoável';
+  if (fix.accuracy <= 50) return 'fraco';
+  return 'mau';
+}
+
+interface GpsState {
+  status: GpsStatus;
+  fix: GpsFix | null;
+  follow: boolean;
+  /** Número de posições recebidas nesta sessão. */
+  updates: number;
+  start: () => void;
+  stop: () => void;
+  setFollow: (f: boolean) => void;
+}
+
+let watchId: number | null = null;
+
+export const useGpsStore = create<GpsState>((set, get) => ({
+  status: 'off',
+  fix: null,
+  follow: true,
+  updates: 0,
+
+  start: () => {
+    if (watchId !== null) return;
+    if (!('geolocation' in navigator)) return set({ status: 'unsupported' });
+    if (!window.isSecureContext) return set({ status: 'insecure' });
+    set({ status: 'requesting', follow: true, updates: 0 });
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const c = pos.coords;
+        set((s) => ({
+          status: 'ok',
+          updates: s.updates + 1,
+          fix: {
+            lonLat: [c.longitude, c.latitude],
+            accuracy: c.accuracy,
+            speed: c.speed ?? null,
+            heading: c.heading !== null && Number.isFinite(c.heading) ? c.heading : null,
+            altitude: c.altitude ?? null,
+            altitudeAccuracy: c.altitudeAccuracy ?? null,
+            timestamp: pos.timestamp,
+          },
+        }));
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          get().stop();
+          set({ status: 'denied' });
+        } else set({ status: err.code === err.TIMEOUT ? 'timeout' : 'unavailable' }); // continua a tentar
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+    );
+  },
+
+  stop: () => {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    set({ status: 'off', fix: null });
+  },
+
+  setFollow: (follow) => set({ follow }),
+}));

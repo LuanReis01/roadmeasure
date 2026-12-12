@@ -1,0 +1,217 @@
+# RoadMeasure — Plano de implementação (Etapa 2)
+
+Data: 2026-12-12 · Estado: **para aprovação.** Etapas 1 e 2 concluídas (este documento e os restantes da série). Nenhuma alteração estrutural antes da aprovação.
+
+## 1. Ordem ajustada após a auditoria
+
+A ordem do pedido mantém-se com dois ajustes, porque a auditoria mostrou que:
+
+- não existe Git (risco de perder código) → **Etapa 0**;
+- a medição por pontos e o percurso GPS são **locais** (não dependem da cloud) e dão valor imediato em campo → podem avançar **em paralelo** com a preparação da cloud, depois de uniformizado o modelo local.
+
+| # | Etapa | Depende de | Ação do utilizador necessária |
+|---|---|---|---|
+| 0 | Git + GitHub privado | — | Instalar Git; criar conta/repositório GitHub |
+| 3a | Modelo local uniforme (M1: `rev`, histórico, projeto local, fila) | 0 | Aprovar |
+| 7 | Medição por pontos + percurso GPS (local, offline) | 3a | Teste de campo com telemóvel |
+| 3b | Base central: SQL, RLS, funções de sincronização, testes | 0 | Criar conta Supabase (gratuita) |
+| 4 | Persistência central: importação da RRN, primeiro envio (M2–M3) | 3a, 3b | — |
+| 5 | Contas, projetos partilhados, permissões | 3b | Convidar colegas |
+| 6 | Sincronização automática IndexedDB ↔ servidor | 4, 5 | — |
+| 8 | Cartografia: PWA/offline, cache por área, revisão de fontes | 6 (para o offline completo) | — |
+| 9 | Relatórios PDF/Excel e exportações | 5 | Validar modelos de relatório |
+| 10 | Testes de integração, segurança, vários utilizadores; disponibilização no Cloudflare Pages | todas | Criar conta Cloudflare (gratuita) |
+
+## 2. Detalhe por etapa
+
+### Etapa 0 — Controlo de versões
+Repositório Git com o estado atual (commit inicial), `.gitignore` já existente, GitHub privado. **Critério:** histórico criado e enviado.
+
+### Etapa 3a — Modelo local uniforme
+- Dexie: medições v2 (projeto local, `rev`, histórico, `deviceId`, `deletedAt`, `outbox`); PK v3 (`outbox`, `classification`).
+- Cópia JSON automática antes da migração + importador.
+- **Testes:** migração v1→v2 sem perdas (contagens, quantidades), histórico, idempotência da fila.
+
+### Etapa 7 — Novas medições (local)
+**Medição por pontos:** ferramenta “Medição por pontos” — ponto inicial e final no mapa, arrastáveis, distância geodésica atualizada ao mover, m/km, guardar; texto a distinguir de “distância ao longo da estrada”.
+**Percurso GPS:** modos a pé/de carro; iniciar, pausar, retomar, terminar; gravação ponto a ponto no IndexedDB; filtros (precisão, duplicados, distância mínima, saltos de velocidade, perda de sinal, intervalo); painel com posição, ponto inicial, trajetória, distância, tempo, estado e precisão; revisão (eliminar/mover/acrescentar pontos, recalcular); recuperação de percursos incompletos ao reabrir; Wake Lock quando disponível.
+Reutiliza: `gpsStore.ts`, `geodesicDistance`, `measure()`, `measureLayer.ts`, `useDrawing.ts`.
+**Testes:** distância de 2 pontos (casos geodésicos conhecidos); percurso em curva = soma dos segmentos ≠ reta início-fim; filtros (salto, impreciso, duplicado, perda de sinal); interrupção e recuperação; pausa não acrescenta distância. **Teste de campo** a pé e de carro em HTTPS.
+
+### Etapa 3b — Base central
+`db/migrations/0001–0003` (esquema, RLS, sincronização); script de importação da RRN; testes SQL contra uma base PostGIS de teste (projeto Supabase de teste ou PostgreSQL local com Docker).
+**Testes:** permissões entre utilizadores, `sync_push` idempotente, conflito por `rev`, `sync_pull` por cursor, restrição “oficial exige fonte”.
+
+### Etapa 4 — Persistência central
+Primeiro envio (M3) com resumo e relatório; backup diário (`pg_dump`) por GitHub Actions; pedido diário leve para evitar a pausa.
+**Testes:** contagens e somas iguais no cliente e no servidor; restauro do `pg_dump` numa base vazia.
+
+### Etapa 5 — Utilizadores e projetos
+Supabase Auth (e-mail); criação/partilha de projetos; papéis dono/editor/leitor; autor de cada medição; histórico visível.
+**Testes:** acesso negado a projetos alheios (RLS); leitor não escreve.
+
+### Etapa 6 — Sincronização
+Fila automática quando há rede; estado por registo (local / a enviar / sincronizado / conflito); resolução de conflitos (reutiliza a interface das referências PK).
+**Testes:** dois clientes simultâneos, operações interrompidas, nenhuma perda silenciosa.
+
+### Etapa 8 — Cartografia e PWA
+Service worker (app offline), cache de mosaicos por área com limites, `navigator.storage.persist()`; avaliação de mosaicos próprios (PMTiles).
+**Testes:** abrir a app sem rede; medir e registar PK offline e sincronizar depois.
+
+### Etapa 9 — Relatórios
+PDF e Excel no navegador: identificação de projeto, utilizador, data, unidades; listagens de quantidades, comprimentos por estrada/PK, áreas por tipo de sinalização (depende do catálogo), pontos e percursos; mapa da medição.
+**Testes:** totais do relatório = totais calculados (teste automático); ficheiros abrem sem erros.
+
+### Etapa 10 — Validação final
+Testes de integração e segurança (chaves: só a chave pública “anon” no frontend; a chave de serviço nunca), testes com vários utilizadores, disponibilização no Cloudflare Pages.
+
+## 3. Pendências fora da cloud (registadas, não esquecidas)
+
+| Pendência | Origem |
+|---|---|
+| Calibração PK através de rotundas e descontinuidades | Auditoria §2.2 / estudo ArcGIS |
+| Catálogo de sinalização horizontal/vertical e fotografias | Antiga Fase 4 |
+| Validação do sistema de referências PK pelo cliente | `docs/PK_REFERENCIAS_RELATORIO.md` |
+| Decisão sobre o estudo ArcGIS e isolamento de `@arcgis/core` | `docs/ARCGIS_ESTUDO.md` |
+| Teste de campo com GPS real (telemóvel, HTTPS) | Fases 2–3 |
+
+## 4. Riscos técnicos
+
+| Risco | Impacto | Mitigação |
+|---|---|---|
+| GPS de telemóvel impreciso (3–10 m) e saltos | Distâncias de percurso inflacionadas | Filtros + revisão manual + precisão registada |
+| Gravação em segundo plano em iOS | Percursos com lacunas | Aviso, Wake Lock, marcação de lacunas |
+| Pausa/limites do Supabase Free | Servidor indisponível | Local primeiro; pedido diário; backup e plano B |
+| Conflitos de sincronização | Alterações perdidas | `rev` + histórico + conflito explícito |
+| Bases IndexedDB apagadas pelo navegador | Perda de dados não enviados | Armazenamento persistente + cópia JSON |
+| Sem Git | Perda de código | Etapa 0 primeiro |
+| Âmbito grande para uma equipa pequena | Atrasos | Etapas pequenas, cada uma utilizável |
+
+## 5. Progresso
+
+| | Estado |
+|---|---|
+| Etapa 1 — Auditoria | **100 %** ([AUDITORIA_ESTADO_ATUAL.md](AUDITORIA_ESTADO_ATUAL.md)) |
+| Etapa 2 — Arquitetura e planos | **100 %** (7 documentos) — aprovada em 2026-12-12 (Supabase, sem Fastify por agora) |
+| Etapa 0 — Git | **0 %** — aguarda instalação do Git / repositório GitHub pelo utilizador |
+| Etapa 3a — Modelo local uniforme | **≈ 80 %** — medições v2 feitas; PK v3 (fila de envio das referências) adiada para a Etapa 6 |
+| Etapa 7 — Medição por pontos + percurso GPS | **≈ 85 %** — falta o teste de campo (telemóvel, HTTPS) e afinar os limites dos filtros |
+| Etapa 3b — Base central (SQL, RLS, sincronização) | **≈ 95 %** — instalada e verificada no Supabase real (2026-12-12); falta importar a RRN |
+| Etapa 5 — Utilizadores e projetos | **≈ 80 %** — entrada, projetos, projeto ativo, partilha por email (dono/editor/leitor); falta aplicar a 0004 no Supabase e o teste real |
+| Etapa 6 — Sincronização | **≈ 90 %** — medições, referências PK e percursos GPS completos (posições no Storage), com conflitos sem sobreposição; falta aplicar 0004/0005 no Supabase e o teste real |
+| Etapa 8 — Cartografia e uso sem rede | **≈ 70 %** — aplicação instalável e a abrir sem rede (verificado no navegador), RRN no dispositivo, mapa/imagem já vistos guardados com limite, atualizações com aviso; falta teste no telemóvel e mosaicos próprios (PMTiles, avaliação) |
+| Etapa 9 — Relatórios PDF e Excel | **≈ 85 %** — PDF e Excel gerados no dispositivo (também sem rede), com identificação, totais por tipo/estrada, mapa e notas; falta validar o modelo com o cliente e as áreas por tipo de sinalização (depende do catálogo) |
+| Conclusão global do RoadMeasure (âmbito novo) | **≈ 79 %** (ver §6 a §12) |
+| Testes | 227 executados, 227 aprovados, 0 falhados · guia de testes manuais: [GUIA_TESTES.md](GUIA_TESTES.md) |
+
+## 6. Registo — Etapas 3a e 7 (2026-12-12)
+
+**Feito**
+- Base `roadmeasure-measure` v2 (Dexie): projeto local, `rev`, `deviceId`, autor, `calcVersion`, eliminação lógica (`deletedAt`), histórico, fila de envio (`outbox`, uma operação pendente por medição, `opId` único), percursos (`tracks`, `trackPoints`). Migração v1 → v2 com cópia JSON integral (`backups`) antes de alterar; campos e quantidades das medições antigas intactos. Verificado no navegador real (base migrada).
+- "Apagar" passa a ser reversível (lista "Apagadas" com "Repor"); histórico visível por medição; cópia de segurança JSON e reposição sem apagar nem sobrepor versões locais mais recentes.
+- **Medição por pontos** (`distancia`): 2 pontos arrastáveis, distância geodésica e rumo, aviso de que não é a distância ao longo da estrada.
+- **Percurso GPS** (`percurso`): a pé / de carro; iniciar, pausar, retomar, terminar, descartar (sem apagar pontos); todas as posições gravadas no IndexedDB com o motivo de rejeição; filtros (precisão, duplicados, intervalo, parado, distância mínima, saltos com confirmação, perda de sinal); pausas e lacunas não contadas (lacunas opcionalmente contabilizadas); recuperação ao reabrir; Wake Lock quando disponível; revisão (excluir/incluir, mover, acrescentar, reaplicar filtros) que atualiza a medição com histórico. Motor de filtros em `packages/geo/src/track.ts` (puro, reutilizável no servidor).
+- Exportação GeoJSON: distância (LineString), percurso (MultiLineString), projeto, utilizador, revisão, versão do cálculo.
+
+**Recálculo da percentagem** (pesos da auditoria §8): medição por 2 pontos 0 → 95 %; percurso GPS 5 → 75 %; sincronização 15 → 25 % (rev, histórico, fila local); importação/exportação 70 → 75 %; segurança e backups 5 → 40 % (cópia local). Total ≈ 50 %.
+
+**Pendente**: teste de campo com GPS real a pé e de carro; limites dos filtros são propostas; com o ecrã bloqueado (sobretudo iOS) o navegador pode parar de enviar posições — só há aviso e Wake Lock; PK v3 (fila das referências) na Etapa 6; Etapa 0 (Git).
+
+## 7. Registo — Etapa 3b (2026-12-12)
+
+**Feito**
+- `db/migrations/0001_schema.sql`: esquema `rm` com PostGIS (perfis, projetos e membros, estradas e eixos, referências PK, dados PK importados, catálogo, medições, percursos, ficheiros, relatórios, histórico, registo de alterações, operações de sincronização). Campos alinhados com o IndexedDB atual.
+- `0002_rls.sql`: RLS em todas as tabelas; anon sem acesso; dono/editor/leitor por projeto; referências PK partilhadas, alteradas só pelo autor ou validador; sem DELETE.
+- `0003_sync.sql`: gatilhos (revisão obrigatória, campos imutáveis, sem eliminação física, "oficial" só por validador com fonte, histórico e registo de alterações escritos pelo servidor); `rm.sync_push` (idempotente por `op_id`, conflito por revisão, uma operação recusada não afeta as outras); `rm.sync_pull` (cursor por transação — não perde alterações confirmadas fora de ordem; receção completa por projeto); vista `rm.measurement_checks` (RoadMeasure vs PostGIS).
+- `scripts/rrn-to-sql.mjs` (`npm run db:rrn-sql`): RRN → 14 partes SQL de ≤ 1 MB, idempotentes.
+- Testes (`npm run test:db`): 26 testes contra PostgreSQL 19 + PostGIS 3.7 em memória (PGlite, dependência só de desenvolvimento, Apache-2.0; extensão PostGIS GPL-2.0, como em qualquer PostGIS).
+- Guia: [SUPABASE_INSTALACAO.md](SUPABASE_INSTALACAO.md).
+
+**Recálculo da percentagem** (pesos da auditoria §8): backend + PostGIS 0 → 60 % (esquema, permissões e sincronização feitos e testados; não instalados); projetos/utilizadores/permissões 0 → 30 % (modelo e RLS no servidor; sem interface); sincronização 25 → 45 % (funções do servidor; falta o cliente). Total ≈ 60 %.
+
+**Atualização 2026-12-12**: instalada no Supabase (PostgreSQL 17.12, PostGIS 3.3.7) e verificada com um teste de funcionamento no servidor real — ver [SUPABASE_INSTALACAO.md](SUPABASE_INSTALACAO.md). **Pendente**: importar a RRN (14 partes); Etapa 4 (primeiro envio, backup diário, pedido diário); cliente de sincronização (Etapa 6); interface de contas e projetos (Etapa 5).
+
+## 8. Registo — Etapas 5–6, parte 1: ligação da aplicação (2026-12-12)
+
+**Feito**
+- `apps/web/src/features/sync/remote.ts`: cliente mínimo do Supabase só com `fetch` (sem SDK): entrada por email + palavra-passe, renovação do token, chamadas a `rm.sync_push` / `rm.sync_pull`. Só a chave pública; opcional (sem `VITE_SUPABASE_*` a aplicação fica em modo local).
+- `syncEngine.ts`: envio da fila (só sai depois de "aplicada"), revisão do servidor por medição (`syncRev`), conflitos guardados na fila sem sobrepor nada (escolha "manter a deste dispositivo" / "usar a do servidor", a outra versão fica no histórico), recusadas ficam com o motivo, receção sem sobrepor alterações locais pendentes, projeto local criado no servidor na primeira sincronização.
+- `syncStore.ts` + `SyncButton.tsx`: estado no cabeçalho (Só local / Entrar / Sincronizado / Por enviar / Sem ligação), painel com conta, contagens, conflitos e recusadas; sincroniza ao entrar, ao voltar a rede, a cada 2 min e ~5 s depois de cada alteração.
+- Testes (`apps/web/test/sync.test.ts`, 6): motor real contra as migrações reais (PGlite) — primeira sincronização, sem rede, receção de outro dispositivo, conflito (ambas as resoluções), recusa por falta de permissão. Total: 180/180.
+
+**Pendente**: teste com uma conta real (o utilizador cria a conta); referências PK e percursos GPS; partilha de projetos (adicionar membros por email — precisa de uma migração 0004); cópia diária (Etapa 4).
+
+## 9. Registo — Etapas 5–6, parte 2: projetos partilhados, referências PK e percursos (2026-12-12)
+
+**Feito**
+- `db/migrations/0004_partilha.sql` (só acrescenta funções): `rm.my_projects`, `rm.project_members_list`, `rm.add_member` (o dono adiciona uma conta **existente** pelo email como editor ou leitor — nenhuma conta é criada), `rm.set_member_role`, `rm.remove_member` (não apaga dados do membro). Cada alteração fica no histórico do projeto; anon sem acesso.
+- Projetos na aplicação (`measure/projects.ts`, `sync/ProjectMenu.tsx`): projeto ativo no cabeçalho (as medições e os percursos novos entram nele; a lista de medições mostra só o projeto ativo), criar projeto (vai para a base central na sincronização seguinte, mesmo vazio), painel "Partilhar" com membros, papéis e remoção. Num projeto só de leitura ou de que o utilizador foi removido, a aplicação não deixa alterar (os dados locais ficam).
+- Motor (`syncEngine.ts`): a cada sincronização lê os projetos do utilizador no servidor (papéis, partilhas novas, remoções); um projeto partilhado entretanto é recebido por inteiro.
+- Referências PK (`sync/refSync.ts`): sem fila separada — "por enviar" quando `rev` ≠ `syncLocalRev` (a marca fica na mesma escrita). Conflito com o servidor usa o mecanismo já existente (decisão no detalhe da referência, filtro "Conflitos"); conteúdo igual não é conflito. A classificação "oficial" e a fonte vêm só do servidor (validador) e uma correção local não as rebaixa; o detalhe mostra "PK oficial" com a fonte. Referências registadas no dispositivo **antes** da primeira entrada na conta só são enviadas depois de o utilizador o pedir ("Enviar referências antigas"), para não levar testes para a base da equipa.
+- Percursos GPS: o resumo (estado, filtros, nº de posições usadas e rejeitadas por motivo) é enviado depois da medição; as posições brutas ficam no dispositivo e na cópia de segurança.
+- Testes: `db/test/partilha.test.ts` (5) e `apps/web/test/sync-share.test.ts` (8, motor real contra as migrações reais): referências antigas à espera de autorização, receção de referências e da classificação oficial, conflito sem sobreposição, recusa sem permissão, leitor recebe o projeto e não altera, editor grava percurso (medição + resumo), projeto vazio criado no servidor, membro removido mantém os dados sem os poder alterar. O teste ArcGIS "estrutura dos eixos" (≈ 5,1 s nesta máquina) passou a ter limite de 20 s; as verificações não mudaram. Total: 193/193.
+
+**Recálculo da percentagem** (pesos da auditoria §8): projetos/utilizadores/permissões 30 → 80 %; sincronização 45 → 80 %. Total ≈ 68 %.
+
+**Pendente**: aplicar a 0004 no Supabase e teste real com contas (no fim, como combinado); ~~posições GPS brutas no Storage do Supabase (decisão D3)~~ feito, ver §10; renomear/arquivar projetos; o motor de PK ainda trata todas as referências como "observado" (a classificação oficial é só mostrada); importar a RRN; Etapa 4 (backups); Etapa 0 (Git).
+
+## 10. Registo — Etapa 6, parte 3: posições GPS dos percursos na base central (2026-12-12)
+
+**Feito**
+- `db/migrations/0005_ficheiros_gps.sql` (só acrescenta): contentor **privado** `gps-percursos` no Supabase Storage, ≤ 10 MB por ficheiro e só gzip; políticas iguais às dos projetos (membros leem; dono/editor gravam e substituem; caminho tem de ser `<projeto>/<percurso>.json.gz`; sem política de eliminação). Função `rm.storage_project` lê o projeto do caminho sem erro se o caminho for inválido.
+- `apps/web/src/features/track/rawFile.ts`: ficheiro JSON comprimido (gzip, pelo próprio navegador — sem bibliotecas) com **todas** as posições recebidas (aceites e rejeitadas, com o motivo) e as decisões da revisão (posição original guardada quando um ponto foi movido). Medido: 1 h a 1 posição/s (3600 posições com velocidade, rumo e altitude) = 1,1 MB em JSON → ≈ 220 KB comprimido; 1 GB gratuito ≈ 4500 horas de percurso.
+- Envio: ao sincronizar, cada percurso terminado cuja revisão ainda não foi enviada envia o ficheiro primeiro; o resumo no servidor passa a indicar o ficheiro (`raw_file`). Uma falha do armazenamento (ex.: 0005 por aplicar) não impede o resto da sincronização: aparece um aviso no painel e volta a tentar.
+- Receção: percursos de colegas (com o ficheiro já no servidor) são criados neste dispositivo e as posições descarregadas; um percurso revisto noutro dispositivo volta a ser descarregado, exceto se houver alterações locais por enviar.
+- Testes: `db/test/ficheiros.test.ts` (4: contentor privado e limites; dono grava e substitui, membros leem, quem está fora não vê; leitor/fora/caminhos inválidos recusados; ninguém apaga) e 3 casos novos em `apps/web/test/sync-share.test.ts` (ficheiro com as 5 posições incluindo a rejeitada; sem armazenamento o resto sincroniza e o ficheiro vai depois; receção do percurso de um colega). Total: 199/199.
+
+**Custos**: só o plano gratuito (1 GB de ficheiros, 5 GB de transferência/mês); o plano gratuito não fatura excedentes (ao ultrapassar, o serviço é restringido) — confirmar no painel "Usage" do Supabase. Limite de 10 MB por ficheiro imposto pelo contentor.
+
+**Recálculo da percentagem**: sincronização 80 → 90 %; percurso GPS 75 → 80 %. Total ≈ 70 %.
+
+**Pendente**: aplicar 0004 e 0005 no Supabase e teste real com contas; teste de campo do GPS; renomear/arquivar projetos; importar a RRN; Etapa 4 (backups, inclui os ficheiros); Etapa 0 (Git).
+
+## 11. Registo — Etapa 8, parte 1: aplicação instalável e uso sem rede (2026-12-12)
+
+**Feito**
+- **Service worker** próprio, sem bibliotecas novas (`apps/web/src/pwa/sw.ts`; regras puras em `swLogic.ts`), gerado na compilação por um pequeno plugin em `apps/web/vite.config.ts`, que injeta a lista de ficheiros da aplicação e as versões (hash do conteúdo). A página experimental ArcGIS fica de fora. Só existe na versão compilada; em desenvolvimento (porta 5173) não há service worker.
+  - Aplicação (página, JS, CSS, ícones): guardada ao instalar; abre sem rede.
+  - Rede Rodoviária Nacional (`/data/`, 12 MB): guardada numa cache própria que só é descarregada de novo quando os ficheiros mudam (uma atualização da aplicação não a volta a descarregar — verificado).
+  - Mapa (OpenFreeMap) e imagem (DGT): guarda **apenas os mosaicos que o utilizador vê**, até 2500 de cada (os mais antigos saem primeiro), e só volta a pedir um mosaico guardado ao fim de 7 dias. **Sem descarregamento em massa** — os servidores públicos não são usados como serviço ilimitado. Botão para apagar o mapa guardado.
+  - Base central (Supabase), sessões e envios: **nunca** guardados pelo service worker.
+- **Atualizações**: uma versão nova fica à espera; aparece "Há uma versão nova… Atualizar agora". Durante a gravação de um percurso o botão não aparece ("Atualize depois de terminar o percurso").
+- **Instalável**: `manifest.webmanifest` em pt-PT, ícones gerados por `scripts/make-icons.mjs` (sem bibliotecas de imagem; inclui ícone "maskable" e ícone iOS), botão "Instalar aplicação" quando o navegador o permite e instruções para Android/iPhone.
+- **Dados protegidos**: pedido ao navegador de armazenamento persistente (`navigator.storage.persist()`), estado visível e botão "Pedir proteção".
+- **Faixa "Sem rede"** a explicar que se pode continuar a medir e registar.
+- Painel "Uso sem rede" no separador Camadas (estado, espaço usado, mosaicos guardados). Versão 0.7.0.
+- Configuração `web-compilada` em `.claude/launch.json` (porta 4173, origem separada — não mexe nos dados da 5173).
+
+**Problema encontrado e corrigido na verificação**: depois de uma atualização, a versão antiga abria **em branco**. Causa: o servidor responde `Vary: Origin` e os scripts de módulo levam o cabeçalho `Origin`, por isso a cópia guardada não correspondia; o pedido seguia para o servidor, que já não tinha o ficheiro antigo. Correção: `ignoreVary` nas caches e procura também na cache da versão anterior antes de ir à rede. Verificado de novo: versão A aberta → compilada a versão B → A abre na mesma com o servidor a responder só com B, mostra o aviso → "Atualizar agora" passa para B, apaga a cache de A e mantém RRN e mapa → servidor parado → B abre sem rede com a RRN carregada.
+
+**Testes**: `apps/web/test/pwa.test.ts` (9): o que é e não é guardado (aplicação, RRN, mapa/imagem só dos servidores previstos e só HTTPS/GetMap; Supabase, sessões, POST e página ArcGIS nunca), limpeza de versões antigas sem apagar o mapa guardado nem caches alheias, limite e renovação dos mosaicos, valores iguais entre aplicação e service worker, manifesto e ícones (PNG com as dimensões declaradas). A compilação falha se o service worker importar outros ficheiros. Total 208/208.
+
+**Termos**: OpenFreeMap — uso gratuito, guardar mosaicos vistos para uso próprio; DGT — dados abertos (CC-BY 4.0) com atribuição mantida. Nenhum descarregamento por área nem pedidos automáticos fora do que o utilizador vê.
+
+**Recálculo da percentagem**: Etapa 8 0 → 70 %. Total ≈ 74 %.
+
+**Pendente**: testar no telemóvel (instalar, modo avião, medir e registar PK, voltar a ter rede e sincronizar) — exige a aplicação publicada em HTTPS (Etapa 10, Cloudflare Pages) ou uma ligação HTTPS de teste; avaliar mosaicos próprios (PMTiles) para zonas de trabalho sem rede prévia; outros separadores abertos numa versão antiga continuam a funcionar mas só mudam de versão ao recarregar.
+
+## 12. Registo — Etapa 9: relatórios PDF e Excel (2026-12-12)
+
+**Feito** (sem bibliotecas novas; tudo gerado no dispositivo, funciona sem rede)
+- `apps/web/src/features/report/reportModel.ts`: conteúdo do relatório a partir das medições do projeto ativo com o **mesmo cálculo** da aplicação (`quantities`); filtros por tipo, estrada e datas; ordenação por estrada e PK; totais (comprimento m, área m², área pintada m², unidades) geral, por tipo e por estrada — somados com os valores exatos, arredondados só na apresentação. Medições apagadas não entram.
+- **Identificação** em todos os relatórios: projeto, quem gerou (e-mail da sessão ou nome do dispositivo), data/hora, seleção e **unidades**; versão da aplicação.
+- **PK**: sempre "PK calculado a partir de …" com a fonte; nota de método "não são PK oficiais, exceto quando a fonte oficial é indicada".
+- **PDF** (`pdfDoc.ts` + `reportPdf.ts`): escritor PDF próprio com as fontes padrão (Helvetica, WinAnsi — português completo); 1.ª página com identificação, totais por tipo e por estrada e **mapa esquemático** desenhado a partir das geometrias (numeração = Nº da tabela, escala, norte, fundo opcional com os eixos da RRN; **sem imagens de servidores de mapas**, logo sem questões de termos); tabela de medições com detalhe (autor, revisão, fórmula, nota do PK, observações, avisos) e total; notas de método; rodapé com "Página i de N" em todas as páginas.
+- **Excel** (`zip.ts` + `xlsx.ts`): .xlsx próprio (ZIP sem compressão + XML). Folhas **Resumo** (identificação, totais como **fórmulas SOMA.SE/SOMA.SE.S** sobre a folha Medições, com o valor calculado guardado), **Medições** (22 colunas, números como números, datas como datas, filtro e cabeçalho fixo) e **Por estrada**. Textos sempre como texto (um nome começado por "=" não vira fórmula).
+- Interface: separador Medições → **Relatório (PDF / Excel)** com filtros e contagem. Versão 0.8.0. Os ficheiros do relatório entram na cópia sem rede da aplicação.
+- [GUIA_TESTES.md](GUIA_TESTES.md): passo a passo dos testes manuais (contas, sincronização, partilha, PK, percursos, sem rede, telemóvel, relatórios) com registo de resultados.
+
+**Problemas encontrados e corrigidos**: medições sem PK na mesma estrada eram ordenadas como se estivessem no PK 0 (apanhado pelos testes); título do PDF com "—" mal codificado nos metadados (visto no leitor de PDF do navegador — metadados passaram a UTF-16); coluna "Criada" cortava a hora (passou a só data; a hora fica no Excel).
+
+**Verificação independente**: PDF aberto no leitor de PDF do Chromium (2 páginas, texto e mapa corretos); Excel descompactado pelo leitor ZIP do Windows e as 9 partes XML lidas pelo leitor XML do .NET sem erros. Não há Excel/LibreOffice nesta máquina: a abertura no Excel fica no guia de testes (passo 7.6).
+
+**Testes**: `apps/web/test/report.test.ts` (19): totais do relatório = totais calculados de forma independente; grupos somam o total; ordenação; PK nunca apresentado como oficial; filtros; nome do ficheiro; pacote xlsx completo com CRC válidos, quantidades por linha, fórmulas e valores do resumo, linha "sem estrada", texto que parece fórmula; ZIP (CRC-32 de referência); PDF com tabela xref e comprimentos de stream corretos, identificação e totais presentes, várias páginas com rodapé, relatório vazio, metadados UTF-16, codificação e cortes de texto. Total 227/227.
+
+**Recálculo da percentagem**: Etapa 9 0 → 85 %. Total ≈ 79 %.
+
+**Pendente**: validar o modelo de relatório com o cliente (o plano pede "validar modelos de relatório"); áreas por tipo de sinalização (precisa do catálogo de sinalização); mapa com imagem de fundo (exigiria rever termos das fontes); CSV/KML se forem pedidos.

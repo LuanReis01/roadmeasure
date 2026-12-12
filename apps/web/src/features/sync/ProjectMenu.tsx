@@ -1,0 +1,211 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import type { LocalProject } from '../measure/db';
+import { readOnlyReason, ROLE_LABEL } from '../measure/projects';
+import type { Member, Role } from './remote';
+import { useSyncStore } from './syncStore';
+
+const btn = 'rounded px-2 py-1 text-xs';
+const input = 'w-full rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm';
+
+function roleText(p: LocalProject) {
+  if (p.revoked) return 'Sem acesso';
+  if (p.role) return ROLE_LABEL[p.role];
+  return p.remoteId ? '' : 'Só neste dispositivo';
+}
+
+/** Projeto ativo (cabeçalho): escolher, criar e partilhar projetos. */
+export default function ProjectMenu() {
+  const { projects, activeProject } = useSyncStore();
+  const [open, setOpen] = useState(false);
+  const [sharing, setSharing] = useState<string | null>(null);
+  const active = projects.find((p) => p.id === activeProject);
+  const ro = readOnlyReason(active);
+
+  return (
+    <div className="relative shrink-0">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex max-w-[11rem] items-center gap-1.5 rounded px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+        aria-expanded={open}
+        title="Projeto ativo: as medições e os percursos novos entram neste projeto"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M3 7h6l2 2h10v10H3z" />
+        </svg>
+        <span className="truncate">{active?.name ?? 'Projeto local'}</span>
+        {ro && <span className="rounded bg-slate-700 px-1 text-[10px] text-slate-300">só leitura</span>}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-9 z-50 w-80 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200 shadow-xl">
+          {sharing ? <MembersPanel projectId={sharing} onBack={() => setSharing(null)} /> : <ProjectList onShare={setSharing} onClose={() => setOpen(false)} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onClose: () => void }) {
+  const { projects, activeProject, setActive, newProject, user, configured } = useSyncStore();
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await newProject(name);
+      setName('');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between">
+        <h3 className="font-semibold">Projetos</h3>
+        <button onClick={onClose} className="text-slate-400 hover:text-slate-200" aria-label="Fechar">
+          ✕
+        </button>
+      </div>
+      <ul className="max-h-64 space-y-1 overflow-y-auto">
+        {projects.map((p) => (
+          <li key={p.id} className={`flex items-center gap-2 rounded p-1.5 ${p.id === activeProject ? 'bg-slate-800 ring-1 ring-sky-600' : 'hover:bg-slate-800'}`}>
+            <button className="min-w-0 flex-1 text-left" onClick={() => void setActive(p.id)}>
+              <span className="block truncate text-sm">{p.name}</span>
+              <span className={`text-[11px] ${p.revoked ? 'text-red-300' : 'text-slate-400'}`}>{roleText(p)}</span>
+            </button>
+            {configured && user && (p.role === 'dono' || (!p.remoteId && !p.revoked)) && (
+              <button className={`${btn} border border-slate-600 hover:bg-slate-700`} onClick={() => onShare(p.id)}>
+                Partilhar
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={create} className="space-y-1.5 border-t border-slate-700 pt-2">
+        <label className="text-xs text-slate-400" htmlFor="novo-projeto">
+          Novo projeto
+        </label>
+        <div className="flex gap-1.5">
+          <input id="novo-projeto" className={input} placeholder="Nome (ex.: EN1 — marcas 2027)" value={name} onChange={(e) => setName(e.target.value)} />
+          <button className={`${btn} bg-sky-600 font-semibold text-white hover:bg-sky-500`}>Criar</button>
+        </div>
+        {error && <p className="text-xs text-red-300">{error}</p>}
+      </form>
+      <p className="text-[11px] leading-snug text-slate-500">
+        As medições e os percursos novos entram no projeto ativo. {configured ? 'Um projeto criado aqui é enviado para a base central na próxima sincronização, consigo como dono.' : ''}
+      </p>
+    </div>
+  );
+}
+
+function MembersPanel({ projectId, onBack }: { projectId: string; onBack: () => void }) {
+  const s = useSyncStore();
+  const project = s.projects.find((p) => p.id === projectId);
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Exclude<Role, 'dono'>>('editor');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const reload = () =>
+    s.members(projectId).then(setMembers, (e: Error) => {
+      setMembers([]);
+      setMsg({ ok: false, text: e.message });
+    });
+  useEffect(() => {
+    void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, project?.remoteId]);
+
+  const run = async (fn: () => Promise<void>, ok: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+      setMsg({ ok: true, text: ok });
+      await reload();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <button onClick={onBack} className="text-slate-400 hover:text-slate-200" aria-label="Voltar">
+          ←
+        </button>
+        <h3 className="min-w-0 flex-1 truncate font-semibold">Partilhar “{project?.name}”</h3>
+      </div>
+      {!project?.remoteId && <p className="text-xs text-slate-400">Este projeto ainda só existe neste dispositivo: é criado na base central ao adicionar o primeiro membro.</p>}
+      {members && members.length > 0 && (
+        <ul className="space-y-1">
+          {members.map((m) => (
+            <li key={m.userId} className="rounded bg-slate-800 p-1.5 text-xs">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{m.name}</div>
+                  <div className="truncate text-slate-400">{m.email}</div>
+                </div>
+                {m.role === 'dono' ? (
+                  <span className="text-slate-300">Dono</span>
+                ) : (
+                  <>
+                    <select
+                      aria-label={`Papel de ${m.name}`}
+                      disabled={busy}
+                      value={m.role}
+                      onChange={(e) => void run(() => s.setMemberRole(projectId, m.userId, e.target.value as Exclude<Role, 'dono'>), `Papel de ${m.name} alterado.`)}
+                      className="rounded border border-slate-600 bg-slate-900 px-1 py-0.5"
+                    >
+                      <option value="editor">Editor</option>
+                      <option value="leitor">Só leitura</option>
+                    </select>
+                    <button
+                      disabled={busy}
+                      className="text-red-300 hover:text-red-200"
+                      title="Remover do projeto (os dados que criou ficam)"
+                      onClick={() => {
+                        if (confirm(`Remover ${m.name} do projeto? As medições que já criou ficam no projeto; deixa de ter acesso.`)) void run(() => s.removeMember(projectId, m.userId), `${m.name} removido do projeto.`);
+                      }}
+                    >
+                      Remover
+                    </button>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="space-y-1.5 border-t border-slate-700 pt-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => {
+            await s.addMember(projectId, email, role);
+            setEmail('');
+          }, 'Membro adicionado. Recebe o projeto na próxima sincronização.');
+        }}
+      >
+        <label className="text-xs text-slate-400" htmlFor="membro-email">
+          Adicionar colega (conta já criada pelo administrador)
+        </label>
+        <input id="membro-email" type="email" required placeholder="email@exemplo.pt" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <div className="flex gap-1.5">
+          <select aria-label="Papel" value={role} onChange={(e) => setRole(e.target.value as Exclude<Role, 'dono'>)} className="flex-1 rounded border border-slate-600 bg-slate-800 px-2 py-1 text-xs">
+            <option value="editor">Editor — mede e altera</option>
+            <option value="leitor">Só leitura — consulta</option>
+          </select>
+          <button disabled={busy} className={`${btn} bg-sky-600 font-semibold text-white hover:bg-sky-500 disabled:opacity-50`}>
+            Adicionar
+          </button>
+        </div>
+      </form>
+      {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+      <p className="text-[11px] leading-snug text-slate-500">Só o dono gere os membros. Remover um membro não apaga nada do que ele criou; cada alteração fica no histórico do projeto.</p>
+    </div>
+  );
+}
