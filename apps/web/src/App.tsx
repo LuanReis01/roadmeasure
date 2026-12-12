@@ -17,6 +17,7 @@ import { useRefUi } from './features/pk/refUiStore';
 import SyncButton from './features/sync/SyncButton';
 import PwaBanner from './pwa/PwaBanner';
 import ProjectMenu from './features/sync/ProjectMenu';
+import { APP_VERSION } from './features/report/ReportPanel';
 
 type Tab = 'camadas' | 'pk' | 'medicoes';
 const TAB_LABEL: Record<Tab, string> = { camadas: 'Camadas', pk: 'PK', medicoes: 'Medições' };
@@ -86,6 +87,8 @@ export default function App() {
               ))}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">{tab === 'camadas' ? <LayersPanel /> : tab === 'pk' ? <PkRefsPanel /> : <MeasurePanel />}</div>
+            {/* versão sempre visível (no telemóvel o cabeçalho não tem espaço): confirma se a atualização foi aplicada */}
+            <div className="shrink-0 border-t border-slate-700 px-3 py-1 text-[10px] text-slate-500">RoadMeasure {APP_VERSION}</div>
           </aside>
         )}
         <main className="relative min-w-0 flex-1">
