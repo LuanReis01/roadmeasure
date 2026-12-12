@@ -234,6 +234,8 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 
 **Pendente**: confirmar no telemóvel (GUIA_TESTES 6.0, 6.1b, 6.1c, 1.7, 1.8).
 
+**v0.8.2 — não era possível entrar no iPhone.** Os registos do Supabase mostraram os pedidos de entrada a chegar com `401 UNAUTHORIZED_INVALID_API_KEY` (a palavra-passe nem chegava a ser verificada). Causa: a variável `VITE_SUPABASE_ANON_KEY` do GitHub foi colada com a linha inteira do `.env` (`VITE_SUPABASE_ANON_KEY=sb_publishable_…`). Correção: a aplicação limpa o nome, aspas e espaços do valor (`cleanEnvValue`, com teste) e a compilação automática avisa (ou para, se for uma chave secreta). Versão visível no fundo do painel lateral, para confirmar a atualização no telemóvel. 232/232 testes.
+
 **Verificação independente**: PDF aberto no leitor de PDF do Chromium (2 páginas, texto e mapa corretos); Excel descompactado pelo leitor ZIP do Windows e as 9 partes XML lidas pelo leitor XML do .NET sem erros. Não há Excel/LibreOffice nesta máquina: a abertura no Excel fica no guia de testes (passo 7.6).
 
 **Testes**: `apps/web/test/report.test.ts` (19): totais do relatório = totais calculados de forma independente; grupos somam o total; ordenação; PK nunca apresentado como oficial; filtros; nome do ficheiro; pacote xlsx completo com CRC válidos, quantidades por linha, fórmulas e valores do resumo, linha "sem estrada", texto que parece fórmula; ZIP (CRC-32 de referência); PDF com tabela xref e comprimentos de stream corretos, identificação e totais presentes, várias páginas com rodapé, relatório vazio, metadados UTF-16, codificação e cortes de texto. Total 227/227.

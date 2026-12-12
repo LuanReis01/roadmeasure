@@ -2,7 +2,7 @@
 
 Levantamento, medição e quantificação de sinalização rodoviária horizontal e vertical em Portugal.
 
-**Estado:** v0.8.1 — medições, percurso GPS, referências PK, base central (Supabase) com projetos partilhados e sincronização, uso sem rede (aplicação instalável) e relatórios PDF/Excel. Progresso e registos: [docs/PLANO_IMPLEMENTACAO.md](docs/PLANO_IMPLEMENTACAO.md) · testes manuais: [docs/GUIA_TESTES.md](docs/GUIA_TESTES.md).
+**Estado:** v0.8.2 — medições, percurso GPS, referências PK, base central (Supabase) com projetos partilhados e sincronização, uso sem rede (aplicação instalável) e relatórios PDF/Excel. Progresso e registos: [docs/PLANO_IMPLEMENTACAO.md](docs/PLANO_IMPLEMENTACAO.md) · testes manuais: [docs/GUIA_TESTES.md](docs/GUIA_TESTES.md).
 
 **Aplicação publicada (para telemóvel):** https://luanreis01.github.io/roadmeasure/ — atualizada automaticamente a cada envio para o ramo `main` (GitHub Actions → GitHub Pages; [.github/workflows/pages.yml](.github/workflows/pages.yml)).
 

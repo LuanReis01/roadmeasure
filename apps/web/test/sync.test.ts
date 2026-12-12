@@ -10,7 +10,7 @@ import { asAdmin, asUser, createDb, createUser } from '../../../db/test/pg';
 import { measureDb, LOCAL_PROJECT_ID } from '../src/features/measure/db';
 import { createMeasurement, measurementHistory, pendingOps, updateMeasurement } from '../src/features/measure/measureRepo';
 import { setUserName } from '../src/features/pk/identity';
-import type { OpResult, PullResult, Remote, RemoteProject, ServerOp } from '../src/features/sync/remote';
+import { cleanEnvValue, type OpResult, type PullResult, type Remote, type RemoteProject, type ServerOp } from '../src/features/sync/remote';
 import { conflicts, resolveKeepMine, resolveUseServer, syncCounts, syncOnce } from '../src/features/sync/syncEngine';
 
 const A = '00000000-0000-4000-8000-0000000000a1';
@@ -66,6 +66,19 @@ beforeAll(async () => {
   setUserName('Técnico A (teste)');
   await measureDb.open();
 }, 120000);
+
+describe('configuração da base central', () => {
+  it('limpa o valor colado com o nome da variável, aspas ou espaços (chave inválida → 401)', () => {
+    const N = 'VITE_SUPABASE_ANON_KEY';
+    expect(cleanEnvValue('sb_publishable_abc', N)).toBe('sb_publishable_abc');
+    expect(cleanEnvValue(' VITE_SUPABASE_ANON_KEY=sb_publishable_abc \n', N)).toBe('sb_publishable_abc');
+    expect(cleanEnvValue('"sb_publishable_abc"', N)).toBe('sb_publishable_abc');
+    expect(cleanEnvValue("VITE_SUPABASE_ANON_KEY='sb_publishable_abc'", N)).toBe('sb_publishable_abc');
+    expect(cleanEnvValue('', N)).toBeUndefined();
+    expect(cleanEnvValue(undefined, N)).toBeUndefined();
+    expect(cleanEnvValue('VITE_SUPABASE_URL=https://x.supabase.co', 'VITE_SUPABASE_URL')).toBe('https://x.supabase.co');
+  });
+});
 
 describe('sincronização com a base central', () => {
   it('primeira sincronização: cria o projeto no servidor e envia as medições; só saem da fila depois de confirmadas', async () => {

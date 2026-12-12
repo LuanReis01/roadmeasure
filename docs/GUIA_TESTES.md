@@ -1,6 +1,6 @@
 # RoadMeasure — Guia de testes passo a passo
 
-Data: 2026-12-12 · Versão da aplicação: **v0.8.1**
+Data: 2026-12-12 · Versão da aplicação: **v0.8.2**
 
 Este guia cobre tudo o que ficou "para testar no fim": contas reais, sincronização, partilha de projetos, percursos GPS na base central, uso sem rede e relatórios. Para cada passo: **o que fazer** → **o que deve acontecer**. Se algo não corresponder, anote o número do passo, o que viu (captura de ecrã) e a hora.
 
@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.8.1 · relatórios"**, "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.8.2 · relatórios"**, "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -171,7 +171,7 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 | 3 Referências PK | | |
 | 4 Percurso GPS na base central | | |
 | 5 Sem rede (computador) | | |
-| 6 Telemóvel | | 1.ª ronda (2026-12-12): faltava "Entrar" no telemóvel, ponto da posição/aproximar e eliminar projeto — corrigidos na v0.8.1 |
+| 6 Telemóvel | | 1.ª ronda (2026-12-12): faltava "Entrar" no telemóvel, ponto da posição/aproximar e eliminar projeto — corrigidos na v0.8.2 |
 | 7 Relatórios | | |
 
 Depois dos testes, para limpar: apagar o projeto de teste não é possível pela aplicação (nada é apagado fisicamente — de propósito). Pode ficar arquivado; ou, se quiser mesmo removê-lo, posso preparar o SQL para correr consigo no SQL Editor.

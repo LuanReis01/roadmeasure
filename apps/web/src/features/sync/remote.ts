@@ -94,10 +94,23 @@ export interface RemoteConfig {
 
 const SESSION_KEY = 'roadmeasure.session';
 
+/**
+ * Limpa um valor de configuração colado com o nome da variável, aspas ou espaços
+ * (ex.: a linha inteira do .env, "VITE_SUPABASE_ANON_KEY=sb_publishable_…", colada numa
+ * variável do GitHub). Sem isto a chave enviada ao Supabase é inválida (401).
+ */
+export function cleanEnvValue(raw: string | undefined, name: string): string | undefined {
+  let v = raw?.trim();
+  if (!v) return undefined;
+  if (v.startsWith(`${name}=`)) v = v.slice(name.length + 1).trim();
+  if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) v = v.slice(1, -1).trim();
+  return v || undefined;
+}
+
 export function remoteConfig(): RemoteConfig | null {
   // escrito por extenso para o Vite substituir no momento da compilação
-  const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
-  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
+  const url = cleanEnvValue(import.meta.env.VITE_SUPABASE_URL as string | undefined, 'VITE_SUPABASE_URL');
+  const anonKey = cleanEnvValue(import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined, 'VITE_SUPABASE_ANON_KEY');
   return url && anonKey ? { url: url.replace(/\/+$/, ''), anonKey } : null;
 }
 

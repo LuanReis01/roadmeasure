@@ -28,6 +28,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Verificar a configuração (valores públicos)
+        # Falha cedo, com uma mensagem clara, se uma variável foi colada com o nome ("NOME=valor"),
+        # se a chave não é a publishable/anon ou se é uma chave secreta (nunca pode ir para o site).
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          case "$KEY" in *=*) echo "::warning::VITE_SUPABASE_ANON_KEY contém '=' (colado com o nome?). A aplicação limpa o prefixo, mas corrija a variável: só o valor sb_publishable_…";; esac
+          case "$KEY" in *sb_secret_*|*service_role*) echo "::error::VITE_SUPABASE_ANON_KEY parece uma chave SECRETA. Use a chave publishable."; exit 1;; esac
+          case "$URL" in https://*.supabase.co|https://*.supabase.co/) ;; *) echo "::warning::VITE_SUPABASE_URL com formato inesperado.";; esac
       - name: Testes
         run: npm test
       - name: Compilar
