@@ -274,7 +274,7 @@ Revisão feita sobre o código depois das etapas E1 (`b36ea23`) e E2 (`9010ea4`)
 
 | Tamanho | Resultado |
 |---|---|
-| Telemóvel pequeno 320×568 | 🟠 **R1:** com o painel lateral aberto, a barra flutuante (Medir/GPS/PK/zoom) **tapa o separador "Medições"**. **R3:** a pesquisa fica com ~70 px (só se lê "Estrada"). O menu Medir cabe bem. |
+| Telemóvel pequeno 320×568 | ✅ *R1 e R3 corrigidos (§5.8).* 🟠 **R1:** com o painel lateral aberto, a barra flutuante (Medir/GPS/PK/zoom) **tapa o separador "Medições"**. **R3:** a pesquisa fica com ~70 px (só se lê "Estrada"). O menu Medir cabe bem. |
 | Telemóvel convencional 390×844 | ✅ Ecrã principal e menu Medir corretos. **R2:** a atribuição do mapa ocupa 3–4 linhas no fundo. |
 | Telemóvel grande 430×932 | 🟠 R1 também (a barra tapa a margem direita do painel). R2. |
 | Tablet vertical 768×1024 | ✅ Painel ao lado do mapa; controlos acessíveis. |
@@ -355,3 +355,14 @@ Os problemas 1 (a, b) e 2 da §5.2 ficam resolvidos; falta apenas o 1 (c), a con
   - pausa (sem distância artificial).
 - **Resultado:** 283/283 testes, `tsc` sem erros, compilação de produção OK.
 - **Não verificado:** o painel "Sem posições" não foi visto no navegador com uma gravação real, para não criar dados de teste no navegador do utilizador. A lógica está coberta por testes; a confirmação visual fica no GUIA 6.3c.
+
+### 5.8 Registo — R, correções de ecrã (2026-12-15)
+
+| # | Problema | Correção | Verificação (navegador interno, emulação) |
+|---|---|---|---|
+| R1 | No telemóvel, o painel lateral (288 px) passava por baixo da barra flutuante da direita, que tapava o separador "Medições". | `App.tsx`: abaixo de 768 px, a largura do painel é `min(18 rem, 100 % − 4,5 rem)`. A barra fica sempre livre. | 320 px: o painel acaba aos 248 px e a barra começa aos 259 px. 430 px: 288 vs 369 px. |
+| R2 | A atribuição do mapa ocupava 3–4 linhas no fundo. | `MapView.tsx`: em ecrãs < 640 px fica visível ao abrir e recolhe-se sozinha ao fim de 10 s (o MapLibre já a recolhia ao arrastar). O botão "i" mostra-a outra vez; nenhuma atribuição foi removida. | 390 px: 44 px de altura ao abrir, 24 px (só o "i") depois de 10 s. |
+| R3 | A pesquisa ficava com ~70 px em 320 px. | `ProjectMenu.tsx`: abaixo de 400 px o botão do projeto mostra só o ícone (o nome continua no título, para leitores de ecrã, e no menu). | Caixa de texto: 134 px a 320 px, 204 px a 390 px, 172 px a 430 px com o painel aberto. |
+| C-4 | A etiqueta continuava em v0.11.0. | `v0.12.0 · integridade GPS` no cabeçalho, no rodapé do painel e nos relatórios. | — |
+
+Tablet (768×1024, 1024×768) e computador: sem alterações visuais. Testes 298/298, tipos e compilação sem erros. **Limitação:** emulação de tamanho no navegador do computador; o toque, o teclado virtual e a barra do navegador só se confirmam num telemóvel real (D2).

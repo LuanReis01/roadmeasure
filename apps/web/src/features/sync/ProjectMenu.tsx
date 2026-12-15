@@ -35,7 +35,8 @@ export default function ProjectMenu() {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0">
           <path d="M3 7h6l2 2h10v10H3z" />
         </svg>
-        <span className="truncate">{active?.name ?? 'Projeto local'}</span>
+        {/* R3: em ecrãs muito estreitos só o ícone (o nome fica no título e no menu), para a pesquisa ter espaço */}
+        <span className="truncate max-[400px]:sr-only">{active?.name ?? 'Projeto local'}</span>
         {ro && <span className="hidden rounded bg-slate-700 px-1 text-[10px] text-slate-300 sm:inline">só leitura</span>}
       </button>
       {open && (

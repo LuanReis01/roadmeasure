@@ -93,6 +93,13 @@ export default function MapView() {
     });
     // aproximar/afastar/norte: na barra flutuante (components/MapRail.tsx), com botões maiores para toque
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 140 }), 'bottom-right');
+    // R2: em ecrãs pequenos a atribuição ocupava 3–4 linhas. Fica visível ao abrir e recolhe-se
+    // sozinha passados 10 s (como o MapLibre já faz ao arrastar o mapa); o botão "i" volta a mostrá-la.
+    const collapseAttrib = setTimeout(() => {
+      if (m.getContainer().clientWidth >= 640) return;
+      m.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
+    }, 10_000);
+    m.once('remove', () => clearTimeout(collapseAttrib));
 
     m.on('style.load', () => {
       const layers = m.getStyle().layers;

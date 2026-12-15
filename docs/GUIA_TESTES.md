@@ -1,6 +1,6 @@
 # RoadMeasure — Guia de testes passo a passo
 
-Data: 2026-12-12 (Parte 6B: 2026-12-15) · Versão da aplicação: **v0.11.0** + E1/E1b/E2 (publicada)
+Data: 2026-12-12 (Parte 6B: 2026-12-15) · Versão da aplicação: **v0.12.0** (E1/E1b/E2, C-1, correções de ecrã R)
 
 Este guia cobre tudo o que ficou "para testar no fim": contas reais, sincronização, partilha de projetos, percursos GPS na base central, uso sem rede e relatórios. Para cada passo: **o que fazer** → **o que deve acontecer**. Se algo não corresponder, anote o número do passo, o que viu (captura de ecrã) e a hora.
 
@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.11.0 · relatórios"**, "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.12.0 · integridade GPS"**, "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -258,7 +258,7 @@ Regras implementadas em que os resultados esperados se baseiam (`packages/geo/sr
 
 Outras divergências documentadas (sem alteração de código):
 
-- ⚠️ **C-4: versão visível.** A aplicação continua a mostrar **"v0.11.0"** (a etiqueta não foi atualizada nas E1, E1b e E2). No telemóvel, confirme que tem a versão nova pelo painel do GPS: a precisão aparece como **"(declarada pelo aparelho)"** e existe a linha **"Estabilidade"** (E2, publicada com a E1/E1b). Atualizar a etiqueta é uma alteração de código, que fica por autorizar.
+- ✅ **C-4: versão visível (resolvido, 2026-12-15).** O cabeçalho e o rodapé do painel mostram **"v0.12.0"** (no telemóvel, no fundo do painel lateral: "RoadMeasure v0.12.0"). Se aparecer "v0.11.0", a versão nova ainda não foi carregada: recarregar ou tocar em "Atualizar".
 - ⚠️ **C-6: critério 3 ("regressa a A gravar ≤ 10 s").** Este tempo mede o **recetor GPS do telemóvel** (tempo até à 1.ª posição depois de religar), não a aplicação, que volta a "A gravar" com a primeira posição recebida. Proposta: registar o tempo, mas só reprovar se a aplicação **não** voltar a "A gravar" depois de o painel do GPS já mostrar posições novas. **Até decisão sua, o critério mantém-se como está.**
 
 ### Registo da validação E1/E1b
@@ -272,7 +272,7 @@ Outras divergências documentadas (sem alteração de código):
 | Versão do Android (ou iOS) | |
 | Navegador e versão (Chrome: ⋮ → Definições → Acerca do Chrome) | |
 | Aplicação instalada (PWA) ou no navegador | |
-| Versão nova confirmada (C-4: "declarada pelo aparelho" + "Estabilidade" no painel do GPS) | sim / não |
+| Versão nova confirmada (C-4: "RoadMeasure v0.12.0" no fundo do painel lateral) | sim / não |
 | Localização precisa ligada | sim / não |
 | Poupança de bateria desligada | sim / não |
 | Local (rua, céu aberto/urbano) e tempo (céu limpo/nublado/chuva) | |

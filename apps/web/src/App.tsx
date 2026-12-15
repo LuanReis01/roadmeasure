@@ -61,7 +61,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.11.0 · relatórios</span>
+          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.12.0 · integridade GPS</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
@@ -73,7 +73,8 @@ export default function App() {
 
       <div className="relative flex min-h-0 flex-1">
         {panelOpen && (
-          <aside className="absolute inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-slate-700 bg-slate-900 shadow-xl md:static md:z-20 md:shadow-none">
+          // R1: no telemóvel o painel não chega à barra flutuante da direita (4,5 rem), que tapava o separador "Medições"
+          <aside className="absolute inset-y-0 left-0 z-30 flex w-[min(18rem,calc(100%-4.5rem))] flex-col md:w-72 border-r border-slate-700 bg-slate-900 shadow-xl md:static md:z-20 md:shadow-none">
             <div className="flex shrink-0 border-b border-slate-700" role="tablist">
               {(['camadas', 'pk', 'medicoes'] as Tab[]).map((t) => (
                 <button
