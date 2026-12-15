@@ -177,14 +177,14 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V1** Início e gravação contínua | Medir → **Percurso a pé** → caminhar **2 min** em linha reta a passo normal, sem parar, sempre com a aplicação visível → **Terminar** | Durante a gravação o canto mostra **"A gravar"** (ponto vermelho a piscar) **sem interrupções**; a distância sobe de forma contínua; "pontos usados" aumenta ~1 por 2–3 s. Na revisão: "posições recebidas" ≈ 1 por segundo (≈ 100–130 em 2 min); **0 períodos sem posições**; **0 lacunas**; a linha no mapa segue o caminho feito |
 | **V2** Distância de referência | Escolher dois pontos fixos a ~100 m (ex.: dois postes) e medir essa distância no mapa com **Medir → 2 pontos** sobre a ortofoto. Depois, **Percurso a pé** de um ponto ao outro, em linha reta, → **Terminar** | A distância do percurso fica a **± 5 %** da distância medida na ortofoto. Anote os dois valores. *(Este é um teste de referência para a E3: um desvio maior é registado, mas não reprova a E1)* |
 | **V3** Perda **longa** (> 30 s) | Iniciar **Percurso a pé**, caminhar ~30 s. **Sem parar de andar**, desligar a **Localização** do telemóvel (painel de definições rápidas) e continuar a andar **40 s**, contados no relógio. Voltar a ligar a localização e andar mais ~30 s → **Terminar** | (a) **No máximo 12 s** depois de desligar, o canto passa de "A gravar" a **"Sem posições há X s"** (âmbar), com o aviso "Não chegam posições do GPS há X s: nada está a ser acrescentado ao percurso e nenhuma posição é inventada". Se o telemóvel informar logo o navegador de que a localização foi desligada, passa **de imediato**, com o aviso "O serviço de localização não está disponível…": também está correto. Anote qual dos dois viu; (b) **a distância não aumenta** enquanto "Sem posições" está visível; (c) a partir de 30 s o aviso diz que o troço "fica como lacuna (não contada)"; (d) ao religar, volta **"A gravar"** em menos de ~10 s; (e) na revisão: **"1 período(s) sem posições"** com o horário (≈ 40 s), **1 lacuna**, e a caixa "Contabilizar 1 lacuna… (X m não contados)" **desligada**. A distância total = troço antes + troço depois (o troço feito sem posições **não** entra) |
-| **V4** Perda **curta** (10–30 s) | Igual a V3, mas com a localização desligada só **20 s** | (a) e (b) como em V3; o aviso diz "Se passar de 30 s, o troço … fica como lacuna"; (d) igual. Na revisão: **"1 período(s) sem posições"** (≈ 20 s) e **0 lacunas**: abaixo do limite, o troço entre a última posição e a seguinte **é contado em linha reta**. É o comportamento previsto, e o aviso informa-o durante a gravação. Confirmar que **não aparecem pontos** no período sem sinal (o ponto seguinte só aparece onde a posição voltou) |
+| **V4** Perda **curta** (10–30 s) | Igual a V3, mas com a localização desligada só **20 s** | (a) e (b) como em V3; o aviso diz "Se passar de 30 s, o troço … fica como lacuna"; (d) igual. Na revisão: **"1 período(s) sem posições"** (≈ 20 s) e **0 lacunas**: abaixo do limite, o troço entre a última posição e a seguinte **é contado em linha reta**. É o comportamento previsto, e o aviso informa-o durante a gravação. Confirmar que **não aparecem pontos** no período sem sinal (o ponto seguinte só aparece onde a posição voltou). *Atenção (ver C-2): o limite conta entre o último ponto **usado** antes da falha e o primeiro **usado** depois. Se, ao religar, as primeiras posições forem rejeitadas por precisão insuficiente durante mais de ~10 s, o total passa de 30 s e o troço fica, corretamente, como lacuna. Nesse caso anote a hora do 1.º ponto usado (tocar nele na revisão)* |
 | **V5** Pausa e retoma | Iniciar **Percurso a pé**, andar ~30 s → **❚❚ Pausar** → andar **50 m** → **▶ Retomar** → andar ~30 s → **Terminar** | Em pausa: o canto mostra **"Em pausa"**, a distância **não muda** e o contador de pontos não aumenta. Na revisão: "1 pausa(s) — o percurso durante a pausa não é contado"; os 50 m feitos em pausa **não** entram na distância; **0 períodos sem posições** (uma pausa não é falta de sinal) |
 | **V6** Ecrã bloqueado | Iniciar **Percurso a pé**, andar ~30 s, **bloquear o ecrã** durante **20 s** sem parar de andar, desbloquear e andar mais ~30 s → **Terminar** | Ao desbloquear: o painel mostra **"Interrupções por segundo plano: 1"** e o ecrã volta a ficar mantido ligado. Pode aparecer **"Sem posições"** durante alguns segundos até chegar a primeira posição, o que é correto. Na revisão: "1 interrupção(ões): a aplicação esteve em segundo plano…", o troço feito com o ecrã bloqueado aparece como **lacuna** (não contada) e **nunca** como linha reta somada em silêncio. *Se, pelo contrário, houver posições durante o bloqueio, anotar: é informação importante sobre o aparelho* |
 | **V7** Recuperação de sessão | Iniciar **Percurso a pé**, andar ~30 s e anotar a **distância** e os **pontos usados**. **Fechar o separador** (ou a aplicação instalada) sem terminar. Esperar ~30 s e reabrir o endereço | Aparece **"Percurso por terminar"** com o nome e a hora de início → **Recuperar**: fica **"Em pausa"** com a mesma distância e os mesmos pontos anotados → **▶ Retomar** → andar ~30 s → **Terminar**. Na revisão: o tempo em que a aplicação esteve fechada conta como **pausa** (não como distância), "posições recebidas" = antes + depois (**sem duplicados**: nenhum ponto repetido no sítio onde retomou) |
 | **V8** Avisos de validação (sem falsos alarmes) | Na revisão de V1, V3 e V5 | **Não** aparece "posição(ões) com velocidade, rumo ou altitude inválidos". Se aparecer, tocar num dos pontos assinalados e anotar o texto "Avisos: …": não reprova a E1, mas indica que o aparelho envia valores estranhos e tem de ser analisado |
-| **V9** De carro (passageiro, opcional) | Percurso **de carro** de ~2 km, com uma passagem por túnel ou parque subterrâneo, se houver | Como V3: "Sem posições" ao fim de ~10 s sem sinal; acima de 15 s sem posições o troço fica como lacuna; nenhum ponto no túnel |
+| **V9** De carro (passageiro, opcional) | Percurso **de carro** de ~2 km, com uma passagem por túnel ou parque subterrâneo, se houver | Como V3: "Sem posições" ao fim de ~10 s sem posições; acima de 15 s entre pontos usados o troço fica como lacuna; **nenhum ponto usado** no túnel. Dentro do túnel podem chegar posições aproximadas (rede móvel ou Wi-Fi): ficam gravadas como **rejeitadas** e, enquanto chegarem, o canto mantém "A gravar" (ver C-5) |
 
-**Se a localização não voltar depois de V3/V4** (o canto continua em "Sem posições" mais de 30 s depois de a religar): anotar como **falha a reportar**. Para continuar o teste: × no painel do GPS (o percurso fica em pausa) → **▶ Retomar**, que volta a ligar o GPS.
+**Se a localização não voltar depois de V3/V4** (o canto continua em "Sem posições" mais de 30 s depois de a religar): anotar como **falha a reportar**. Para continuar o teste: × no painel do GPS (o percurso fica em pausa) → **▶ Retomar**, que volta a ligar o GPS. **Neste caso o resultado esperado muda (ver C-1):** o troço sem posições fica como **pausa** (não contada), não como lacuna, e não aparece "período sem posições" (são partes diferentes). Registe o ramo observado (A ou B, ver C-1).
 
 **Dentro de edifícios** o telemóvel pode continuar a dar posições por Wi-Fi, com má precisão. Nesse caso o canto mantém **"A gravar"** e as posições aparecem como **rejeitadas** ("precisão insuficiente"), sem "Sem posições". É o comportamento correto, porque há posições a chegar. Por isso, para V3/V4 use **desligar a localização**, e não "entrar numa cave".
 
@@ -210,8 +210,8 @@ A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **
 
 1. `npm test`: **283/283** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
-3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar; a revisão mostra 1 período sem posições e 1 lacuna não contada.
-4. **V4:** 1 período sem posições, 0 lacunas, nenhum ponto no período sem sinal.
+3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições e 1 lacuna não contada (no **ramo B**, C-1: 1 pausa não contada; fica registado como limitação a decidir).
+4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.
 5. **V5:** a distância não muda durante a pausa; os 50 m em pausa não entram; 0 períodos sem posições.
 6. **V6:** o troço com o ecrã bloqueado aparece como lacuna ou interrupção, **nunca** somado em silêncio; o ecrã volta a ficar mantido ligado.
 7. **V7:** "Percurso por terminar" oferecido; distância e pontos iguais aos anotados; tempo fechado conta como pausa; sem pontos duplicados.
@@ -219,21 +219,88 @@ A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **
 
 **V2** (± 5 %) e **V9** são **registados mas não reprovam** a E1: a exatidão da distância é objeto da E3 (filtro adaptativo). O iPhone é registado à parte. Se falhar só no iPhone, a E1 fica "validada em Android, limitada em iOS", com a limitação documentada.
 
+### Conformidade do protocolo com o código (verificada em 2026-12-15, commit `d9af81c`)
+
+Regras implementadas em que os resultados esperados se baseiam (`packages/geo/src/track.ts`, `apps/web/src/features/track/*`):
+
+- **Estado "Sem posições":** passa a "Sem posições" quando a última posição **recebida** (mesmo rejeitada) tem mais de **10 s**, contados desde o início ou a retoma, ou logo que o serviço de localização dá erro (`unavailable` ou `denied`). Volta a "A gravar" quando chega **qualquer** posição, mesmo que seja rejeitada.
+- **Lacuna:** o troço entre dois pontos **usados** é lacuna (não contada) quando o intervalo entre eles passa de **30 s a pé / 15 s de carro** (`gapTime`), ou quando o ponto seguinte é o primeiro depois de a aplicação voltar do segundo plano. Abaixo disso é contado em linha reta.
+- **Período sem posições:** intervalo de mais de 10 s entre duas posições **recebidas** da mesma parte. Só é registado na revisão; não muda a distância.
+- **Pausa:** cada retoma abre uma parte nova. O troço entre partes nunca é contado e não é período sem posições.
+- **Duplicados:** uma reentrega exata da última posição recebida não é gravada.
+
+| Teste | Corresponde ao código? | Notas |
+|---|---|---|
+| V1 | ✅ | O critério "0 lacunas" pode falhar por um **salto de GPS confirmado** (3 posições coerentes longe da anterior também abrem uma lacuna). Isto é comportamento do filtro (E3), não da E1: se acontecer, anote a hora do ponto onde começa a lacuna. |
+| V2 | ✅ (registo) | A exatidão da distância é da E3. |
+| **V3 (40 s)** | ✅ **Ramo A** (o navegador continua a tentar): "Sem posições" até 10 s depois (ou de imediato, com "O serviço de localização não está disponível"); no regresso, o intervalo entre pontos usados é ≈ 40 s > 30 s → **lacuna não contada**; 1 período sem posições. | ⚠️ **C-1, Ramo B:** se o Chrome tratar a localização desligada como **permissão negada**, a aplicação desliga o GPS (`gpsStore`: `PERMISSION_DENIED` → `stop()`) e **não retoma sozinha** ao religar. É preciso "× → ▶ Retomar", o que cria uma **pausa** em vez de uma lacuna. A distância continua a não contar o troço, mas a revisão mostra "1 pausa" e 0 períodos sem posições. **O código não foi alterado.** Se o ramo B acontecer, a decisão (retomar o GPS automaticamente depois de "permissão negada") fica para si. |
+| **V4 (20 s)** | ✅ Ramo A: intervalo entre pontos usados ≈ 20–22 s < 30 s → **contado em linha reta**, 0 lacunas, 1 período sem posições (≈ 20 s). | ⚠️ **C-2:** se as primeiras posições ao religar forem rejeitadas (precisão > 15 m) durante mais de ~8–10 s, o intervalo entre pontos **usados** passa de 30 s e o troço fica como lacuna. É correto pelas regras atuais, mas difere do resultado "típico". O registo pede a hora do 1.º ponto usado para o distinguir. No ramo B (C-1) o resultado é uma pausa. |
+| V5 | ✅ | Em pausa o GPS continua ligado, mas as posições são ignoradas (não gravadas). |
+| V6 | ✅ | A marca de "regresso do segundo plano" só é posta se a gravação estava **ativa** (não em pausa) quando o ecrã bloqueou. A lacuna aparece mesmo com menos de 30 s. |
+| V7 | ✅ | Ao recuperar, o GPS só volta a ligar em **▶ Retomar**. O tempo fechado conta como pausa. A posição repetida ao retomar não é gravada. |
+| V8 | ✅ com nota | ⚠️ **C-3:** o aviso de **velocidade incoerente** entra na mesma contagem que os inválidos ("posição(ões) com velocidade, rumo ou altitude inválidos"). Ao tocar no ponto, o texto distingue-os ("velocidade declarada incoerente…"). Em aparelhos reais pode aparecer ocasionalmente, sobretudo em arranques e saltos. Registar e não reprovar sem análise. |
+| V9 | ✅ (texto corrigido) | ⚠️ **C-5:** no túnel podem chegar posições aproximadas da rede. Ficam rejeitadas, e o canto mantém "A gravar" enquanto chegarem. |
+
+Outras divergências documentadas (sem alteração de código):
+
+- ⚠️ **C-4: versão visível.** A aplicação continua a mostrar **"v0.11.0"** (a etiqueta não foi atualizada nas E1, E1b e E2). No telemóvel, confirme que tem a versão nova pelo painel do GPS: a precisão aparece como **"(declarada pelo aparelho)"** e existe a linha **"Estabilidade"** (E2, publicada com a E1/E1b). Atualizar a etiqueta é uma alteração de código, que fica por autorizar.
+- ⚠️ **C-6: critério 3 ("regressa a A gravar ≤ 10 s").** Este tempo mede o **recetor GPS do telemóvel** (tempo até à 1.ª posição depois de religar), não a aplicação, que volta a "A gravar" com a primeira posição recebida. Proposta: registar o tempo, mas só reprovar se a aplicação **não** voltar a "A gravar" depois de o painel do GPS já mostrar posições novas. **Até decisão sua, o critério mantém-se como está.**
+
 ### Registo da validação E1/E1b
 
-| Teste | Data/hora | Aparelho · sistema · navegador | Resultado (OK / falhou) | Valores medidos (tempos, distâncias, nº de pontos) | Observações |
-|---|---|---|---|---|---|
-| V1 | | | | | |
-| V2 | | | | ortofoto: ___ m · percurso: ___ m | |
-| V3 (1) | | | | "Sem posições" aos ___ s · regresso aos ___ s | |
-| V3 (2) | | | | | |
-| V3 (3) | | | | | |
-| V4 | | | | | |
-| V5 | | | | | |
-| V6 | | | | | |
-| V7 | | | | antes: ___ m / ___ pts · depois de recuperar: ___ m / ___ pts | |
-| V8 | | | | | |
-| V9 (opcional) | | | | | |
+**Aparelho e condições** (preencher uma vez por ronda):
+
+| Campo | Valor |
+|---|---|
+| Data | |
+| Modelo do telemóvel | |
+| Versão do Android (ou iOS) | |
+| Navegador e versão (Chrome: ⋮ → Definições → Acerca do Chrome) | |
+| Aplicação instalada (PWA) ou no navegador | |
+| Versão nova confirmada (C-4: "declarada pelo aparelho" + "Estabilidade" no painel do GPS) | sim / não |
+| Localização precisa ligada | sim / não |
+| Poupança de bateria desligada | sim / não |
+| Local (rua, céu aberto/urbano) e tempo (céu limpo/nublado/chuva) | |
+| Testes automáticos (`npm test`) no dia | ___ / ___ aprovados |
+
+**Resultados por teste** (copiar da revisão de cada percurso; "Distância" = valor no topo da revisão):
+
+| Teste | Hora início–fim | Distância (m) | Recebidas / usadas / rejeitadas | Lacunas (nº · m não contados) | Períodos sem posições (nº · s) | Pausas | Interrupções 2.º plano | Avisos de validação | Resultado (OK / falhou) | Ocorrências |
+|---|---|---|---|---|---|---|---|---|---|---|
+| V1 | | | | | | | | | | |
+| V2 | | ortofoto: ___ · percurso: ___ · dif.: ___ % | | | | | | | registo | |
+| V3 (1) | | | | | | | | | | |
+| V3 (2) | | | | | | | | | | |
+| V3 (3) | | | | | | | | | | |
+| V4 | | | | | | | | | | |
+| V5 | | | | | | | | | | |
+| V6 | | | | | | | | | | |
+| V7 | | | | | | | | | | |
+| V8 | (das revisões V1, V3, V5) | — | — | — | — | — | — | | | |
+| V9 (opcional) | | | | | | | | | registo | |
+
+**Medições de tempo (V3, V4, V6) e recuperação (V7):**
+
+| Teste | Hora em que desligou / bloqueou | "Sem posições" apareceu aos ___ s | Texto do aviso ("Não chegam posições…" / "O serviço de localização não está disponível…") | Ramo (A: voltou sozinho / B: foi preciso × → Retomar) | Hora em que religou / desbloqueou | "A gravar" voltou aos ___ s | Hora do 1.º ponto usado depois | A distância mudou durante "Sem posições"? |
+|---|---|---|---|---|---|---|---|---|
+| V3 (1) | | | | | | | | sim / não |
+| V3 (2) | | | | | | | | sim / não |
+| V3 (3) | | | | | | | | sim / não |
+| V4 | | | | | | | | sim / não |
+| V6 | | | | — | | | | sim / não |
+
+| V7 | Antes de fechar | Depois de recuperar (em pausa) | No fim |
+|---|---|---|---|
+| Distância (m) | | | |
+| Pontos usados | | | |
+| Posições recebidas (revisão) | — | — | |
+| Pontos repetidos no local da retoma? | — | — | sim / não |
+
+**Ocorrências** (tudo o que não estava previsto: mensagens, bloqueios, saltos, avisos, comportamento com o ecrã bloqueado):
+
+| Hora | Teste | O que aconteceu | Captura/vídeo |
+|---|---|---|---|
+| | | | |
 
 ## Parte 7 — Relatórios PDF e Excel
 
