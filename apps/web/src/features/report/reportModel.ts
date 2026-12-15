@@ -7,7 +7,7 @@ import { formatPk, type LonLat, type MeasureKind, type PkQuality } from '@roadme
 import { quantities, type Measurement, type MeasureOrigin } from '../measure/db';
 
 export const KIND_LABEL: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS' };
-export const ORIGIN_LABEL: Record<MeasureOrigin, string> = { desenho: 'Desenhada no mapa', gps: 'Pontos GPS', pk: 'Entre PK (eixo)' };
+export const ORIGIN_LABEL: Record<MeasureOrigin, string> = { desenho: 'Desenhada no mapa', gps: 'Pontos GPS', pk: 'Entre PK (eixo)', estrada: 'Pela estrada (eixo da RRN)' };
 /** PK das medições são sempre calculados ao longo do eixo; a classificação indica a fonte da calibração. */
 export const PK_QUALITY_LABEL: Record<PkQuality, string> = {
   oficial: 'calculado a partir de PK com fonte oficial declarada',

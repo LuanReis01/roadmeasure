@@ -27,6 +27,8 @@ export function measurementsToGeoJSON(list: Measurement[]): FeatureCollection {
         nome: m.name,
         tipo: m.kind,
         origem: m.origin,
+        // E5: metadados do cálculo pela estrada (null nas outras origens)
+        calculo_estrada: m.origin === 'estrada' ? (m.route ?? null) : null,
         comprimento_m: m.kind === 'pontos' ? null : round(q.geo.length, 3),
         nao_contado_m: m.kind === 'percurso' ? round(q.geo.excludedLength, 3) : null,
         area_m2: m.kind === 'area' ? round(q.geo.area, 3) : null,

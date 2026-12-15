@@ -17,10 +17,14 @@ export function migrationFiles(): string[] {
     .sort();
 }
 
-export async function createDb(): Promise<PGlite> {
+/**
+ * Base com as migrações aplicadas por ordem. `until`: aplica só as migrações com número ≤ `until`
+ * (ex.: '0005' para simular uma base central que ainda não recebeu as seguintes).
+ */
+export async function createDb(until?: string): Promise<PGlite> {
   const db = await PGlite.create({ extensions: { postgis } });
   await db.exec(readFileSync(join(here, 'supabase-shim.sql'), 'utf8'));
-  for (const f of migrationFiles()) {
+  for (const f of migrationFiles().filter((x) => !until || x.slice(0, 4) <= until)) {
     try {
       await db.exec(readFileSync(join(MIGRATIONS_DIR, f), 'utf8'));
     } catch (e) {
@@ -28,6 +32,12 @@ export async function createDb(): Promise<PGlite> {
     }
   }
   return db;
+}
+
+/** Aplica uma migração (nome do ficheiro em db/migrations) como administrador. */
+export async function applyMigration(db: PGlite, file: string) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`);
+  await db.exec(readFileSync(join(MIGRATIONS_DIR, file), 'utf8'));
 }
 
 /** Sessão de administração (dono da base, como o "postgres" do Supabase). */

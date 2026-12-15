@@ -148,7 +148,7 @@ describe('E4: o histórico acompanha as cópias', () => {
   });
 });
 
-describe('E4: migração Dexie v2 → v3', () => {
+describe('E4: migração Dexie v2 → v3 (e v4)', () => {
   it('acrescenta só a tabela do histórico; medições, percursos e pontos ficam intactos', async () => {
     const name = 'rm-migracao-v3';
     const v2 = new Dexie(name);
@@ -171,7 +171,7 @@ describe('E4: migração Dexie v2 → v3', () => {
 
     const v3 = new MeasureDb(name);
     await v3.open();
-    expect(v3.verno).toBe(3);
+    expect(v3.verno).toBe(4); // v3 (E4) e v4 (E5: sem medições pela estrada, nada muda)
     expect(await v3.measurements.get('m1')).toEqual(m);
     expect(await v3.tracks.get('t1')).toMatchObject({ name: 'P' });
     expect(await v3.trackPoints.count()).toBe(1);

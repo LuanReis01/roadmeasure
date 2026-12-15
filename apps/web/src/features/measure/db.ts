@@ -8,6 +8,9 @@
  *   - `history`: histórico de alterações; `outbox`: fila de envio para o servidor (Etapa 6);
  *   - `projects`: projeto local por omissão; `backups`: cópia JSON feita antes da migração;
  *   - `tracks` / `trackPoints`: percursos GPS (todas as posições recebidas, aceites ou rejeitadas).
+ * v4 (E5): origem 'estrada'. As medições antigas calculadas pela estrada (ver
+ *   `isLegacyRoadMeasurement`) passam a essa origem; cópia prévia das que mudam e registo no histórico.
+ *   Não são reenviadas: a base central aplica a mesma regra (migração 0006).
  * v3 (E4): `trackEdits` — histórico das decisões manuais e dos recálculos sobre os pontos de um
  *   percurso (antes/depois). Só acrescenta uma tabela: nenhum dado existente é alterado.
  * O `id` é um UUID para evitar conflitos entre dispositivos.
@@ -15,7 +18,47 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { CALC_VERSION, measure, type LonLat, type MeasureKind, type MeasureResult, type PkQuality, type TrackFilterOptions, type TrackMode, type TrackPoint } from '@roadmeasure/geo';
 
-export type MeasureOrigin = 'desenho' | 'gps' | 'pk';
+/**
+ * Origem da geometria de uma medição (E5):
+ *  - desenho: desenhada no mapa;
+ *  - gps: pontos ou percurso recolhidos por GPS;
+ *  - pk: entre dois PK, ao longo do eixo;
+ *  - estrada: calculada pelo seguimento da estrada (2 pontos ligados pelo eixo da RRN).
+ */
+export type MeasureOrigin = 'desenho' | 'gps' | 'pk' | 'estrada';
+
+/** Metadados do cálculo de uma medição pela estrada (origem 'estrada'). */
+export interface RouteMeta {
+  /** Método de cálculo (por agora só o caminho geométrico mais curto na RRN). */
+  metodo: 'rrn-caminho-mais-curto';
+  /** Rede usada (ficheiro e entidade de origem). */
+  rede?: string;
+  /** Designações das estradas percorridas, por ordem. */
+  estradas?: string[];
+  /** Pontos indicados pelo utilizador (antes do encaixe no eixo). */
+  inicio?: LonLat;
+  fim?: LonLat;
+  /** Afastamento dos pontos indicados ao eixo (m). */
+  encaixeInicio?: number;
+  encaixeFim?: number;
+  /** Hora do cálculo. */
+  calculadoEm?: string;
+  /** Medição antiga convertida pela migração (os metadados detalhados estão só na nota). */
+  legado?: boolean;
+  origemAnterior?: 'desenho' | 'gps';
+}
+
+/** Início da nota gerada pelo cálculo pela estrada (identifica as medições antigas — E5). */
+export const ROAD_NOTE_PREFIX = 'Medição por 2 pontos ao longo do eixo da Rede Rodoviária Nacional';
+
+/**
+ * Medição antiga calculada pela estrada mas guardada como desenho/GPS (antes da E5). A mesma regra
+ * é aplicada no servidor (db/migrations/0006): linha com a nota gerada automaticamente e sem
+ * alteração posterior da geometria no histórico.
+ */
+export function isLegacyRoadMeasurement(m: Pick<Measurement, 'kind' | 'origin' | 'notes'>, history: Pick<MeasureHistoryEntry, 'changes'>[]): boolean {
+  return m.kind === 'linha' && (m.origin === 'desenho' || m.origin === 'gps') && (m.notes ?? '').startsWith(ROAD_NOTE_PREFIX) && !history.some((h) => 'coords' in (h.changes ?? {}));
+}
 
 export const LOCAL_PROJECT_ID = 'local';
 
@@ -57,6 +100,8 @@ export interface Measurement {
   trackId: string | null;
   /** Última revisão confirmada pelo servidor (null/ausente = nunca enviada). Ver features/sync. */
   syncRev?: number | null;
+  /** E5: metadados do cálculo pela estrada (só na origem 'estrada'). */
+  route?: RouteMeta | null;
 }
 
 /** Campos acrescentados na v2 (valores atribuídos às medições da v1 na migração). */
@@ -216,6 +261,36 @@ export class MeasureDb extends Dexie {
       });
     // v3 (E4): só uma tabela nova; as existentes ficam exatamente como estão
     this.version(3).stores({ trackEdits: 'id, trackId, [trackId+seq], at' });
+    // v4 (E5): origem 'estrada' — só muda a origem (e acrescenta `route`) das medições antigas calculadas pela estrada
+    this.version(4)
+      .stores({})
+      .upgrade(async (tx) => {
+        const all = (await tx.table('measurements').toArray()) as Measurement[];
+        const hist = (await tx.table('history').toArray()) as MeasureHistoryEntry[];
+        const legacy = all.filter((m) => isLegacyRoadMeasurement(m, hist.filter((h) => h.measurementId === m.id)));
+        if (!legacy.length) return;
+        const now = new Date().toISOString();
+        const dev = localStorage.getItem('roadmeasure.deviceId') ?? 'migracao';
+        const user = localStorage.getItem('roadmeasure.userName') || '—';
+        // 1) cópia integral das medições que vão mudar
+        await tx.table('backups').add({ id: crypto.randomUUID(), at: now, reason: 'Antes da migração v3 → v4 (origem «pela estrada»)', fromVersion: 3, json: JSON.stringify({ measurements: legacy }) } satisfies BackupRow);
+        // 2) só a origem e os metadados mudam (geometria, quantidades e revisão ficam iguais)
+        for (const m of legacy) {
+          const route: RouteMeta = { metodo: 'rrn-caminho-mais-curto', legado: true, origemAnterior: m.origin as 'desenho' | 'gps' };
+          await tx.table('measurements').update(m.id, { origin: 'estrada', route });
+          await tx.table('history').add({
+            id: crypto.randomUUID(),
+            measurementId: m.id,
+            at: now,
+            user,
+            deviceId: dev,
+            action: 'migrada',
+            rev: m.rev,
+            changes: { origin: { from: m.origin, to: 'estrada' } },
+            reason: 'Migração automática v3 → v4: medição calculada pela estrada (antes registada como ' + (m.origin === 'gps' ? 'GPS' : 'desenho') + ')',
+          } satisfies MeasureHistoryEntry);
+        }
+      });
     this.on('populate', (tx) => {
       void tx.table('projects').add({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: new Date().toISOString() });
     });

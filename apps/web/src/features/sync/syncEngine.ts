@@ -69,6 +69,8 @@ export function toServer(m: Measurement, remoteProjectId: string): Record<string
     gpsAccuracy: m.gpsAccuracy,
     trackId: m.trackId,
     calcVersion: m.calcVersion,
+    // E5 (migração 0006): metadados do cálculo pela estrada
+    route: m.route ?? null,
     calc: {
       length_m: m.kind === 'area' ? q.geo.length : m.kind === 'pontos' ? null : q.geo.length,
       area_m2: m.kind === 'area' ? q.geo.area : null,
@@ -115,6 +117,8 @@ export function fromServer(d: Record<string, unknown>, localProjectId: string, b
     breaks: (d.breaks as number[] | null) ?? null,
     trackId: (d.trackId as string) ?? null,
     syncRev: Number(d.rev),
+    // E5: ausente num servidor sem a migração 0006 → mantém os metadados locais
+    route: d.route !== undefined ? ((d.route as Measurement['route']) ?? null) : (base?.route ?? null),
   };
 }
 
@@ -199,6 +203,18 @@ export async function publishProject(remote: Remote, localId: string): Promise<s
   return ensureRemoteProject(remote, p);
 }
 
+/**
+ * Texto de uma recusa do servidor. Uma base central sem a migração 0006 recusa a origem 'estrada'
+ * (regra `measurements_origin_check`): a medição fica na fila (não é dada como sincronizada) e é
+ * reenviada sozinha em cada sincronização, até a migração ser aplicada.
+ */
+export function refusalText(r: Pick<OpResult, 'error' | 'code'>): string {
+  const msg = r.error ?? 'Recusada pelo servidor.';
+  if (r.code === '23514' && /origin/.test(msg))
+    return 'A base central ainda não aceita medições com origem «pela estrada»: é preciso aplicar a migração 0006 na base central (GUIA_TESTES §0.4). A medição fica guardada neste dispositivo e é enviada sozinha depois disso.';
+  return msg;
+}
+
 async function applyResult(op: OutboxOp, r: OpResult, report: SyncReport) {
   await measureDb.transaction('rw', measureDb.measurements, measureDb.tracks, measureDb.outbox, async () => {
     const cur = await measureDb.outbox.get(op.seq!);
@@ -214,7 +230,7 @@ async function applyResult(op: OutboxOp, r: OpResult, report: SyncReport) {
       if (cur && cur.opId === op.opId) await measureDb.outbox.update(op.seq!, { conflict: { serverRev: r.rev ?? 0, server: r.server ?? {}, at: now }, error: null });
     } else {
       report.refused++;
-      if (cur && cur.opId === op.opId) await measureDb.outbox.update(op.seq!, { error: { code: r.code ?? '', message: r.error ?? 'Recusada pelo servidor.', at: now } });
+      if (cur && cur.opId === op.opId) await measureDb.outbox.update(op.seq!, { error: { code: r.code ?? '', message: refusalText(r), at: now } });
     }
   });
 }

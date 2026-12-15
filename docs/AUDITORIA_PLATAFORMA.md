@@ -329,9 +329,10 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | R (ecrãs) | 100 % de implementação | Navegador interno em 6 tamanhos (emulação); falta o toque e o teclado num telemóvel real. |
 | E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
 | E4 | 90 % | Implementação completa; 7 testes da confiança e 7 na base real (histórico, reposição exata, camadas, cópias, migração v2 → v3). Falta ver o painel de revisão com um percurso real (não foram criados dados de teste no navegador do utilizador) e confirmar os limiares de confiança em campo. |
-| Restantes (E5, E7–E14) | 0 % | — |
+| E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. **Bloqueio:** a migração 0006 tem de ser aplicada pelo utilizador no Supabase (GUIA §0.4); até lá as medições pela estrada ficam na fila deste dispositivo, sem perda. |
+| Restantes (E7–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 20 % (≈ 4 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 25 % (≈ 5 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -452,3 +453,44 @@ Problemas 3 (distância falsa parado) e 4 (curvas cortadas) da §5.2.
 **Testes:** +7 (confiança) e +7 (base real). No `measure-v2.test.ts`, a migração v1 → v2 passa a terminar na versão 3 da base; as verificações dos dados ficam iguais. Resultado: 338 testes, `tsc` sem erros, compilação OK.
 
 **Limitações:** os limiares de confiança são uma primeira proposta, a confirmar com percursos reais (E15). O histórico das edições feitas noutro aparelho só chega com o ficheiro de posições, depois de "Concluir revisão" e da sincronização. O painel de revisão não foi visto no navegador com um percurso (para não criar dados de teste no navegador do utilizador); fica no GUIA V11.
+
+### 5.11 Registo — E5, origem das medições (2026-12-15)
+
+**Auditoria:** havia três origens (`desenho`, `gps`, `pk`). A medição por 2 pontos "pela estrada" era guardada como `desenho` (ou `gps`, se o 1.º ponto viesse do GPS) e só se distinguia pelo nome "Pela estrada N" e pela nota automática. Os relatórios, o GeoJSON e a base central não a separavam. Editar a geometria de uma medição entre PK tornava-a `desenho`, mesmo sem alterações.
+
+**Implementado:**
+
+- **Origem `estrada`** com metadados do cálculo (`route`):
+  - método (caminho geométrico mais curto na RRN);
+  - rede usada;
+  - estradas percorridas;
+  - pontos indicados;
+  - distância de cada ponto ao eixo;
+  - hora do cálculo.
+
+  Quando não há caminho, a medição é guardada em linha reta, como antes, **sem** origem `estrada`. Etiqueta própria no painel ("pela estrada (eixo da RRN)", com a linha "Cálculo"), no PDF e no Excel ("Pela estrada (eixo da RRN)") e no GeoJSON (`origem` = `estrada`, `calculo_estrada` com os metadados).
+- **Editar a geometria** de uma medição pela estrada (ou entre PK) torna-a `desenho` só se a geometria mudar. O histórico regista a origem e os metadados anteriores. Abrir e guardar sem alterações já não muda nada; antes, uma medição entre PK perdia os PK neste caso.
+- **Migração local (Dexie v4):** as medições antigas calculadas pela estrada passam a `estrada`. A regra `isLegacyRoadMeasurement` exige três condições: linha, nota automática e geometria nunca alterada no histórico. Antes da conversão faz-se uma cópia das medições afetadas, e cada uma fica registada no histórico como `migrada`. A geometria, as quantidades e a revisão não mudam, e as medições não são reenviadas, porque o servidor aplica a mesma regra.
+- **Migração 0006 (base central, não destrutiva):**
+  - a regra `origin` passa a aceitar também `estrada`;
+  - nova coluna `route`;
+  - `rm.entity_json` e `rm.apply_op` com o campo novo (geradas a partir do texto do 0003, sem outras diferenças);
+  - conversão das medições antigas com a mesma regra, com revisão nova e histórico ("Migração 0006…"), para os outros dispositivos as receberem.
+  
+  Pode ser repetida sem efeito.
+- **Compatibilidade antes da 0006:** se a base central ainda não aceitar a origem nova, recusa-a (`23514`). A medição fica na fila deste dispositivo, com o aviso "A base central ainda não aceita medições com origem «pela estrada»: é preciso aplicar a migração 0006…", **não** é dada como sincronizada e é reenviada sozinha em cada sincronização. Uma medição antiga editada neste dispositivo antes da 0006 pode dar um conflito depois de a aplicar, porque a migração cria uma revisão nova no servidor. O conflito resolve-se com as ferramentas de conflito existentes; nada é sobreposto.
+
+**Testes:** +8 (`origem-estrada.test.ts`):
+- a regra das medições antigas;
+- a migração Dexie v3 → v4 (só as medições certas, cópia, histórico, quantidades iguais, sem reenvio);
+- os metadados do cálculo;
+- editar e não editar;
+- a base central sem a 0006 (recusa clara e medição na fila);
+- a 0006 aplicada (conversão com revisão e histórico, geometria e comprimento iguais, migração repetível);
+- o reenvio automático com a origem e os metadados;
+- a medição convertida a chegar ao dispositivo;
+- as outras origens ainda aceites e uma origem desconhecida ainda recusada.
+
+Todos os testes da base central passaram a correr com a 0006 aplicada. No `track-e4` e no `measure-v2`, a versão da base passa a 4. Resultado: 346 testes, `tsc` sem erros, compilação OK.
+
+**Bloqueio (utilizador):** aplicar `db/migrations/0006_origem_estrada.sql` no Supabase (GUIA §0.4). Não foi aplicada pelo agente, porque o agente não usa credenciais da base.

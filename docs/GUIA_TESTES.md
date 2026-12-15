@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.12.0 · integridade
 npm test
 ```
 
-→ **338 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3 e da E4.)*
+→ **346 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4 e da E5.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -184,6 +184,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V8** Avisos de validação (sem falsos alarmes) | Na revisão de V1, V3 e V5 | **Não** aparece "posição(ões) com velocidade, rumo ou altitude inválidos". Se aparecer, tocar num dos pontos assinalados e anotar o texto "Avisos: …": não reprova a E1, mas indica que o aparelho envia valores estranhos e tem de ser analisado |
 | **V10** Paragem (E3) | Iniciar **Percurso a pé**, andar ~30 s, **ficar parado 2 min** no mesmo sítio (ao ar livre, telemóvel na mão), andar mais ~30 s → **Terminar** | Ao fim de ~15–30 s parado, o painel mostra **"Movimento: parado — a deriva do GPS parado não é acrescentada"**, e a distância praticamente não sobe (anotar quanto subiu durante os 2 min: o esperado em simulação é < 10 m com ±5 m; se subir mais de 20 m, anotar). Ao recomeçar a andar, o movimento volta a "a pé" e a distância volta a subir. Na revisão, as posições do período parado aparecem como **rejeitadas** com o motivo "parado" (não apagadas) |
 | **V11** Revisão e rastreabilidade (E4) | Na revisão de V5: (1) ler o bloco **"Confiança do percurso"**; (2) tocar num ponto → **Mover…** → tocar no mapa a ~10 m; (3) **Repor posição recebida**; (4) tocar noutro ponto → **Excluir**; (5) **Exportar camadas** | (1) Mostra um nível (alta / média / baixa), com os motivos se não for "alta", e a frase "não é uma garantia". Uma pausa não baixa a confiança; lacunas, períodos sem posições, precisão fraca e edições baixam. Anotar o nível e os motivos; (2)–(4) o bloco passa a "média" (decisões manuais) e o **Histórico de edições** lista "movido", "posição recebida reposta" e "excluído", com a hora e o utilizador; depois de (3) o ponto volta exatamente ao sítio de onde saiu; (5) é descarregado um ficheiro `…_camadas.geojson`. Abrir em geojson.io (ou QGIS): as camadas `recebidas`, `filtrada`, `final` e `editados` aparecem separadas, e o ponto excluído continua em `recebidas` |
+| **V12** Origem «pela estrada» (E5; no computador serve) | Medir → **2 pontos** com "pela estrada" ligado, em dois pontos de uma estrada nacional → abrir a medição; depois **Editar geometria**, mover um vértice e guardar | A medição mostra **Origem: pela estrada (eixo da RRN)** e uma linha **Cálculo** com as estradas percorridas, a distância dos pontos ao eixo e a hora. Depois de mudar a geometria, a origem passa a **desenhada no mapa** e o histórico regista a mudança. No relatório (PDF/Excel), a coluna da origem diz "Pela estrada (eixo da RRN)" |
 | **V9** De carro (passageiro, opcional) | Percurso **de carro** de ~2 km, com uma passagem por túnel ou parque subterrâneo, se houver | Como V3: "Sem posições" ao fim de ~10 s sem posições; acima de 15 s entre pontos usados o troço fica como lacuna; **nenhum ponto usado** no túnel. Dentro do túnel podem chegar posições aproximadas (rede móvel ou Wi-Fi): ficam gravadas como **rejeitadas** e, enquanto chegarem, o canto mantém "A gravar" (ver C-5) |
 
 **Durante V3/V4, anote o aviso que aparece no painel do percurso e no do GPS** (C-1, corrigido): "A localização do aparelho parece estar desligada… volta a ligar-se sozinha (nova tentativa dentro de X s)", "O serviço de localização não está disponível…" ou "A permissão de localização foi negada…". Nos dois primeiros casos a aplicação volta a ligar-se **sozinha** depois de religar a localização (tentativas a cada 5 s no 1.º minuto), **sem** pôr o percurso em pausa e **sem** pedir autorização. **Se não voltar** (o canto continua em "Sem posições" mais de 30 s depois de religar): anotar como **falha a reportar**, tocar em **Tentar agora / Tentar de novo** (no painel) e anotar se resultou. Também é **falha a reportar** se o telemóvel mostrar um **pedido** (de permissão ou "Ativar a localização?") a cada tentativa automática.
@@ -206,7 +207,7 @@ O vídeo do ecrã (preparação, ponto 5) é a prova: mostra se houve toques e a
 
 ### O que é testado automaticamente (não precisa de telemóvel)
 
-Correr `npm test` → **338 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
+Correr `npm test` → **346 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
 
 | Requisito | Teste automático | Precisa de telemóvel? |
 |---|---|---|
@@ -224,7 +225,7 @@ Correr `npm test` → **338 aprovados, 0 falhados**. Cobre, com posições simul
 
 A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
 
-1. `npm test`: **338/338** (ou mais) aprovados, 0 falhados.
+1. `npm test`: **346/346** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
 3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições, 1 lacuna não contada e **0 pausas**; nenhum pedido de autorização apareceu durante as tentativas automáticas (C-1).
 4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.

@@ -131,7 +131,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     const m = get().list.find((x) => x.id === id);
     if (!m) return;
     set({
-      draft: { kind: m.kind, coords: [...m.coords], editingId: id, origin: m.origin === 'pk' ? 'desenho' : m.origin, gpsAccuracy: m.gpsAccuracy, selected: null },
+      draft: { kind: m.kind, coords: [...m.coords], editingId: id, origin: m.origin === 'pk' || m.origin === 'estrada' ? 'desenho' : m.origin, gpsAccuracy: m.gpsAccuracy, selected: null },
       past: [],
       future: [],
       selectedId: id,
@@ -216,7 +216,9 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
         name: plan.name,
         kind: plan.kind,
         coords: plan.coords,
-        origin: d.origin,
+        // E5: calculada pela estrada → origem própria, com os metadados do cálculo
+        origin: plan.route ? 'estrada' : d.origin,
+        route: plan.route,
         width: null,
         multiplier: 1,
         notes: plan.notes,
@@ -232,9 +234,16 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
       return saved;
     }
     if (d.editingId) {
-      // editar a geometria de uma medição entre PK torna-a uma medição desenhada (deixa de ser "entre PK")
+      // editar a geometria de uma medição entre PK torna-a uma medição desenhada (deixa de ser "entre PK");
+      // o mesmo para uma medição pela estrada (E5): a geometria deixa de ser a calculada
+      // (só se a geometria mudou: abrir e guardar sem alterações mantém a origem e os metadados)
       const old = get().list.find((x) => x.id === d.editingId);
-      const pkPatch = old?.origin === 'pk' ? { road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null } : {};
+      const changed = !old || JSON.stringify(old.coords) !== JSON.stringify(d.coords);
+      if (!changed) {
+        set({ draft: null, past: [], future: [], selectedId: d.editingId });
+        return old ?? null;
+      }
+      const pkPatch = old?.origin === 'pk' ? { road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null } : old?.origin === 'estrada' ? { route: null } : {};
       await get().update(d.editingId, { coords: d.coords, origin: d.origin, gpsAccuracy: d.gpsAccuracy, ...pkPatch });
       saved = get().list.find((x) => x.id === d.editingId) ?? null;
     } else {

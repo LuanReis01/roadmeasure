@@ -12,7 +12,7 @@ import { downloadGeoJSON } from './exportGeoJSON';
 import ReportPanel from '../report/ReportPanel';
 
 const KIND_LABEL = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS' } as const;
-const ORIGIN_LABEL = { desenho: 'desenhada no mapa', gps: 'pontos GPS', pk: 'entre PK (eixo)' } as const;
+const ORIGIN_LABEL = { desenho: 'desenhada no mapa', gps: 'pontos GPS', pk: 'entre PK (eixo)', estrada: 'pela estrada (eixo da RRN)' } as const;
 
 function zoomTo(m: Measurement) {
   const map = useMapStore.getState().map;
@@ -200,6 +200,18 @@ function MeasureDetail({ m, busy, onEdit, onUpdate, onRemove }: { m: Measurement
           {ORIGIN_LABEL[m.origin]}
           {m.gpsAccuracy !== null ? ` · GPS ± ${Math.round(m.gpsAccuracy)} m` : ''}
         </dd>
+        {m.origin === 'estrada' && m.route && (
+          <>
+            <dt className="text-slate-400">Cálculo</dt>
+            <dd className="text-slate-300">
+              {m.route.legado
+                ? 'Medição antiga convertida (os detalhes do cálculo estão nas observações).'
+                : `Caminho mais curto no eixo da RRN${m.route.estradas?.length ? ` (${m.route.estradas.join(' → ')})` : ''}${
+                    m.route.encaixeInicio !== undefined ? ` · pontos a ${m.route.encaixeInicio} m e ${m.route.encaixeFim} m do eixo` : ''
+                  }${m.route.calculadoEm ? ` · ${new Date(m.route.calculadoEm).toLocaleString('pt-PT')}` : ''}`}
+            </dd>
+          </>
+        )}
         <dt className="text-slate-400">Registo</dt>
         <dd className="text-slate-300">
           {m.createdBy} · {new Date(m.createdAt).toLocaleString('pt-PT')} · revisão {m.rev}
