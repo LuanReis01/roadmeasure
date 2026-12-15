@@ -1,0 +1,215 @@
+# RoadMeasure — Auditoria técnica para a plataforma profissional (Fase 1) e plano (Fase 2)
+
+Data: 2026-12-15 · Versão auditada: v0.11.0 (≈ 17 000 linhas, 254 testes automáticos) · **Nenhum código foi alterado nesta fase.**
+
+Classificação: ✅ implementada e adequada · 🟡 implementada, precisa de melhorias · 🟠 parcial · ❌ não implementada · ➖ não aplicável.
+"Adequada" significa verificada no código e coberta por testes. Nada aqui está validado em campo: o teste de campo nunca foi feito.
+
+---
+
+## 1. Inventário por área
+
+### 1.1 Aquisição GPS (§3.1 do pedido) — `features/gps/gpsStore.ts`, `GpsControl.tsx`
+
+| Requisito | Estado | Observações |
+|---|---|---|
+| Melhor precisão disponível | ✅ | `enableHighAccuracy: true`. |
+| Evitar posições antigas | 🟡 | `maximumAge: 0` está correto, mas uma posição com `timestamp` antigo (ex.: entregue ao retomar do segundo plano) **é aceite sem verificação de idade**. |
+| Posições desatualizadas | 🟡 | Só a etiqueta "desatualizado" (> 15 s) no painel; **não entra no filtro** do percurso. |
+| Precisão declarada | ✅ | Guardada em cada ponto e mostrada como "± X m". |
+| Hora, velocidade, rumo, altitude | ✅ | Guardados em cada ponto (`RawFix`). Falta a precisão da altitude e da velocidade. |
+| Perda de sinal | ✅ | `gapTime` → lacuna, que não é contada por omissão. |
+| Saltos GPS | ✅ | Velocidade implícita > `maxSpeed`, com confirmação por 3 posições coerentes. |
+| Instabilidade | ❌ | Não há medida de estabilidade (dispersão, variação da precisão). |
+| Coordenadas inválidas | 🟠 | Precisão NaN é rejeitada ("impreciso"); **lat/lon NaN, fora de gama ou 0,0 não são verificadas**. |
+| Permissões e serviço indisponível | ✅ | Estados `denied`, `unavailable`, `timeout`, `insecure`, `unsupported`. |
+| Aquisição independente do mapa | ✅ | A subscrição ao `gpsStore` grava cada posição; o mapa é só mais um ouvinte. A gravação no IndexedDB é feita numa fila ordenada. |
+
+### 1.2 Qualidade do sinal (§3.2)
+
+| Requisito | Estado | Observações |
+|---|---|---|
+| Indicador de qualidade | 🟡 | `signalQuality()` usa só a precisão declarada e a idade. Chama **"bom" a ≤ 5 m declarados**, o que pode passar a ideia de erro real comprovado. |
+| Estabilidade, frequência, coerência | ❌ | Não calculadas. |
+| Aviso "não adequado a medições profissionais" | ❌ | Não existe. |
+
+### 1.3 Filtragem (§3.3) — `packages/geo/src/track.ts` (`TrackFilter`, `TRACK_PRESETS`, `filterTrack`)
+
+| Requisito | Estado | Observações |
+|---|---|---|
+| Saltos, duplicados, imprecisos, perda de sinal | ✅ | 16 testes. |
+| Parado / deriva | 🟡 | Só funciona se o aparelho der velocidade (< 0,3 m/s). Sem velocidade, a deriva parada só é travada pela regra "próximo" (metade da precisão). **Parado durante muito tempo com precisão de 3–5 m acumula distância falsa.** |
+| Adaptativa (parado, a pé, lento, veículo, curvas, urbano) | ❌ | Dois perfis fixos (a pé / de carro), escolhidos pelo utilizador. |
+| Preservar curvas | 🟡 | A regra "próximo" usa max(distância mínima, precisão/2): a pé com precisão de 15 m, aceita no máximo um ponto a cada 7,5 m e **corta curvas apertadas**. Não há teste com curvas. |
+| Critérios estatísticos | ❌ | Só limiares fixos. |
+| Trajetos de baixa confiabilidade | ❌ | Não há classificação do percurso. |
+
+### 1.4 Preservação dos dados originais (§3.4)
+
+| Camada | Estado | Onde |
+|---|---|---|
+| Posições originais | ✅ | `trackPoints`: todas as posições, nunca apagadas. |
+| Aceites / rejeitadas com motivo | ✅ | `status`, `reason`. |
+| Corrigidas manualmente | ✅ | `manual` + `orig` (a posição recebida fica guardada). |
+| Geometria processada / final | 🟡 | É recalculada (`buildTrackGeometry`) e a medição guarda a final. Não há versões nem registo de **quem e quando** editou pontos: as edições manuais não entram no histórico. |
+| Consulta pelo utilizador | 🟡 | A revisão mostra aceites e rejeitados no mapa. Não há exportação das 3 camadas lado a lado. |
+
+### 1.5 Gravação de trajetos (§4) — `track/trackDb.ts` (`TrackSession`), `trackStore.ts`
+
+| Requisito | Estado | Observações |
+|---|---|---|
+| Iniciar, pausar, retomar, terminar, descartar | ✅ | Descartar só muda o estado; nada é apagado. |
+| Recuperação após fecho | ✅ | Ao reabrir, propõe retomar; reconstrói o filtro a partir dos pontos. |
+| Segmentos sem sinal não unidos | ✅ | Lacunas e pausas são quebras na geometria. |
+| Gravação adaptativa (densidade em curvas) | ➖/🟡 | Na web todas as posições são guardadas. A densidade depende do aparelho (≈ 1 Hz). O filtro é que pode reduzir pontos em curvas (ver 1.3). |
+| Ecrã bloqueado / segundo plano | ❌ | **Na web a gravação para** quando o ecrã bloqueia ou o navegador vai para segundo plano (sobretudo iOS). O Wake Lock só impede o ecrã de apagar, e **não é readquirido ao voltar** ao separador (falta `visibilitychange`). As lacunas resultantes ficam marcadas como "lacuna" (correto). |
+| App nativa (Capacitor) | ❌ | Não existe. É a única forma de ter GPS em segundo plano real. |
+
+### 1.6 Modos de medição (§5)
+
+| Modo | Estado | Observações |
+|---|---|---|
+| Linha reta (2 pontos) | ✅ | `distancia`, geodésica. Pontos editáveis. |
+| Seguindo a estrada | 🟡 | Funciona (grafo da RRN, Web Worker, 9 testes). Mas é **guardada como "linha" com origem "desenho"**: a origem "percurso calculado" só aparece no nome e nas notas. **Tem de ter origem própria**, para não se confundir com desenho manual nem com GPS. |
+| Percurso GPS | ✅ | Origem `gps`, ligada ao percurso (`trackId`). |
+
+### 1.7 Map matching (§6)
+
+❌ Não implementado. O grafo da RRN (`roadRoute.ts`) e o índice espacial já existem e podem servir de base a uma geometria **derivada** (nunca substitui a original).
+
+### 1.8 PK (§7, §11) — `pkrefs.ts`, `linref.ts`, `pkEngine.ts`, `features/pk/*`
+
+| Requisito | Estado | Observações |
+|---|---|---|
+| Observado / calculado / não oficial / oficial / manual | ✅ | Classificação em todo o lado; o calculado nunca é extrapolado. |
+| Campos (valor, coordenadas, data, precisão, origem, estrada, sentido, notas) | ✅ | `PkReference`. |
+| Evidência fotográfica | ❌ | Não existe (depende do módulo de fotografias). |
+| Deteção de inconsistências | ✅ | Duplicada, fora de sequência, PK incompatível, longe do eixo, contraditória, etc. |
+| Revisão e correção com histórico | ✅ | Com motivo; nada é apagado. |
+| PK inicial/final, distância entre PK, localizar por PK | ✅ | `slicePk`, `findPk`, medição entre PK. |
+| Sentido crescente/decrescente | ✅ | |
+| Elementos entre dois PK, relatório por intervalo | ❌ | Não há elementos (inventário). |
+| Avisos de descontinuidade | 🟡 | Troços "interrompidos" e qualidade por troço; aviso no relatório por intervalo ainda não existe. |
+
+### 1.9 Fotografias (§8) — ❌ não implementado
+
+Na base central já existem a tabela `rm.files` (sem uso) e o Storage (usado para os ficheiros GPS brutos). Não há captura, metadados nem associação.
+
+### 1.10 Inventário de elementos (§9) — ❌ não implementado
+
+Na base central existe a tabela `rm.sign_catalog` (vazia, sem interface). O catálogo oficial está pendente do cliente.
+
+### 1.11 Levantamentos / camadas (§10) — 🟠 parcial
+
+"Projetos" fazem de levantamento: nome, papéis, partilha, eliminar/repor, mudar o nome. **Faltam:** descrição, estrada/zona, datas, responsável, equipa, tipo, estado. Também não há camadas por levantamento no mapa nem associação de um elemento a vários levantamentos.
+
+### 1.12 Histórico (§12)
+
+| Objeto | Estado |
+|---|---|
+| Medições | ✅ (`history`: ação, revisão, alterações de/para, motivo, utilizador, dispositivo; no servidor por gatilho) |
+| Referências PK | ✅ |
+| Projetos / membros | ✅ (servidor) |
+| Edições manuais de pontos GPS | ❌ (só a marca no ponto) |
+| Exportações / relatórios | ❌ (a tabela `rm.reports` existe, sem uso) |
+| Fotografias / elementos | ➖ (não existem) |
+
+### 1.13 Trabalho sem rede (§13)
+
+| Requisito | Estado | Observações |
+|---|---|---|
+| Aplicação sem rede | ✅ | Service worker; verificado no navegador (falta no telemóvel). |
+| Mapa/imagem já vistos | ✅ | Cache com limite de 2 500 mosaicos de cada tipo. |
+| Dados locais, pendentes, sincronizados | ✅ | Fila com estados e conflitos explícitos. |
+| **Pacotes por zona/estrada** | ❌ | Não há preparação prévia. A RRN inteira já fica no dispositivo; o mapa e as ortofotos só ficam se a zona já tiver sido vista. |
+
+### 1.14 Qualidade das medições (§15) — 🟠 parcial
+
+Há a pior precisão GPS por medição, contagens de pontos aceites e rejeitados na revisão e a qualidade da calibração PK por troço. **Não há indicador de qualidade da medição** com motivos verificáveis.
+
+### 1.15 Relatórios e exportação (§16)
+
+| Requisito | Estado |
+|---|---|
+| PDF com projeto, utilizador, data, unidades, mapa, legenda, escala, método geodésico | ✅ |
+| Excel (XLSX) com origem, precisão GPS, autor, revisão | ✅ |
+| GeoJSON das medições; CSV/GeoJSON das referências PK | ✅ |
+| CSV das medições | 🟡 (há XLSX; CSV é trivial) |
+| Qualidade GPS detalhada (pontos usados/rejeitados, interrupções) no relatório | ❌ |
+| Relatório por estrada / intervalo de PK / categoria / período / estado | 🟠 (por projeto, com totais por estrada) |
+| Fotografias e elementos no relatório | ❌ |
+| GeoPackage | 🟡 (existe leitura/escrita para o estudo ArcGIS em `features/arcgis/gpkg.ts`, não ligada às exportações) |
+
+### 1.16 Armazenamento, sincronização e segurança (§17)
+
+✅ Dexie com transações, eliminação lógica, cópia antes de migrar, `rev`, fila idempotente (`opId`), conflitos sem sobreposição, RLS testada com PostgreSQL real, cópia diária com restauro verificado.
+🟡 A sincronização não cobre fotografias nem elementos, que ainda não existem.
+⚠️ Ficheiros grandes: o plano gratuito do Supabase tem **1 GB de Storage**. Com fotografias de 3–5 MB, dá para ≈ 250 fotografias. **Decisão necessária** (§3, D3).
+
+### 1.17 Desempenho (§19)
+
+- 🟡 **Arranque lento do mapa**: a RRN (12 MB) é lida no arranque. Está a ser corrigido noutra sessão ([Mapa lento a aparecer](#local_719107af-9d83-4da2-bbe0-e7f582bb9df0)).
+- ✅ O caminho pela estrada corre num Web Worker.
+- 🟡 O motor de PK é reconstruído inteiro a cada alteração, no processo principal (≈ 1 s com os marcos OSM).
+- 🟡 Revisão de percursos longos (milhares de pontos): o desenho de todos os pontos no mapa e os `toArray()` por cada ação não foram testados com 10 000+ pontos.
+
+### 1.18 Testes (§20)
+
+254 testes: geodesia, medição, filtro GPS (16), PK (≈ 60), sincronização e RLS, relatórios, PWA, caminho pela estrada.
+**Lacunas:** posições desatualizadas e inválidas; deriva parada sem velocidade; curvas (o filtro corta?); trajetórias de referência com erro conhecido e comparação original/filtrada/final; testes de componentes (UI) praticamente inexistentes; **nenhum teste em dispositivo real**.
+
+### 1.19 Problemas concretos encontrados
+
+1. Wake Lock perdido ao voltar ao separador (não readquirido).
+2. Posições com hora antiga ou coordenadas inválidas aceites no percurso.
+3. Medição "pela estrada" guardada com origem `desenho`.
+4. Deriva parada sem velocidade do aparelho: soma distância falsa.
+5. Possível corte de curvas a pé com precisão fraca (regra "próximo").
+6. Etiqueta "bom" do sinal baseada só na precisão declarada.
+7. Edições manuais de pontos GPS fora do histórico.
+8. Arranque lento do mapa (noutra sessão).
+
+---
+
+## 2. Plano priorizado (Fase 2)
+
+Cada etapa é pequena, testada e publicada; nada existente é removido. Estimativas em sessões de trabalho deste tipo.
+
+| # | Etapa | Conteúdo | Depende de | Estimativa |
+|---|---|---|---|---|
+| **E1** | **Integridade do GPS** | Rejeitar posições antigas ("desatualizada") e inválidas; readquirir o Wake Lock; marcar as lacunas por segundo plano; precisão da velocidade e da altitude; testes. | — | 1 |
+| **E2** | **Qualidade do sinal honesta** | Indicador por precisão declarada + idade + estabilidade (dispersão das últimas N posições) + frequência; texto "precisão **declarada**"; aviso "não adequado a medição" com motivo. | E1 | 1 |
+| **E3** | **Filtro adaptativo** | Deteção de paragem sem velocidade (janela estatística); limiar "próximo" limitado nas mudanças de rumo (preserva curvas); perfil automático por velocidade (parado / a pé / lento / veículo) mantendo os perfis manuais; **trajetórias de referência sintéticas** (reta, curva, rotunda, paragem com deriva, urbano ruidoso) com métricas (erro médio, mediana, P95, diferença de distância) em testes. Os percursos antigos mantêm o filtro com que foram gravados. | E1 | 2 |
+| **E4** | **Rastreabilidade do percurso** | Edições de pontos no histórico; exportação das camadas original / filtrada / final (GeoJSON); indicador de qualidade do percurso com motivos. | E3 | 1 |
+| **E5** | **Origem "estrada calculada"** | Nova origem `rede` (percurso calculado) com migração compatível dos dados existentes (por nota/nome); etiqueta clara na lista, no relatório e na base central. | — | 0,5 |
+| **E6** | **GPS em segundo plano (app nativa)** | Avaliação e protótipo com **Capacitor** + plugin de localização em segundo plano, reutilizando o mesmo código web. Android primeiro (APK instalável fora da loja, sem custo). **Precisa de decisão D1 e de teste em aparelho real.** | E1–E3 | 2–3 |
+| **E7** | **Fotografias georreferenciadas** | Captura (`<input capture>`/câmara) ou importação; o original intacto no IndexedDB; metadados (posição/precisão/hora/PK/estrada/sentido; "localização posterior" quando não há GPS); ligação a medição, referência PK, percurso e elemento; mapa; relatório; envio para o Storage conforme D3. | D3 | 2 |
+| **E8** | **Levantamentos** | Acrescentar aos projetos os campos em falta (descrição, estrada/zona, datas, responsável, equipa, tipo, estado). Recomendação: **projeto = levantamento** (evita duplicar a partilha e as permissões já testadas). Camadas por tipo de dado e por levantamento no mapa. | — | 1 |
+| **E9** | **Inventário de elementos** | Entidade "elemento" (id, categoria, tipo configurável, posição/linha, estrada, sentido, PK com proveniência, estado, notas, fotos, autor, precisão, origem), simbologia, filtros, arquivo (não apagar), histórico, sincronização; ligação a vários levantamentos sem duplicar. Categorias iniciais genéricas; o catálogo oficial entra quando o cliente o fornecer (D4). | E7, E8 | 3 |
+| **E10** | **Progressivas** | Elementos e medições entre dois PK, relatório por intervalo, avisos de descontinuidade. | E9 | 1 |
+| **E11** | **Map matching (derivado)** | Correspondência à RRN com o grafo existente (HMM simples ou ajuste por troço com ambiguidade → não ajusta); 3 geometrias distinguíveis; nunca substitui a original. | E3 | 2 |
+| **E12** | **Pacotes de trabalho sem rede** | Escolher zona/estrada/levantamento → descarregar mosaicos (só fontes que o permitem, com limite e espaço mostrado), dados de PK, elementos e fotos; atualizar, apagar, estado "desatualizado". | E9, D5 | 2 |
+| **E13** | **Relatórios profissionais** | Qualidade GPS, interrupções, fotografias, elementos, histórico relevante; relatórios por estrada, intervalo PK, categoria, período e estado; CSV das medições; GeoPackage se pedido. | E4, E7, E9 | 2 |
+| **E14** | **Desempenho e UX de campo** | Percursos longos (10 000+ pontos), inventários grandes, motor PK fora do processo principal, área "detalhes técnicos". | — | 1–2 |
+| **E15** | **Validação em campo** | Protocolo escrito (percursos de referência, métricas) e execução pelo utilizador com telemóveis reais; resultados no relatório. | E1–E6 | utilizador |
+
+**Total estimado:** ≈ 22–25 sessões. Ordem proposta: E1 → E2 → E3 → E4 → E5 (o núcleo de GPS e medição), depois E8 → E7 → E9 → E10 → E13, depois E11, E12 e E14. E6 corre em paralelo quando D1 estiver decidida.
+
+---
+
+## 3. Decisões que dependem do utilizador ou do cliente
+
+| # | Decisão | Opções | Recomendação |
+|---|---|---|---|
+| **D1** | App nativa para GPS em segundo plano | (a) só web, aceitando que o ecrã tem de ficar ligado; (b) **Capacitor Android** (APK instalado diretamente, **0 €**); (c) Android + iOS nas lojas | (b) agora. As lojas têm custos: Google Play **25 USD** uma vez, Apple **99 USD/ano** e exige Mac com Xcode. |
+| **D2** | Teste em aparelho real | Necessário para validar E1–E6 | Usar um Android do utilizador. |
+| **D3** | Onde guardar as fotografias | (a) só no dispositivo e exportadas no relatório/ZIP; (b) também no Supabase Storage, **1 GB grátis** (≈ 250 fotos originais); (c) cópia reduzida na nuvem com o original no dispositivo | (a) + (c): o original nunca é alterado e a nuvem não esgota. |
+| **D4** | Catálogo de sinalização | Fornecido pelo cliente; até lá, categorias genéricas configuráveis | Avançar com categorias genéricas. |
+| **D5** | Mapas para pacotes sem rede | DGT (sem restrições declaradas) sim, com limite de área; OpenFreeMap só o que já foi visto (sem descarga em massa) | Pacotes só com ortofotos DGT + dados próprios. |
+| **D6** | Levantamento = projeto? | (a) projeto passa a ser o levantamento, com mais campos; (b) nova entidade dentro do projeto | (a): mais simples e sem duplicar permissões. |
+
+---
+
+## 4. O que **não** muda
+
+Motor geodésico, motor de PK, sincronização e RLS, relatórios atuais, PWA e cópias de segurança. São alterados apenas localmente quando uma etapa o exigir, e sempre com compatibilidade dos dados já guardados (migrações Dexie com cópia prévia; migrações SQL não destrutivas).
