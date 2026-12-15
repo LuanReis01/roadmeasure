@@ -5,6 +5,7 @@ import { useMapStore } from '../../store/mapStore';
 import { TRACK_POINT, setTrackData } from '../../map/trackLayer';
 import { useGpsStore, assessGps } from '../gps/gpsStore';
 import { SignalWarning } from '../gps/SignalWarning';
+import { GpsStoppedNotice } from '../gps/GpsStoppedNotice';
 import { trackStats, useTrackStore } from './trackStore';
 
 const btn = 'rounded px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40';
@@ -160,6 +161,7 @@ function Recording() {
               : `Se passar de ${track.opts.gapTime} s, o troço até à próxima posição fica como lacuna (não contada).`}
           </p>
         )}
+        {rec && !gpsOk && <GpsStoppedNotice />}
         {sig && !sig.usable && <SignalWarning q={sig} />}
         {lastUsed && (
           <p>

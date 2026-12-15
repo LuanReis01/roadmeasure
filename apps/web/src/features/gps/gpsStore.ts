@@ -23,18 +23,58 @@ export interface GpsFix {
   receivedAt: number;
 }
 
-export type GpsStatus = 'off' | 'requesting' | 'ok' | 'denied' | 'unavailable' | 'timeout' | 'insecure' | 'unsupported';
+/**
+ * Estados do GPS. Distinguem-se (C-1, E1/E1b):
+ * - `denied`: permissão do site efetivamente negada (Permissions API = 'denied'). Não se volta a tentar.
+ * - `service-off`: erro "permissão negada" com a permissão do site concedida → o serviço de
+ *   localização do aparelho (ou a permissão do navegador no sistema) está desligado. Volta a tentar
+ *   sozinho, sem pedir autorização (a permissão já existe).
+ * - `blocked`: erro "permissão negada" sem forma de saber a causa (Permissions API indisponível ou
+ *   pedido de autorização fechado sem resposta). Não se volta a tentar sozinho: ação explícita.
+ * - `unavailable`: o fornecedor de localização dá erro (POSITION_UNAVAILABLE); a vigilância continua.
+ * - `timeout`: perda temporária de sinal (TIMEOUT); a vigilância continua.
+ */
+export type GpsStatus = 'off' | 'requesting' | 'ok' | 'denied' | 'service-off' | 'blocked' | 'unavailable' | 'timeout' | 'insecure' | 'unsupported';
 
 export const GPS_STATUS_LABEL: Record<GpsStatus, string> = {
   off: 'Desligado',
   requesting: 'A obter posição…',
   ok: 'Ativo',
   denied: 'Permissão negada',
+  'service-off': 'Localização do aparelho desligada',
+  blocked: 'Localização bloqueada',
   unavailable: 'Posição indisponível',
   timeout: 'Sem sinal (tempo esgotado)',
   insecure: 'Requer HTTPS',
   unsupported: 'Não suportado',
 };
+
+/** Estados em que a vigilância do GPS terminou e só volta por nova tentativa (automática ou do utilizador). */
+export const GPS_STOPPED: readonly GpsStatus[] = ['denied', 'service-off', 'blocked'];
+
+type PermState = 'granted' | 'denied' | 'prompt' | 'unknown';
+
+/**
+ * Classifica um erro da Geolocation API. O código 1 (PERMISSION_DENIED) é ambíguo: alguns
+ * navegadores devolvem-no quando o serviço de localização do aparelho está desligado, mesmo com a
+ * permissão do site concedida. A Permissions API desfaz a ambiguidade quando existe.
+ */
+export function classifyGeoError(code: number, perm: PermState): GpsStatus {
+  if (code === 1) return perm === 'denied' ? 'denied' : perm === 'granted' ? 'service-off' : 'blocked';
+  return code === 3 ? 'timeout' : 'unavailable';
+}
+
+/**
+ * Intervalo entre tentativas automáticas com o serviço desligado: a cada 5 s no 1.º minuto (para
+ * que uma falha curta não passe o limite de lacuna só por causa da espera), depois 10, 20, 30, 30… s.
+ */
+export function retryDelayMs(attempt: number): number {
+  const a = Math.max(0, attempt);
+  return a < 12 ? 5_000 : Math.min(30_000, 10_000 * 2 ** (a - 12));
+}
+
+/** Sem posições durante este tempo com o fornecedor em erro/tempo esgotado → recriar a vigilância. */
+export const WATCHDOG_MS = 30_000;
 
 export type SignalQuality = 'bom' | 'razoável' | 'fraco' | 'mau' | 'desatualizado';
 
@@ -67,32 +107,70 @@ interface GpsState {
   follow: boolean;
   /** Número de posições recebidas nesta sessão. */
   updates: number;
+  /** Tentativas automáticas feitas desde que o serviço ficou indisponível. */
+  retries: number;
+  /** Hora prevista da próxima tentativa automática (ms), ou null se não houver. */
+  nextRetryAt: number | null;
   start: () => void;
   stop: () => void;
+  /** Ação explícita do utilizador: voltar a tentar já (pode mostrar o pedido de autorização do navegador). */
+  retryNow: () => void;
   setFollow: (f: boolean) => void;
 }
 
-let watchId: number | null = null;
+/** Ligação ao GPS (fora do estado React). `gen` invalida as respostas de vigilâncias antigas. */
+const conn = {
+  watchId: null as number | null,
+  gen: 0,
+  retryTimer: null as ReturnType<typeof setTimeout> | null,
+  watchdog: null as ReturnType<typeof setInterval> | null,
+  lastEventAt: 0,
+  perm: null as { onchange: unknown; state: string } | null,
+  /** O GPS foi ligado (pelo utilizador ou por um percurso) e ainda não foi desligado. */
+  wanted: false,
+};
 
-export const useGpsStore = create<GpsState>((set, get) => ({
-  status: 'off',
-  fix: null,
-  recent: [],
-  follow: true,
-  updates: 0,
+async function permissionState(): Promise<PermState> {
+  try {
+    const p = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
+    if (!p) return 'unknown';
+    conn.perm = p as unknown as { onchange: unknown; state: string };
+    return p.state as PermState;
+  } catch {
+    return 'unknown';
+  }
+}
 
-  start: () => {
-    if (watchId !== null) return;
-    if (!('geolocation' in navigator)) return set({ status: 'unsupported' });
-    if (!window.isSecureContext) return set({ status: 'insecure' });
-    set({ status: 'requesting', follow: true, updates: 0, recent: [] });
-    watchId = navigator.geolocation.watchPosition(
+function clearTimers() {
+  if (conn.retryTimer) clearTimeout(conn.retryTimer);
+  conn.retryTimer = null;
+  if (conn.watchdog) clearInterval(conn.watchdog);
+  conn.watchdog = null;
+}
+
+function clearWatchOnly() {
+  if (conn.watchId !== null) navigator.geolocation.clearWatch(conn.watchId);
+  conn.watchId = null;
+  conn.gen++;
+}
+
+export const useGpsStore = create<GpsState>((set, get) => {
+  /** Cria a vigilância (sem repor o estado da sessão: usado no arranque e nas novas tentativas). */
+  const openWatch = () => {
+    clearWatchOnly();
+    const gen = conn.gen;
+    conn.lastEventAt = Date.now();
+    conn.watchId = navigator.geolocation.watchPosition(
       (pos) => {
+        if (gen !== conn.gen) return; // resposta de uma vigilância já substituída
         const c = pos.coords;
         const rx = Date.now();
+        conn.lastEventAt = rx;
         const sample: SignalSample = { t: pos.timestamp, rx, lon: c.longitude, lat: c.latitude, acc: c.accuracy, speed: c.speed ?? null };
         set((s) => ({
           status: 'ok',
+          retries: 0,
+          nextRetryAt: null,
           updates: s.updates + 1,
           recent: [...s.recent.filter((r) => r.rx >= rx - RECENT_MS).slice(-(RECENT_MAX - 1)), sample],
           fix: {
@@ -108,20 +186,107 @@ export const useGpsStore = create<GpsState>((set, get) => ({
         }));
       },
       (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          get().stop();
-          set({ status: 'denied' });
-        } else set({ status: err.code === err.TIMEOUT ? 'timeout' : 'unavailable' }); // continua a tentar
+        if (gen !== conn.gen) return;
+        if (err.code !== 1) {
+          // fornecedor em erro ou sem sinal: a vigilância continua (o vigia recria-a se ficar parada)
+          set({ status: classifyGeoError(err.code, 'unknown') });
+          return;
+        }
+        // PERMISSION_DENIED termina a vigilância: perceber porquê antes de decidir
+        clearWatchOnly();
+        void permissionState().then((perm) => {
+          if (!conn.wanted || conn.watchId !== null) return; // desligado ou já retomado entretanto
+          const status = classifyGeoError(1, perm);
+          // sem vigilância não chegam posições: não mostrar a última como se fosse atual
+          set({ fix: null, recent: [] });
+          if (status === 'service-off') {
+            const attempt = get().retries;
+            const delay = retryDelayMs(attempt);
+            if (conn.retryTimer) clearTimeout(conn.retryTimer);
+            conn.retryTimer = setTimeout(() => {
+              conn.retryTimer = null;
+              if (!conn.wanted || conn.watchId !== null) return;
+              set({ retries: attempt + 1, nextRetryAt: null });
+              openWatch();
+            }, delay);
+            set({ status, nextRetryAt: Date.now() + delay });
+          } else {
+            // negada ou indeterminada: nunca voltar a pedir sozinho
+            set({ status, nextRetryAt: null });
+            if (status === 'denied' && conn.perm) {
+              // se o utilizador autorizar nas definições, retomar (não é um novo pedido)
+              conn.perm.onchange = () => {
+                if (conn.perm?.state === 'granted' && conn.wanted && conn.watchId === null) {
+                  set({ status: 'requesting', retries: 0 });
+                  openWatch();
+                }
+              };
+            }
+          }
+        });
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
-  },
+  };
 
-  stop: () => {
-    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    watchId = null;
-    set({ status: 'off', fix: null, recent: [] });
-  },
+  const tryAgainIfServiceOff = () => {
+    const s = get().status;
+    if (conn.wanted && conn.watchId === null && s === 'service-off') {
+      if (conn.retryTimer) clearTimeout(conn.retryTimer);
+      conn.retryTimer = null;
+      set({ retries: get().retries + 1, nextRetryAt: null });
+      openWatch();
+    }
+  };
 
-  setFollow: (follow) => set({ follow }),
-}));
+  if (typeof document !== 'undefined') {
+    // ao voltar das definições do aparelho, tentar logo (sem esperar pelo intervalo)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') tryAgainIfServiceOff();
+    });
+  }
+
+  return {
+    status: 'off',
+    fix: null,
+    recent: [],
+    follow: true,
+    updates: 0,
+    retries: 0,
+    nextRetryAt: null,
+
+    start: () => {
+      if (conn.watchId !== null) return;
+      if (!('geolocation' in navigator)) return set({ status: 'unsupported' });
+      if (typeof window !== 'undefined' && !window.isSecureContext) return set({ status: 'insecure' });
+      clearTimers();
+      conn.wanted = true;
+      set({ status: 'requesting', follow: true, updates: 0, recent: [], retries: 0, nextRetryAt: null });
+      openWatch();
+      // vigia: fornecedor em erro/sem sinal sem posições durante WATCHDOG_MS → recriar a vigilância
+      conn.watchdog = setInterval(() => {
+        const st = get().status;
+        if (conn.watchId !== null && (st === 'unavailable' || st === 'timeout') && Date.now() - conn.lastEventAt >= WATCHDOG_MS) openWatch();
+      }, 5_000);
+    },
+
+    stop: () => {
+      conn.wanted = false;
+      clearTimers();
+      clearWatchOnly();
+      if (conn.perm) conn.perm.onchange = null;
+      set({ status: 'off', fix: null, recent: [], retries: 0, nextRetryAt: null });
+    },
+
+    retryNow: () => {
+      if (conn.watchId !== null) return;
+      if (!conn.wanted) return get().start();
+      if (conn.retryTimer) clearTimeout(conn.retryTimer);
+      conn.retryTimer = null;
+      set({ status: 'requesting', retries: 0, nextRetryAt: null });
+      openWatch();
+    },
+
+    setFollow: (follow) => set({ follow }),
+  };
+});

@@ -6,7 +6,8 @@ import { setGpsData } from '../../map/gpsLayer';
 import { usePkStore } from '../pk/pkStore';
 import { PkBlock, cardinal } from '../pk/PkInfo';
 import { useRefUi } from '../pk/refUiStore';
-import { GPS_STATUS_LABEL, assessGps, useGpsStore } from './gpsStore';
+import { GPS_STATUS_LABEL, GPS_STOPPED, assessGps, useGpsStore } from './gpsStore';
+import { GpsStoppedNotice } from './GpsStoppedNotice';
 import { useTrackStore } from '../track/trackStore';
 
 /** Desligar o GPS com um percurso a gravar põe o percurso em pausa (com confirmação). */
@@ -45,11 +46,17 @@ const firstFix = { current: true };
 
 /** Botão de localização: liga o GPS ou, se já ligado, centra e aproxima sempre na posição atual. */
 export function locateMe() {
-  const { status, fix, start, setFollow } = useGpsStore.getState();
+  const { status, fix, start, setFollow, retryNow } = useGpsStore.getState();
   const map = useMapStore.getState().map;
   if (status === 'off') {
     firstFix.current = true;
     start();
+    return;
+  }
+  // vigilância terminada (permissão/serviço): o toque do utilizador é a ação explícita para tentar de novo
+  if (GPS_STOPPED.includes(status)) {
+    firstFix.current = true;
+    retryNow();
     return;
   }
   setFollow(true);
@@ -159,9 +166,9 @@ export default function GpsControl() {
               ×
             </button>
           </div>
-          {(expanded || status === 'denied' || status === 'insecure' || status === 'unsupported') && (
+          {(expanded || GPS_STOPPED.includes(status) || status === 'insecure' || status === 'unsupported') && (
           <div className="max-h-[50dvh] space-y-2 overflow-y-auto px-3 py-2">
-            {status === 'denied' && <p className="text-red-300">O acesso à localização foi negado. Autorize-o nas definições do browser e volte a tentar.</p>}
+            <GpsStoppedNotice />
             {status === 'insecure' && <p className="text-red-300">A localização só funciona em HTTPS ou localhost.</p>}
             {status === 'unsupported' && <p className="text-red-300">Este browser não suporta geolocalização.</p>}
             {fix ? (

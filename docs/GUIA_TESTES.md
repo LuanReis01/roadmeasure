@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.11.0 · relatórios
 npm test
 ```
 
-→ **283 testes aprovados, 0 falhados** (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b e E2.)*
+→ **293 testes aprovados, 0 falhados** (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2 e da correção C-1.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -184,13 +184,13 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V8** Avisos de validação (sem falsos alarmes) | Na revisão de V1, V3 e V5 | **Não** aparece "posição(ões) com velocidade, rumo ou altitude inválidos". Se aparecer, tocar num dos pontos assinalados e anotar o texto "Avisos: …": não reprova a E1, mas indica que o aparelho envia valores estranhos e tem de ser analisado |
 | **V9** De carro (passageiro, opcional) | Percurso **de carro** de ~2 km, com uma passagem por túnel ou parque subterrâneo, se houver | Como V3: "Sem posições" ao fim de ~10 s sem posições; acima de 15 s entre pontos usados o troço fica como lacuna; **nenhum ponto usado** no túnel. Dentro do túnel podem chegar posições aproximadas (rede móvel ou Wi-Fi): ficam gravadas como **rejeitadas** e, enquanto chegarem, o canto mantém "A gravar" (ver C-5) |
 
-**Se a localização não voltar depois de V3/V4** (o canto continua em "Sem posições" mais de 30 s depois de a religar): anotar como **falha a reportar**. Para continuar o teste: × no painel do GPS (o percurso fica em pausa) → **▶ Retomar**, que volta a ligar o GPS. **Neste caso o resultado esperado muda (ver C-1):** o troço sem posições fica como **pausa** (não contada), não como lacuna, e não aparece "período sem posições" (são partes diferentes). Registe o ramo observado (A ou B, ver C-1).
+**Durante V3/V4, anote o aviso que aparece no painel do percurso e no do GPS** (C-1, corrigido): "A localização do aparelho parece estar desligada… volta a ligar-se sozinha (nova tentativa dentro de X s)", "O serviço de localização não está disponível…" ou "A permissão de localização foi negada…". Nos dois primeiros casos a aplicação volta a ligar-se **sozinha** depois de religar a localização (tentativas a cada 5 s no 1.º minuto), **sem** pôr o percurso em pausa e **sem** pedir autorização. **Se não voltar** (o canto continua em "Sem posições" mais de 30 s depois de religar): anotar como **falha a reportar**, tocar em **Tentar agora / Tentar de novo** (no painel) e anotar se resultou. Também é **falha a reportar** se o telemóvel mostrar um **pedido** (de permissão ou "Ativar a localização?") a cada tentativa automática.
 
 **Dentro de edifícios** o telemóvel pode continuar a dar posições por Wi-Fi, com má precisão. Nesse caso o canto mantém **"A gravar"** e as posições aparecem como **rejeitadas** ("precisão insuficiente"), sem "Sem posições". É o comportamento correto, porque há posições a chegar. Por isso, para V3/V4 use **desligar a localização**, e não "entrar numa cave".
 
 ### O que é testado automaticamente (não precisa de telemóvel)
 
-Correr `npm test` → **283 aprovados, 0 falhados**. Cobre, com posições simuladas:
+Correr `npm test` → **293 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
 
 | Requisito | Teste automático | Precisa de telemóvel? |
 |---|---|---|
@@ -208,9 +208,9 @@ Correr `npm test` → **283 aprovados, 0 falhados**. Cobre, com posições simul
 
 A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
 
-1. `npm test`: **283/283** (ou mais) aprovados, 0 falhados.
+1. `npm test`: **293/293** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
-3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições e 1 lacuna não contada (no **ramo B**, C-1: 1 pausa não contada; fica registado como limitação a decidir).
+3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições, 1 lacuna não contada e **0 pausas**; nenhum pedido de autorização apareceu durante as tentativas automáticas (C-1).
 4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.
 5. **V5:** a distância não muda durante a pausa; os 50 m em pausa não entram; 0 períodos sem posições.
 6. **V6:** o troço com o ecrã bloqueado aparece como lacuna ou interrupção, **nunca** somado em silêncio; o ecrã volta a ficar mantido ligado.
@@ -223,7 +223,8 @@ A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **
 
 Regras implementadas em que os resultados esperados se baseiam (`packages/geo/src/track.ts`, `apps/web/src/features/track/*`):
 
-- **Estado "Sem posições":** passa a "Sem posições" quando a última posição **recebida** (mesmo rejeitada) tem mais de **10 s**, contados desde o início ou a retoma, ou logo que o serviço de localização dá erro (`unavailable` ou `denied`). Volta a "A gravar" quando chega **qualquer** posição, mesmo que seja rejeitada.
+- **Estado "Sem posições":** passa a "Sem posições" quando a última posição **recebida** (mesmo rejeitada) tem mais de **10 s**, contados desde o início ou a retoma, ou logo que o serviço de localização dá erro (`unavailable`, `service-off`, `blocked` ou `denied`).
+- **Estados do GPS (C-1):** `denied` = permissão do site negada (nunca volta a tentar sozinho); `service-off` = erro de permissão com a permissão do site concedida, ou seja, a localização do aparelho está desligada (volta a tentar sozinho, sem pedidos); `blocked` = causa indeterminada (só tenta por ação do utilizador); `unavailable` = erro do fornecedor (a vigilância continua; se não chegar nada em 30 s é recriada); `timeout` = sem sinal temporário (a vigilância continua). Volta a "A gravar" quando chega **qualquer** posição, mesmo que seja rejeitada.
 - **Lacuna:** o troço entre dois pontos **usados** é lacuna (não contada) quando o intervalo entre eles passa de **30 s a pé / 15 s de carro** (`gapTime`), ou quando o ponto seguinte é o primeiro depois de a aplicação voltar do segundo plano. Abaixo disso é contado em linha reta.
 - **Período sem posições:** intervalo de mais de 10 s entre duas posições **recebidas** da mesma parte. Só é registado na revisão; não muda a distância.
 - **Pausa:** cada retoma abre uma parte nova. O troço entre partes nunca é contado e não é período sem posições.
@@ -233,8 +234,8 @@ Regras implementadas em que os resultados esperados se baseiam (`packages/geo/sr
 |---|---|---|
 | V1 | ✅ | O critério "0 lacunas" pode falhar por um **salto de GPS confirmado** (3 posições coerentes longe da anterior também abrem uma lacuna). Isto é comportamento do filtro (E3), não da E1: se acontecer, anote a hora do ponto onde começa a lacuna. |
 | V2 | ✅ (registo) | A exatidão da distância é da E3. |
-| **V3 (40 s)** | ✅ **Ramo A** (o navegador continua a tentar): "Sem posições" até 10 s depois (ou de imediato, com "O serviço de localização não está disponível"); no regresso, o intervalo entre pontos usados é ≈ 40 s > 30 s → **lacuna não contada**; 1 período sem posições. | ⚠️ **C-1, Ramo B:** se o Chrome tratar a localização desligada como **permissão negada**, a aplicação desliga o GPS (`gpsStore`: `PERMISSION_DENIED` → `stop()`) e **não retoma sozinha** ao religar. É preciso "× → ▶ Retomar", o que cria uma **pausa** em vez de uma lacuna. A distância continua a não contar o troço, mas a revisão mostra "1 pausa" e 0 períodos sem posições. **O código não foi alterado.** Se o ramo B acontecer, a decisão (retomar o GPS automaticamente depois de "permissão negada") fica para si. |
-| **V4 (20 s)** | ✅ Ramo A: intervalo entre pontos usados ≈ 20–22 s < 30 s → **contado em linha reta**, 0 lacunas, 1 período sem posições (≈ 20 s). | ⚠️ **C-2:** se as primeiras posições ao religar forem rejeitadas (precisão > 15 m) durante mais de ~8–10 s, o intervalo entre pontos **usados** passa de 30 s e o troço fica como lacuna. É correto pelas regras atuais, mas difere do resultado "típico". O registo pede a hora do 1.º ponto usado para o distinguir. No ramo B (C-1) o resultado é uma pausa. |
+| **V3 (40 s)** | ✅ **Ramo A** (o navegador continua a tentar): "Sem posições" até 10 s depois (ou de imediato, com "O serviço de localização não está disponível"); no regresso, o intervalo entre pontos usados é ≈ 40 s > 30 s → **lacuna não contada**; 1 período sem posições. | ✅ **C-1 corrigido (2026-12-15):** se o navegador comunicar a localização desligada como "permissão negada" (erro 1), a aplicação consulta o estado da permissão do site (sem pedir nada). Com a permissão concedida, trata-o como **localização do aparelho desligada**: o percurso **continua a gravar** (não é posto em pausa) e a aplicação volta a tentar sozinha (5 s no 1.º minuto, depois até 30 s). O resultado esperado passa a ser o mesmo do ramo A. Com a permissão **efetivamente negada** não volta a tentar; com causa indeterminada (sem Permissions API ou pedido fechado sem resposta) mostra **Tentar de novo**. Testado em `apps/web/test/gps-recovery.test.ts`. |
+| **V4 (20 s)** | ✅ Ramo A: intervalo entre pontos usados ≈ 20–22 s < 30 s → **contado em linha reta**, 0 lacunas, 1 período sem posições (≈ 20 s). | ⚠️ **C-2:** se as primeiras posições ao religar forem rejeitadas (precisão > 15 m) durante mais de ~8–10 s, o intervalo entre pontos **usados** passa de 30 s e o troço fica como lacuna. É correto pelas regras atuais, mas difere do resultado "típico". O registo pede a hora do 1.º ponto usado para o distinguir. Com a correção da C-1, a espera até à próxima tentativa automática (até 5 s) também entra neste intervalo: uma falha de 20 s fica, na prática, entre 20 e ~27 s. |
 | V5 | ✅ | Em pausa o GPS continua ligado, mas as posições são ignoradas (não gravadas). |
 | V6 | ✅ | A marca de "regresso do segundo plano" só é posta se a gravação estava **ativa** (não em pausa) quando o ecrã bloqueou. A lacuna aparece mesmo com menos de 30 s. |
 | V7 | ✅ | Ao recuperar, o GPS só volta a ligar em **▶ Retomar**. O tempo fechado conta como pausa. A posição repetida ao retomar não é gravada. |
@@ -281,7 +282,7 @@ Outras divergências documentadas (sem alteração de código):
 
 **Medições de tempo (V3, V4, V6) e recuperação (V7):**
 
-| Teste | Hora em que desligou / bloqueou | "Sem posições" apareceu aos ___ s | Texto do aviso ("Não chegam posições…" / "O serviço de localização não está disponível…") | Ramo (A: voltou sozinho / B: foi preciso × → Retomar) | Hora em que religou / desbloqueou | "A gravar" voltou aos ___ s | Hora do 1.º ponto usado depois | A distância mudou durante "Sem posições"? |
+| Teste | Hora em que desligou / bloqueou | "Sem posições" apareceu aos ___ s | Texto do aviso ("Não chegam posições…" / "A localização do aparelho parece estar desligada…" / "O serviço de localização não está disponível…" / "A permissão… foi negada") | Voltou sozinho? (sim / foi preciso "Tentar agora" / não voltou) · apareceu algum pedido? | Hora em que religou / desbloqueou | "A gravar" voltou aos ___ s | Hora do 1.º ponto usado depois | A distância mudou durante "Sem posições"? |
 |---|---|---|---|---|---|---|---|---|
 | V3 (1) | | | | | | | | sim / não |
 | V3 (2) | | | | | | | | sim / não |
