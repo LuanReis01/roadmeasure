@@ -12,6 +12,10 @@ import {
   geodesicDistance,
   isValidFix,
   measure,
+  NO_FIX_S,
+  noFixPeriods,
+  recordingState,
+  sanitizeFix,
   polylineLength,
   type LonLat,
   type RawFix,
@@ -254,5 +258,78 @@ describe('integridade das posições GPS (E1)', () => {
     const seq = [fx[0], fx[1], { ...fx[2], rx: fx[2].t + 30_000 }, { ...fx[5], resumed: true }, fx[6], fx[7]];
     const live = reasons(seq);
     expect(filterTrack(seq.map((f) => ({ ...f, part: 0 })), walk)).toEqual(live);
+  });
+});
+
+describe('E1b: velocidade, rumo e altitude; estado da gravação; períodos sem posições', () => {
+  const walk = TRACK_PRESETS.pe;
+  const line = arc([-8.4, 40.2], 10, 3, 0, 90); // 3 m por s para leste
+  const base = (k: number): RawFix => ({ ...fixesFrom(line, 0, 1, 4, 3)[k], heading: 90, alt: 120, altAcc: 5 });
+
+  it('sanitizeFix: valores válidos ficam iguais; inválidos passam a null com aviso (o recebido não muda)', () => {
+    const f = base(0);
+    expect(sanitizeFix(f)).toEqual({ fix: f, flags: [] });
+    const bad = { ...f, speed: -1, heading: 400, alt: NaN, altAcc: -2 };
+    const r = sanitizeFix(bad);
+    expect(r.flags).toEqual(['velocidade-invalida', 'rumo-invalido', 'altitude-invalida', 'precisao-altitude-invalida']);
+    expect(r.fix).toMatchObject({ speed: null, heading: null, alt: null, altAcc: null, lon: f.lon, lat: f.lat });
+    expect(bad).toMatchObject({ speed: -1, heading: 400 }); // original intacto
+    for (const speed of [NaN, Infinity, 101]) expect(sanitizeFix({ ...f, speed }).flags).toEqual(['velocidade-invalida']);
+    expect(sanitizeFix({ ...f, alt: 6000 }).flags).toEqual(['altitude-invalida']);
+    expect(sanitizeFix({ ...f, heading: 360, speed: 0, alt: -10 }).flags).toEqual([]);
+  });
+
+  it('valores auxiliares inválidos NÃO rejeitam posições válidas: as decisões são as mesmas, com avisos', () => {
+    const clean = Array.from({ length: 6 }, (_, k) => base(k));
+    const dirty = clean.map((f, k) => (k % 2 ? { ...f, speed: -5, heading: NaN, alt: 99999 } : f));
+    const a = new TrackFilter(walk);
+    const b = new TrackFilter(walk);
+    const da = clean.map((f) => a.push(f)[0].decision);
+    const db = dirty.map((f) => b.push(f)[0].decision);
+    expect(db.map((d) => [d.status, d.reason, d.gap])).toEqual(da.map((d) => [d.status, d.reason, d.gap]));
+    expect(db[1].flags).toEqual(['velocidade-invalida', 'rumo-invalido', 'altitude-invalida']);
+    expect(db[0].flags).toBeUndefined();
+  });
+
+  it('velocidade declarada 0 a andar 30 m/s não faz a posição passar por "parado"; fica o aviso de incoerência', () => {
+    const fx = fixesFrom(arc([-8.4, 40.2], 4, 30, 0, 90), 0, 1, 4, 0);
+    const flt = new TrackFilter(TRACK_PRESETS.carro);
+    const d = fx.map((f) => flt.push(f)[0].decision);
+    expect(d.every((x) => x.status === 'ok')).toBe(true);
+    expect(d[1].flags).toEqual(['velocidade-incoerente']);
+  });
+
+  it('ruído normal (velocidade declarada ≈ deslocamento) não gera avisos', () => {
+    const d = filterTrack(fixesFrom(line, 0, 1, 4, 3).map((f) => ({ ...f, part: 0 })), walk);
+    expect(d.every((x) => !x.flags)).toBe(true);
+  });
+
+  it('avisos mantêm-se quando um salto é confirmado (decisões revistas)', () => {
+    const fx = fixesFrom(arc([-8.4, 40.2], 3, 1.4, 0, 90), 0, 1, 4, 1.4);
+    const far = arc(geodesicDestination([fx[2].lon, fx[2].lat], 90, 500), 3, 1.4, 0, 90);
+    const jumps = fixesFrom(far, 3000, 1, 4, 1.4).map((f, k) => (k === 0 ? { ...f, heading: -1 } : f));
+    const out = filterTrack([...fx, ...jumps].map((f) => ({ ...f, part: 0 })), walk);
+    expect(out[3]).toMatchObject({ status: 'ok', gap: true, flags: ['rumo-invalido'] });
+  });
+
+  it('recordingState: "a gravar" só com posições recentes; "sem posições" depois de NO_FIX_S ou com o GPS em erro', () => {
+    const since = 1_000_000;
+    expect(recordingState('gravando', since + 2000, since, since + 5000)).toMatchObject({ state: 'gravando' });
+    expect(recordingState('gravando', since + 2000, since, since + 2000 + (NO_FIX_S + 1) * 1000)).toMatchObject({ state: 'sem-posicoes', silentS: NO_FIX_S + 1 });
+    // nenhuma posição desde o início
+    expect(recordingState('gravando', null, since, since + 4000).state).toBe('gravando');
+    expect(recordingState('gravando', null, since, since + 15000).state).toBe('sem-posicoes');
+    // posição anterior à retoma não conta como recente
+    expect(recordingState('gravando', since - 60_000, since, since + 3000)).toMatchObject({ state: 'gravando', silentS: 3 });
+    expect(recordingState('gravando', since + 1000, since, since + 2000, false).state).toBe('sem-posicoes');
+    expect(recordingState('pausado', null, since, since + 99_000).state).toBe('pausado');
+  });
+
+  it('noFixPeriods: regista intervalos sem posições dentro de cada parte (não as pausas nem os pontos acrescentados)', () => {
+    const p = (seq: number, part: number, t: number, extra: Partial<TrackPoint> = {}) => ({ seq, part, t, rx: t + 300, manual: null, ...extra }) as TrackPoint;
+    const pts = [p(0, 0, 0), p(1, 0, 1000), p(2, 0, 26_000), p(2.5, 0, 13_000, { manual: 'adicionado' }), p(3, 1, 200_000), p(4, 1, 201_000)];
+    const r = noFixPeriods(pts);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ from: 1300, to: 26_300, seconds: 25 });
   });
 });

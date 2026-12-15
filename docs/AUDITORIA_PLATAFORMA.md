@@ -262,8 +262,8 @@ Revisão feita sobre o código depois das etapas E1 (`b36ea23`) e E2 (`9010ea4`)
 
 | Problema | Estado após E1/E2 | O que falta | Etapa |
 |---|---|---|---|
-| **1 — Gravação em segundo plano** | 🟡 Parcial. Feito: o regresso do segundo plano abre uma lacuna; o Wake Lock é pedido de novo; contagem de interrupções; texto honesto. | (a) O painel mostra **"A gravar" mesmo sem receber posições**: deve passar a "Sem posições há X s" (o aviso existe, mas o estado não muda). (b) Registar o início e o fim de cada interrupção (hoje só a posição de regresso fica marcada). (c) Limitações documentadas e confirmadas em aparelho (D2). | E1b |
-| **2 — Posições inválidas e antigas** | 🟡 Parcial. Feito: latitude/longitude (NaN, gama, 0,0), precisão, hora, posições atrasadas. | Validar a **velocidade** (negativa, NaN, > 100 m/s), o **rumo** (fora de 0–360) e a **altitude** (NaN, absurda): valores inválidos passam a `null`, guardando o original. Posição incoerente com a velocidade declarada. | E1b |
+| **1 — Gravação em segundo plano** | *(a) e (b) resolvidos na E1b, ver §5.7.* 🟡 Parcial. Feito: o regresso do segundo plano abre uma lacuna; o Wake Lock é pedido de novo; contagem de interrupções; texto honesto. | (a) O painel mostra **"A gravar" mesmo sem receber posições**: deve passar a "Sem posições há X s" (o aviso existe, mas o estado não muda). (b) Registar o início e o fim de cada interrupção (hoje só a posição de regresso fica marcada). (c) Limitações documentadas e confirmadas em aparelho (D2). | E1b |
+| **2 — Posições inválidas e antigas** | *✅ Resolvido na E1b, ver §5.7.* 🟡 Parcial. Feito: latitude/longitude (NaN, gama, 0,0), precisão, hora, posições atrasadas. | Validar a **velocidade** (negativa, NaN, > 100 m/s), o **rumo** (fora de 0–360) e a **altitude** (NaN, absurda): valores inválidos passam a `null`, guardando o original. Posição incoerente com a velocidade declarada. | E1b |
 | **3 — Distância falsa parado** | ❌ Confirmado em `track.ts`: sem velocidade do aparelho, só a regra "próximo" trava a deriva. | Deteção de imobilidade por janela (dispersão vs. precisão, deslocamento líquido vs. percorrido), sem eliminar a caminhada lenta. | E3 |
 | **4 — Curvas cortadas** | ❌ Confirmado: limiar único max(distância mínima, precisão/2). | Limiar adaptado à velocidade, à precisão e à mudança de rumo. | E3 |
 | **5 — Origem da medição pela estrada** | ❌ Confirmado: `roadMeasure.ts` grava `origin: 'desenho'`. **A base central só aceita `desenho`/`gps`/`pk`** (`0001_schema.sql:173`). | Nova origem (`estrada`) + **migração SQL 0006, não destrutiva** (alarga a regra de validação), **aplicada pelo utilizador** no Supabase, como a 0004/0005. Guardar os pontos inicial e final, a fonte (RRN e data), a data do cálculo e as limitações. A "linha reta" já se distingue pelo tipo (`distancia`). | E5 |
@@ -324,9 +324,34 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 
 | Etapa | % | Validação |
 |---|---|---|
-| E1 | 80 % | Testes automáticos (8) e navegador; faltam a E1b e o teste em aparelho. |
+| E1 (com E1b) | 90 % | Implementação completa; testes automáticos (8 + 11) e navegador. Falta só o teste em aparelho (D2, GUIA 6.3b e 6.3c). |
 | E2 | 100 % de implementação | Testes automáticos (10) e navegador com posições simuladas; falta o teste em aparelho. |
 | Restantes (E3–E5, E7–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 9 % (1,8 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 10 % (≈ 2 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
+
+### 5.7 Registo — E1b (2026-12-15)
+
+Os problemas 1 (a, b) e 2 da §5.2 ficam resolvidos; falta apenas o 1 (c), a confirmação em aparelho.
+
+- **Estado da gravação:** `recordingState` (`packages/geo/src/track.ts`). O painel só mostra "A gravar" enquanto chegam posições. Sem posições há mais de `NO_FIX_S` = 10 s, ou com o serviço de localização em erro, mostra **"Sem posições há X s"** e um aviso de que nada está a ser acrescentado nem inventado. Indica também se o troço já passou o limite de perda de sinal, caso em que fica como lacuna, não contada. Conta-se a partir do início ou da retoma da parte; uma posição recebida antes não conta.
+- **Velocidade, rumo e altitude:** `sanitizeFix`.
+  - São inválidos:
+    - velocidade negativa, não finita ou acima de 100 m/s;
+    - rumo fora de 0–360;
+    - altitude não finita ou fora de −500…5000 m;
+    - precisão da altitude negativa.
+  - Um valor inválido **não rejeita a posição**: o filtro passa a tratá-lo como ausente, o valor recebido fica gravado tal como veio e o ponto guarda o aviso (`flags`).
+  - A velocidade declarada incoerente com o deslocamento (intervalos ≤ 5 s, diferença acima de max(5 m/s, incerteza das duas posições)) gera o aviso `velocidade-incoerente` e deixa de ser usada na regra "parado".
+  - Com dados válidos, as decisões do filtro são exatamente as mesmas de antes (provado em teste).
+- **Avisos guardados e preservados** na gravação, nas decisões revistas (saltos confirmados), no recálculo (`refilter`), na recuperação de sessão e no ficheiro de posições sincronizado (`rawFile`, que exporta o ponto inteiro). Na revisão aparecem por ponto e no resumo.
+- **Períodos sem posições:** `noFixPeriods`. São calculados a partir das horas de receção gravadas (por parte; as pausas e os pontos acrescentados não contam) e aparecem na revisão com o horário de cada período. Nenhuma posição é inventada.
+- **Duplicados:** uma reentrega **exata** da última posição recebida (mesma hora e coordenadas, por exemplo ao retomar ou recuperar) não é gravada outra vez. Qualquer posição diferente continua a ser sempre gravada.
+- **Testes:** +7 no filtro e +4 na gravação real com Dexie:
+  - perda e regresso do sinal (sem pontos inventados e com lacuna);
+  - valores inválidos (original intacto, aviso mantido no recálculo);
+  - reentrega e recuperação (sem duplicados, numeração contínua, avisos preservados);
+  - pausa (sem distância artificial).
+- **Resultado:** 283/283 testes, `tsc` sem erros, compilação de produção OK.
+- **Não verificado:** o painel "Sem posições" não foi visto no navegador com uma gravação real, para não criar dados de teste no navegador do utilizador. A lógica está coberta por testes; a confirmação visual fica no GUIA 6.3c.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MapMouseEvent } from 'maplibre-gl';
-import { REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, rejectCounts, type RejectReason } from '@roadmeasure/geo';
+import { FLAG_LABEL, NO_FIX_S, REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, recordingState, rejectCounts, type RejectReason } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { TRACK_POINT, setTrackData } from '../../map/trackLayer';
 import { useGpsStore, assessGps } from '../gps/gpsStore';
@@ -107,14 +107,30 @@ function Recording() {
   if (!track) return null;
   const rec = track.status === 'gravando';
   const lastUsed = [...points].reverse().find((p) => isUsed(p));
-  const silent = fix ? Math.round((now - fix.receivedAt) / 1000) : null;
+  const gpsOk = gpsStatus === 'ok' || gpsStatus === 'requesting' || gpsStatus === 'timeout';
+  // "a gravar" só enquanto chegam posições (desde o início/retoma desta parte)
+  const rs = recordingState(track.status, fix?.receivedAt ?? null, Date.parse(track.updatedAt), now, gpsOk);
+  const silent = Math.round(rs.silentS);
   const sig = fix ? assessGps(recent, now) : null;
   const q = sig?.level ?? null;
 
   return (
     <Shell
       title={`${track.name} · ${TRACK_MODE_LABEL[track.mode]}`}
-      right={rec ? <span className="flex items-center gap-1 text-red-300"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />A gravar</span> : <span className="text-amber-300">Em pausa</span>}
+      right={
+        !rec ? (
+          <span className="text-amber-300">Em pausa</span>
+        ) : rs.state === 'sem-posicoes' ? (
+          <span className="flex items-center gap-1 font-semibold text-amber-300" role="status">
+            <span className="h-2 w-2 rounded-full bg-amber-400" />
+            Sem posições{silent ? ` há ${silent} s` : ''}
+          </span>
+        ) : (
+          <span className="flex items-center gap-1 text-red-300" role="status">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />A gravar
+          </span>
+        )
+      }
     >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2">
         <span className="font-mono text-lg text-white">{formatLength(s.distance)}</span>
@@ -133,9 +149,17 @@ function Recording() {
           ) : (
             <span className="text-amber-300">{gpsStatus === 'off' ? 'desligado' : 'à espera de posição…'}</span>
           )}
-          {silent !== null && silent > track.opts.gapTime && <span className="text-red-300"> · sem sinal há {silent} s</span>}
           {fix && fix.accuracy > track.opts.maxAccuracy && <span className="text-amber-300"> · precisão acima do limite (± {track.opts.maxAccuracy} m): pontos rejeitados</span>}
         </p>
+        {rec && rs.state === 'sem-posicoes' && (
+          <p className="rounded border border-amber-600/60 bg-amber-950/40 px-2 py-1 text-amber-200" role="alert">
+            {gpsOk ? `Não chegam posições do GPS há ${silent} s` : 'O serviço de localização não está disponível'}: nada está a ser acrescentado ao percurso e
+            nenhuma posição é inventada.{' '}
+            {silent > track.opts.gapTime
+              ? 'Este intervalo já passou o limite de perda de sinal: o troço até à próxima posição fica como lacuna (não contada).'
+              : `Se passar de ${track.opts.gapTime} s, o troço até à próxima posição fica como lacuna (não contada).`}
+          </p>
+        )}
         {sig && !sig.usable && <SignalWarning q={sig} />}
         {lastUsed && (
           <p>
@@ -192,6 +216,17 @@ function Review() {
         </p>
         {s.pauses > 0 && <p>{s.pauses} pausa(s) — o percurso durante a pausa não é contado.</p>}
         {s.resumes > 0 && <p className="text-amber-300">{s.resumes} interrupção(ões): a aplicação esteve em segundo plano e não recebeu posições — cada uma abre uma lacuna.</p>}
+        {s.noFix.length > 0 && (
+          <p className="text-amber-300">
+            {s.noFix.length} período(s) sem posições (mais de {NO_FIX_S} s, total {duration(s.noFix.reduce((a, p) => a + p.seconds, 0))}):{' '}
+            {s.noFix
+              .slice(0, 3)
+              .map((p) => `${new Date(p.from).toLocaleTimeString('pt-PT')}–${new Date(p.to).toLocaleTimeString('pt-PT')}`)
+              .join(', ')}
+            {s.noFix.length > 3 ? '…' : ''}. Nenhuma posição foi inventada para os preencher.
+          </p>
+        )}
+        {s.flagged > 0 && <p>{s.flagged} posição(ões) com velocidade, rumo ou altitude inválidos — esses valores foram ignorados (os recebidos ficam guardados).</p>}
         {s.gaps > 0 && (
           <label className="flex items-center gap-1.5 text-slate-300">
             <input type="checkbox" checked={track.includeGaps} onChange={(e) => void st.setIncludeGaps(e.target.checked)} className="accent-orange-500" />
@@ -210,6 +245,7 @@ function Review() {
             {sel.excluded !== null ? ' · decisão manual' : ''}
             {sel.manual === 'movido' ? ' · movido' : ''}
           </p>
+          {sel.flags && sel.flags.length > 0 && <p className="text-amber-300">Avisos: {sel.flags.map((f) => FLAG_LABEL[f]).join('; ')}.</p>}
           <div className="flex flex-wrap gap-1.5">
             <button className={`${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`} onClick={() => void st.toggleSelected()}>
               {isUsed(sel) ? 'Excluir' : 'Incluir'}

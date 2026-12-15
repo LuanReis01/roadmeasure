@@ -150,6 +150,7 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 | 6.1c | Afastar/arrastar o mapa e tocar outra vez em **GPS** | Volta a centrar e aproximar na posição (o GPS **não** desliga; desliga-se no × do painel) |
 | 6.2 | **A pé**: Percurso GPS ~200 m numa rua, com uma pausa a meio | Distância próxima da real (± 5 %); a pausa não conta |
 | 6.3 | **De carro** (passageiro): ~2 km | Saltos de GPS rejeitados (ver "Rever pontos") |
+| 6.3c | Durante um percurso a pé, entrar numa cave ou túnel (sem sinal) ~40 s, depois sair e continuar | Ao fim de ~10 s o canto do painel passa de "A gravar" a **"Sem posições há X s"**, com o aviso de que nada é acrescentado; ao voltar o sinal regressa "A gravar". Na revisão: "1 período(s) sem posições" com o horário, e o troço aparece como **lacuna** (não contada) |
 | 6.3b | Durante um percurso a pé: **bloquear o ecrã** ~20 s enquanto caminha, desbloquear e continuar | O painel mostra "Interrupções por segundo plano: 1" e o ecrã volta a ficar mantido ligado; na revisão, o troço sem posições aparece como **lacuna** (não contada, pode ser incluída na caixa) — nunca como linha reta somada em silêncio |
 | 6.4 | Modo avião → abrir a aplicação → medir e registar um PK | Funciona; fica "por enviar" |
 | 6.5 | Desligar modo avião | Tudo é enviado; aparece na conta no computador |

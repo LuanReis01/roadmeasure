@@ -4,7 +4,7 @@
  * aplicação for fechada, o percurso fica guardado e é proposto para retomar ao reabrir.
  */
 import { create } from 'zustand';
-import { buildTrackGeometry, measure, type LonLat, type RawFix, type TrackMode } from '@roadmeasure/geo';
+import { buildTrackGeometry, measure, noFixPeriods, type LonLat, type RawFix, type TrackMode } from '@roadmeasure/geo';
 import { useGpsStore, type GpsFix } from '../gps/gpsStore';
 import { useMeasureStore } from '../measure/measureStore';
 import type { TrackPointRow, TrackRow } from '../measure/db';
@@ -133,6 +133,10 @@ export function trackStats(track: TrackRow | null, points: TrackPointRow[]) {
     rejected: points.filter((p) => p.status === 'rejeitado').length,
     /** Regressos do segundo plano durante a gravação (cada um abre uma lacuna). */
     resumes: points.filter((p) => p.resumed).length,
+    /** Períodos sem posições recebidas (> NO_FIX_S), por parte; nada é inventado para os preencher. */
+    noFix: noFixPeriods(points),
+    /** Posições com avisos de validação (velocidade/rumo/altitude ignorados). */
+    flagged: points.filter((p) => p.flags && p.flags.length).length,
     seconds: ms / 1000,
   };
 }
@@ -155,7 +159,7 @@ export const useTrackStore = create<TrackState>((set, get) => {
         const pts = [...get().points];
         for (const r of out) {
           const k = pts.findIndex((x) => x.seq === r.seq);
-          if (k >= 0) pts[k] = { ...pts[k], status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap };
+          if (k >= 0) pts[k] = { ...pts[k], status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null };
           else pts.push(toRow(sess.track.id, r.seq, sess.track.part, raw, r.decision));
         }
         set({ points: pts });

@@ -98,15 +98,66 @@ export const REJECT_LABEL: Record<RejectReason, string> = {
   salto: 'salto improvável',
 };
 
+/**
+ * Avisos de validação dos dados auxiliares de uma posição. NÃO rejeitam a posição: o valor
+ * original fica gravado tal como foi recebido e o filtro passa a ignorá-lo (trata-o como ausente).
+ */
+export type FixFlag = 'velocidade-invalida' | 'velocidade-incoerente' | 'rumo-invalido' | 'altitude-invalida' | 'precisao-altitude-invalida';
+
+export const FLAG_LABEL: Record<FixFlag, string> = {
+  'velocidade-invalida': 'velocidade inválida (ignorada)',
+  'velocidade-incoerente': 'velocidade declarada incoerente com o deslocamento (ignorada)',
+  'rumo-invalido': 'rumo inválido (ignorado)',
+  'altitude-invalida': 'altitude inválida (ignorada)',
+  'precisao-altitude-invalida': 'precisão da altitude inválida (ignorada)',
+};
+
+/** Velocidade máxima plausível declarada por um aparelho (m/s ≈ 360 km/h). */
+export const MAX_DEVICE_SPEED = 100;
+/** Altitude plausível em Portugal e arredores (m): abaixo do nível do mar a cumes de montanha. */
+export const ALT_RANGE: [number, number] = [-500, 5000];
+
+const finiteOrNull = (v: number | null | undefined) => v === null || v === undefined || Number.isFinite(v);
+
+/**
+ * Valida velocidade, rumo e altitude. Devolve a posição "limpa" (valores inválidos → null) para uso
+ * do filtro e a lista de avisos. A posição recebida nunca é alterada.
+ */
+export function sanitizeFix(f: RawFix): { fix: RawFix; flags: FixFlag[] } {
+  const flags: FixFlag[] = [];
+  let { speed, heading, alt } = f;
+  let altAcc = f.altAcc;
+  if (speed !== null && (!finiteOrNull(speed) || speed < 0 || speed > MAX_DEVICE_SPEED)) {
+    flags.push('velocidade-invalida');
+    speed = null;
+  }
+  if (heading !== null && (!finiteOrNull(heading) || heading < 0 || heading > 360)) {
+    flags.push('rumo-invalido');
+    heading = null;
+  }
+  if (alt !== null && (!finiteOrNull(alt) || alt < ALT_RANGE[0] || alt > ALT_RANGE[1])) {
+    flags.push('altitude-invalida');
+    alt = null;
+  }
+  if (altAcc !== null && altAcc !== undefined && (!Number.isFinite(altAcc) || altAcc < 0)) {
+    flags.push('precisao-altitude-invalida');
+    altAcc = null;
+  }
+  return { fix: flags.length ? { ...f, speed, heading, alt, altAcc } : f, flags };
+}
+
 export interface FilterDecision {
   status: 'ok' | 'rejeitado';
   reason: RejectReason | null;
   /** O segmento desde o ponto aceite anterior é uma lacuna (perda de sinal ou salto confirmado). */
   gap: boolean;
+  /** Avisos de validação (só presente quando há algum). */
+  flags?: FixFlag[];
 }
 
 const ok = (gap = false): FilterDecision => ({ status: 'ok', reason: null, gap });
 const no = (reason: RejectReason): FilterDecision => ({ status: 'rejeitado', reason, gap: false });
+const withFlags = (d: FilterDecision, flags: FixFlag[]): FilterDecision => (flags.length ? { ...d, flags } : d);
 
 /**
  * Filtro incremental (usado durante a gravação e para recalcular um percurso).
@@ -115,7 +166,7 @@ const no = (reason: RejectReason): FilterDecision => ({ status: 'rejeitado', rea
  */
 export class TrackFilter {
   private last: { i: number; f: RawFix } | null = null;
-  private pending: { i: number; f: RawFix }[] = [];
+  private pending: { i: number; f: RawFix; flags: FixFlag[] }[] = [];
   private n = 0;
   /** Nº de posições já recebidas. */
   get count() {
@@ -131,10 +182,12 @@ export class TrackFilter {
     this.pending = [];
   }
 
-  push(f: RawFix): { index: number; decision: FilterDecision }[] {
+  push(received: RawFix): { index: number; decision: FilterDecision }[] {
     const i = this.n++;
     const o = this.opts;
-    const out = (d: FilterDecision) => [{ index: i, decision: d }];
+    // velocidade/rumo/altitude inválidos não rejeitam a posição: são ignorados (avisos guardados)
+    const { fix: f, flags } = sanitizeFix(received);
+    const out = (d: FilterDecision) => [{ index: i, decision: withFlags(d, flags) }];
     if (!isValidFix(f)) return out(no('invalido'));
     if (this.isStale(f)) return out(no('desatualizado'));
     if (f.resumed) this.resumedPending = true;
@@ -149,7 +202,17 @@ export class TrackFilter {
     const dt = (f.t - last.f.t) / 1000;
     if (dt <= 0 || (f.lon === last.f.lon && f.lat === last.f.lat)) return out(no('duplicado'));
     const d = geodesicDistance([last.f.lon, last.f.lat], [f.lon, f.lat]);
-    if (d / dt > o.maxSpeed) return this.jump(i, f);
+    if (d / dt > o.maxSpeed) return this.jump(i, f, flags);
+    // velocidade declarada incoerente com o deslocamento (intervalos curtos, descontada a incerteza
+    // das duas posições): o valor declarado deixa de ser usado
+    let speed = f.speed;
+    if (speed !== null && dt <= 5) {
+      const implied = d / dt;
+      if (Math.abs(speed - implied) > Math.max(5, (f.acc + last.f.acc) / dt)) {
+        flags.push('velocidade-incoerente');
+        speed = null;
+      }
+    }
     if (dt > o.gapTime || this.resumedPending) {
       // perda de sinal ou regresso do segundo plano: aceita-se a nova posição, mas o segmento
       // não conta por omissão (não se sabe por onde se andou entretanto)
@@ -157,7 +220,7 @@ export class TrackFilter {
       return out(ok(true));
     }
     if (dt < o.minInterval) return out(no('intervalo'));
-    if (f.speed !== null && f.speed < 0.3 && d < Math.max(f.acc, o.minDistance)) return out(no('parado'));
+    if (speed !== null && speed < 0.3 && d < Math.max(f.acc, o.minDistance)) return out(no('parado'));
     if (d < Math.max(o.minDistance, f.acc / 2)) return out(no('proximo'));
     this.accept(i, f);
     return out(ok());
@@ -183,16 +246,16 @@ export class TrackFilter {
     this.resumedPending = false;
   }
 
-  private jump(i: number, f: RawFix): { index: number; decision: FilterDecision }[] {
+  private jump(i: number, f: RawFix, flags: FixFlag[]): { index: number; decision: FilterDecision }[] {
     const o = this.opts;
     const prev = this.pending[this.pending.length - 1];
     const coherent =
       prev && f.t > prev.f.t && geodesicDistance([prev.f.lon, prev.f.lat], [f.lon, f.lat]) / ((f.t - prev.f.t) / 1000) <= o.maxSpeed;
-    this.pending = coherent ? [...this.pending, { i, f }] : [{ i, f }];
-    if (this.pending.length < o.confirmJump) return [{ index: i, decision: no('salto') }];
-    // deslocação confirmada: aceitar as posições pendentes; a 1.ª abre uma lacuna
+    this.pending = coherent ? [...this.pending, { i, f, flags }] : [{ i, f, flags }];
+    if (this.pending.length < o.confirmJump) return [{ index: i, decision: withFlags(no('salto'), flags) }];
+    // deslocação confirmada: aceitar as posições pendentes; a 1.ª abre uma lacuna (avisos mantidos)
     const confirmed = this.pending;
-    const res = confirmed.map((p, k) => ({ index: p.i, decision: ok(k === 0) }));
+    const res = confirmed.map((p, k) => ({ index: p.i, decision: withFlags(ok(k === 0), p.flags) }));
     this.accept(i, f);
     return res;
   }
@@ -222,6 +285,8 @@ export interface TrackPoint extends RawFix {
   status: 'ok' | 'rejeitado';
   reason: RejectReason | null;
   gap: boolean;
+  /** Avisos de validação de velocidade/rumo/altitude (ausente/null = nenhum; o valor recebido fica intacto). */
+  flags?: FixFlag[] | null;
   /** Decisão manual na revisão: true = excluído, false = incluído à força, null = segue o filtro. */
   excluded: boolean | null;
   /** Alteração manual da posição (a posição recebida do GPS fica em `orig`). */
@@ -283,4 +348,51 @@ export function rejectCounts(points: Pick<TrackPoint, 'status' | 'reason'>[]): P
   const c: Partial<Record<RejectReason, number>> = {};
   for (const p of points) if (p.status === 'rejeitado' && p.reason) c[p.reason] = (c[p.reason] ?? 0) + 1;
   return c;
+}
+
+// —— estado da gravação e períodos sem posições ——
+
+/** Segundos sem receber posições a partir dos quais a gravação deixa de se apresentar como ativa. */
+export const NO_FIX_S = 10;
+
+export type RecordingState = 'gravando' | 'sem-posicoes' | 'pausado';
+
+/**
+ * Estado real da gravação: "a gravar" só enquanto chegam posições. `lastRx` = hora de receção da
+ * última posição (qualquer, mesmo rejeitada: o GPS está a responder); `since` = início/retoma da
+ * parte atual (uma posição recebida antes disso não conta). `gpsOk` = o serviço de localização não
+ * está em erro (permissão negada, indisponível…).
+ */
+export function recordingState(
+  status: 'gravando' | 'pausado' | 'terminado' | 'descartado',
+  lastRx: number | null,
+  since: number,
+  now: number,
+  gpsOk = true,
+): { state: RecordingState; silentS: number } {
+  if (status !== 'gravando') return { state: 'pausado', silentS: 0 };
+  const ref = Math.max(lastRx ?? since, since);
+  const silentS = Math.max(0, (now - ref) / 1000);
+  return { state: !gpsOk || silentS > NO_FIX_S ? 'sem-posicoes' : 'gravando', silentS };
+}
+
+/**
+ * Períodos sem posições recebidas (> `NO_FIX_S`) dentro de cada parte, a partir dos pontos gravados
+ * (hora de receção quando existe; senão a hora da posição). Os pontos acrescentados na revisão não
+ * contam. Nada é inventado: estes períodos só são registados, e o troço correspondente é lacuna
+ * (não contado) quando passa de `gapTime` ou tem uma posição marcada como regresso do segundo plano.
+ */
+export function noFixPeriods(points: Pick<TrackPoint, 'seq' | 'part' | 't' | 'rx' | 'manual'>[]): { from: number; to: number; seconds: number }[] {
+  const pts = points.filter((p) => p.manual !== 'adicionado').sort((a, b) => a.seq - b.seq);
+  const out: { from: number; to: number; seconds: number }[] = [];
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k - 1];
+    const b = pts[k];
+    if (a.part !== b.part) continue; // pausa: não é falta de sinal
+    const ta = a.rx ?? a.t;
+    const tb = b.rx ?? b.t;
+    const s = (tb - ta) / 1000;
+    if (s > NO_FIX_S) out.push({ from: ta, to: tb, seconds: s });
+  }
+  return out;
 }

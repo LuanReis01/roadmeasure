@@ -6,7 +6,7 @@
 import './browser-env';
 import Dexie from 'dexie';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { geodesicDestination, type LonLat, type RawFix } from '@roadmeasure/geo';
+import { geodesicDestination, noFixPeriods, type LonLat, type RawFix } from '@roadmeasure/geo';
 import { measureDb, quantities, type Measurement } from '../src/features/measure/db';
 import {
   createMeasurement,
@@ -211,5 +211,73 @@ describe('percurso GPS', () => {
     const h = await measurementHistory(m.id);
     expect(h.map((x) => x.action)).toEqual(['criada', 'editada', 'editada']);
     expect(r.rev).toBe(3);
+  });
+});
+
+describe('E1b: integridade da gravação (sinal, valores inválidos, recuperação)', () => {
+  it('perda e regresso do sinal: nenhuma posição é inventada; o troço sem posições é lacuna e fica registado', async () => {
+    const s = await TrackSession.start('pe', 'Sem sinal');
+    const a = walk([-8.7, 40.0], 6, 3, 0); // 15 m
+    for (const f of a) await s.add(f);
+    // 40 s sem posições (> gapTime a pé = 30 s), depois volta 60 m à frente
+    const b = walk(geodesicDestination([a[5].lon, a[5].lat], 90, 60), 5, 3, 45_000);
+    for (const f of b) await s.add(f);
+    const m = (await s.finish())!;
+    const pts = await trackPoints(s.track.id);
+    expect(pts).toHaveLength(11); // só as recebidas
+    expect(quantities(m).main.value).toBeCloseTo(15 + 12, 1); // o troço de 60 m não conta
+    expect(quantities(m).geo.excludedLength).toBeCloseTo(60, 0);
+    expect(noFixPeriods(pts)).toHaveLength(1);
+    expect(noFixPeriods(pts)[0].seconds).toBeCloseTo(40, 5);
+  });
+
+  it('valores inválidos: posição aceite, valor recebido guardado tal como veio, aviso guardado e mantido no recálculo', async () => {
+    const s = await TrackSession.start('pe', 'Valores inválidos');
+    const fx = walk([-8.71, 40.0], 5, 3, 0).map((f, k) => (k === 2 ? { ...f, speed: -3, heading: 720, alt: 1e6 } : f));
+    for (const f of fx) await s.add(f);
+    await s.finish();
+    let p = (await trackPoints(s.track.id)).find((x) => x.seq === 2)!;
+    expect(p).toMatchObject({ status: 'ok', speed: -3, heading: 720, alt: 1e6, flags: ['velocidade-invalida', 'rumo-invalido', 'altitude-invalida'] });
+    expect((await trackPoints(s.track.id)).filter((x) => x.flags?.length)).toHaveLength(1);
+    await refilter(s.track.id);
+    p = (await trackPoints(s.track.id)).find((x) => x.seq === 2)!;
+    expect(p.flags).toEqual(['velocidade-invalida', 'rumo-invalido', 'altitude-invalida']);
+    expect(p.speed).toBe(-3);
+  });
+
+  it('reentrega exata da última posição (retoma/recuperação) não duplica pontos; posições novas continuam a numeração', async () => {
+    const s = await TrackSession.start('pe', 'Reentrega');
+    const fx = walk([-8.72, 40.0], 4, 3, 0).map((f, k) => (k === 3 ? { ...f, alt: NaN } : f));
+    for (const f of fx) await s.add(f);
+    expect(await s.add(fx[3])).toEqual([]); // o navegador repete a mesma posição
+    expect(await trackPoints(s.track.id)).toHaveLength(4);
+    // aplicação fechada → recuperar → retomar
+    const r = await TrackSession.recover((await unfinishedTracks()).find((t) => t.id === s.track.id)!);
+    await r.resume();
+    expect(await r.add(fx[3])).toEqual([]); // a última posição volta a ser entregue ao retomar
+    const next = walk(geodesicDestination([fx[3].lon, fx[3].lat], 90, 3), 2, 3, 10_000);
+    const out = await r.add(next[0]);
+    expect(out.map((o) => o.seq)).toEqual([4]);
+    await r.add(next[1]);
+    const pts = await trackPoints(s.track.id);
+    expect(pts).toHaveLength(6);
+    expect(pts.find((x) => x.seq === 3)!.flags).toEqual(['altitude-invalida']); // aviso preservado na recuperação
+    const m = (await r.finish())!;
+    expect(m.breaks).toEqual([4]); // a pausa (fecho da aplicação) não conta
+  });
+
+  it('em pausa nada é gravado; ao retomar, a 1.ª posição abre uma parte nova (sem distância artificial)', async () => {
+    const s = await TrackSession.start('carro', 'Pausa');
+    const a = walk([-8.73, 40.0], 3, 20, 0);
+    for (const f of a) await s.add(f);
+    await s.pause();
+    expect(await s.add(walk([-8.72, 40.0], 1, 20, 5000)[0])).toEqual([]);
+    await s.resume();
+    const b = walk(geodesicDestination([a[2].lon, a[2].lat], 90, 2000), 3, 20, 300_000);
+    for (const f of b) await s.add(f);
+    const m = (await s.finish())!;
+    expect(quantities(m).main.value).toBeCloseTo(80, 0);
+    expect(await trackPoints(s.track.id)).toHaveLength(6);
+    expect(noFixPeriods(await trackPoints(s.track.id))).toHaveLength(0); // a pausa não é falta de sinal
   });
 });

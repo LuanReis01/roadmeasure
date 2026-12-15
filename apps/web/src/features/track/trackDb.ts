@@ -79,6 +79,7 @@ export const toRow = (trackId: string, seq: number, part: number, f: RawFix, d: 
   status: d.status,
   reason: d.reason,
   gap: d.gap,
+  ...(d.flags ? { flags: d.flags } : {}),
   excluded: null,
   manual: null,
   orig: null,
@@ -120,14 +121,27 @@ export class TrackSession {
       f.push(p.orig ? { ...p, lon: p.orig[0], lat: p.orig[1] } : p);
     }
     const s = new TrackSession(track, f, pts.length ? Math.floor(pts[pts.length - 1].seq) + 1 : 0);
+    const lastPt = pts[pts.length - 1];
+    if (lastPt) s.lastReceived = { t: lastPt.t, lon: lastPt.orig ? lastPt.orig[0] : lastPt.lon, lat: lastPt.orig ? lastPt.orig[1] : lastPt.lat };
     // ao reabrir fica sempre em pausa; retomar abre uma nova parte (o intervalo não é contado)
     if (track.status !== 'pausado') s.track = await setTrackStatus(track.id, 'pausado');
     return s;
   }
 
-  /** Acrescenta uma posição GPS; devolve as decisões (nova e revistas). */
+  /** Última posição recebida (para ignorar reentregas exatas da mesma posição). */
+  lastReceived: { t: number; lon: number; lat: number } | null = null;
+
+  /**
+   * Acrescenta uma posição GPS; devolve as decisões (nova e revistas).
+   * Uma reentrega EXATA da última posição recebida (mesma hora e mesmas coordenadas — acontece ao
+   * retomar, ao recuperar ou quando o navegador repete a última posição) não é uma nova receção:
+   * não é gravada outra vez nem conta. Posições diferentes são sempre gravadas (aceites ou rejeitadas).
+   */
   add(fix: RawFix): Promise<{ seq: number; decision: FilterDecision }[]> {
     if (this.track.status !== 'gravando') return Promise.resolve([]);
+    const lr = this.lastReceived;
+    if (lr && lr.t === fix.t && lr.lon === fix.lon && lr.lat === fix.lat) return Promise.resolve([]);
+    this.lastReceived = { t: fix.t, lon: fix.lon, lat: fix.lat };
     const base = this.nextSeq - this.filter.count;
     const res = this.filter.push(fix);
     const seq = this.nextSeq++;
@@ -138,7 +152,7 @@ export class TrackSession {
       measureDb.transaction('rw', measureDb.trackPoints, async () => {
         for (const r of out) {
           if (r.seq === seq) await measureDb.trackPoints.add(toRow(trackId, seq, part, fix, r.decision));
-          else await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, r.seq]).modify({ status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap });
+          else await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, r.seq]).modify({ status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null });
         }
       }),
     );
@@ -258,6 +272,6 @@ export async function refilter(trackId: string) {
   const raw = pts.map((p) => ({ ...p, lon: p.orig ? p.orig[0] : p.lon, lat: p.orig ? p.orig[1] : p.lat }));
   const dec = filterTrack(raw, t.opts);
   await measureDb.transaction('rw', measureDb.trackPoints, async () => {
-    for (let k = 0; k < pts.length; k++) await patchPoint(trackId, pts[k].seq, { status: dec[k].status, reason: dec[k].reason, gap: dec[k].gap });
+    for (let k = 0; k < pts.length; k++) await patchPoint(trackId, pts[k].seq, { status: dec[k].status, reason: dec[k].reason, gap: dec[k].gap, flags: dec[k].flags ?? null });
   });
 }
