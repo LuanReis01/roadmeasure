@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { usePkStore } from './pkStore';
 import { QualityBadge } from './PkInfo';
-import ImportDialog from './ImportDialog';
+// a janela de importação (leitores de Shapefile/KML/CSV) só é descarregada quando é aberta
+const ImportDialog = lazy(() => import('./ImportDialog'));
 
 /** Secção do painel lateral: camada de PK, conjuntos de dados e importação. */
 export default function PkPanel() {
@@ -120,7 +121,11 @@ export default function PkPanel() {
           Importar dados de PK…
         </button>
       </div>
-      {importing && <ImportDialog onClose={() => setImporting(false)} />}
+      {importing && (
+        <Suspense fallback={null}>
+          <ImportDialog onClose={() => setImporting(false)} />
+        </Suspense>
+      )}
     </section>
   );
 }

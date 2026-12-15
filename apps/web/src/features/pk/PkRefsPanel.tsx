@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import { formatLength, formatPk, normalizeRoadRef, parsePkValue, type RefStatus } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { usePkStore } from './pkStore';
 import { useRefUi } from './refUiStore';
 import RefDetail, { StatusBadge } from './RefDetail';
-import ImportDialog from './ImportDialog';
+const ImportDialog = lazy(() => import('./ImportDialog')); // carregada só quando é aberta
 import { exportPackage, importPackage } from './refsDb';
 import { setUserName, userName } from './identity';
 import { calculatedToGeoJSON, download, refsToCsv, refsToGeoJSON } from './refsExport';
@@ -304,7 +304,11 @@ export default function PkRefsPanel() {
           A sincronização é feita por troca de pacotes (email, pasta partilhada…): as referências novas são acrescentadas, as corrigidas atualizadas e as alterações simultâneas ficam em conflito para decisão. Nada é apagado. A sincronização automática por servidor, com autenticação, é da Fase 5.
         </p>
       </div>
-      {importing && <ImportDialog target="refs" onClose={() => setImporting(false)} />}
+      {importing && (
+        <Suspense fallback={null}>
+          <ImportDialog target="refs" onClose={() => setImporting(false)} />
+        </Suspense>
+      )}
       {/* consulta rápida de PK calculado */}
       <PkLookup />
     </section>

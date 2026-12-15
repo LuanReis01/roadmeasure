@@ -164,22 +164,58 @@ export const TWIN_DIST = 60;
 export function primaryAxes(all: Route[]): { axes: Route[]; twins: Route[][] } {
   const sorted = [...all].sort((a, b) => b.length - a.length);
   const axes: Route[] = [];
+  const boxes: Box[] = [];
   const twins: Route[][] = [];
+  const n = 40;
+  const need = Math.ceil(0.8 * (n + 1) - 1e-9); // near / (n + 1) >= 0.8
   for (const ax of sorted) {
-    const n = 40;
+    // pontos de amostra calculados uma vez por eixo (não por eixo comparado)
+    let samples: LonLat[] | null = null;
     let host = -1;
     for (let i = 0; i < axes.length && host < 0; i++) {
+      samples ??= Array.from({ length: n + 1 }, (_, k) => ax.pointAt((ax.length * k) / n));
       let near = 0;
-      for (let k = 0; k <= n; k++) if (axes[i].project(ax.pointAt((ax.length * k) / n)).offset <= TWIN_DIST) near++;
-      if (near / (n + 1) >= 0.8) host = i;
+      let left = n + 1;
+      for (const s of samples) {
+        left--;
+        // fora do retângulo do eixo (alargado com margem) => a mais de TWIN_DIST: não é preciso projetar
+        if (inBox(boxes[i], s) && axes[i].project(s).offset <= TWIN_DIST) near++;
+        if (near >= need || near + left < need) break; // resultado já decidido
+      }
+      if (near >= need) host = i;
     }
     if (host >= 0) twins[host].push(ax);
     else {
       axes.push(ax);
+      boxes.push(boxAround(ax.coords, TWIN_DIST));
       twins.push([]);
     }
   }
   return { axes, twins };
+}
+
+type Box = { minLon: number; minLat: number; maxLon: number; maxLat: number };
+
+/** Retângulo das coordenadas alargado por pelo menos `margin` metros (margem dupla, por segurança). */
+function boxAround(coords: LonLat[], margin: number): Box {
+  let minLon = Infinity;
+  let minLat = Infinity;
+  let maxLon = -Infinity;
+  let maxLat = -Infinity;
+  for (const [lon, lat] of coords) {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  const dLat = (2 * margin) / 110_000;
+  const cos = Math.cos((Math.min(89, Math.max(Math.abs(minLat), Math.abs(maxLat)) + 1) * Math.PI) / 180);
+  const dLon = (2 * margin) / (111_320 * cos);
+  return { minLon: minLon - dLon, minLat: minLat - dLat, maxLon: maxLon + dLon, maxLat: maxLat + dLat };
+}
+
+function inBox(b: Box, [lon, lat]: LonLat): boolean {
+  return lon >= b.minLon && lon <= b.maxLon && lat >= b.minLat && lat <= b.maxLat;
 }
 
 /**

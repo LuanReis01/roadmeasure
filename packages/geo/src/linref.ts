@@ -262,6 +262,13 @@ export interface CalibrationReport {
 
 /** Junta troços de uma mesma estrada cujas extremidades coincidem (≤ tol m), formando eixos contínuos. */
 export function chainLines(lines: LonLat[][], tol = 5): LonLat[][] {
+  // rejeição rápida (aproximação plana com folga de 50 %) antes da distância geodésica exata
+  const near = (a: LonLat, b: LonLat) => {
+    if (Math.abs(a[1] - b[1]) * 110_000 > tol * 1.5) return false;
+    const cos = Math.cos((Math.max(Math.abs(a[1]), Math.abs(b[1])) * Math.PI) / 180);
+    if (Math.abs(a[0] - b[0]) * 111_320 * cos > tol * 1.5) return false;
+    return geodesicDistance(a, b) <= tol;
+  };
   const pool = lines.filter((l) => l.length >= 2).map((l) => [...l]);
   const out: LonLat[][] = [];
   while (pool.length) {
@@ -273,10 +280,10 @@ export function chainLines(lines: LonLat[][], tol = 5): LonLat[][] {
         const l = pool[i];
         const head = chain[0];
         const tail = chain[chain.length - 1];
-        if (geodesicDistance(tail, l[0]) <= tol) chain = chain.concat(l.slice(1));
-        else if (geodesicDistance(tail, l[l.length - 1]) <= tol) chain = chain.concat([...l].reverse().slice(1));
-        else if (geodesicDistance(head, l[l.length - 1]) <= tol) chain = l.slice(0, -1).concat(chain);
-        else if (geodesicDistance(head, l[0]) <= tol) chain = [...l].reverse().slice(0, -1).concat(chain);
+        if (near(tail, l[0])) chain = chain.concat(l.slice(1));
+        else if (near(tail, l[l.length - 1])) chain = chain.concat([...l].reverse().slice(1));
+        else if (near(head, l[l.length - 1])) chain = l.slice(0, -1).concat(chain);
+        else if (near(head, l[0])) chain = [...l].reverse().slice(0, -1).concat(chain);
         else continue;
         pool.splice(i, 1);
         grown = true;

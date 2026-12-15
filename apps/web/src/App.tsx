@@ -6,6 +6,7 @@ import IdentifyCard from './features/pk/IdentifyCard';
 import GpsControl from './features/gps/GpsControl';
 import StatusBar from './components/StatusBar';
 import { usePkStore } from './features/pk/pkStore';
+import { useMapStore } from './store/mapStore';
 import MeasureTool from './features/measure/MeasureTool';
 import TrackPanel from './features/track/TrackPanel';
 import MeasurePanel from './features/measure/MeasurePanel';
@@ -40,10 +41,10 @@ export default function App() {
     }
   }, [selectedMeasure]);
 
-  // Dados de PK guardados localmente + geometria oficial (identificação estrada/PK)
-  useEffect(() => {
-    void usePkStore.getState().refresh();
-  }, []);
+  // Dados de PK guardados localmente + geometria oficial (identificação estrada/PK).
+  // Só depois de o mapa base estar desenhado e o navegador livre: o cálculo do motor de PK
+  // ocupa o processador e não deve atrasar o aparecimento do mapa (sobretudo em telemóveis).
+  useEffect(() => startPkAfterFirstPaint(), []);
 
   return (
     <div className="flex h-full flex-col">
@@ -105,4 +106,36 @@ export default function App() {
       <StatusBar />
     </div>
   );
+}
+
+/** Arranca o motor de PK quando o mapa fica desenhado pela primeira vez (ou ao fim de 8 s, sem rede). */
+function startPkAfterFirstPaint(): () => void {
+  let done = false;
+  const start = () => {
+    if (done) return;
+    done = true;
+    cleanup();
+    const go = () => {
+      const pk = usePkStore.getState();
+      if (pk.status === 'idle') void pk.refresh(); // um gesto do utilizador pode já o ter pedido
+    };
+    if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 1500 });
+    else setTimeout(go, 50);
+  };
+  const fallback = setTimeout(start, 8000);
+  const whenMap = (map: ReturnType<typeof useMapStore.getState>['map']) => {
+    if (!map) return false;
+    if (map.loaded()) start();
+    else map.once('idle', start);
+    return true;
+  };
+  const unsub = whenMap(useMapStore.getState().map) ? () => {} : useMapStore.subscribe((s) => void (s.map && whenMap(s.map) && unsub()));
+  function cleanup() {
+    clearTimeout(fallback);
+    unsub();
+  }
+  return () => {
+    done = true;
+    cleanup();
+  };
 }
