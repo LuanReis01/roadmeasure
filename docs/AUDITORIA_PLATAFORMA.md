@@ -182,7 +182,7 @@ Cada etapa é pequena, testada e publicada; nada existente é removido. Estimati
 | **E3** | **Filtro adaptativo** | Deteção de paragem sem velocidade (janela estatística); limiar "próximo" limitado nas mudanças de rumo (preserva curvas); perfil automático por velocidade (parado / a pé / lento / veículo) mantendo os perfis manuais; **trajetórias de referência sintéticas** (reta, curva, rotunda, paragem com deriva, urbano ruidoso) com métricas (erro médio, mediana, P95, diferença de distância) em testes. Os percursos antigos mantêm o filtro com que foram gravados. | E1 | 2 |
 | **E4** | **Rastreabilidade do percurso** | Edições de pontos no histórico; exportação das camadas original / filtrada / final (GeoJSON); indicador de qualidade do percurso com motivos. | E3 | 1 |
 | **E5** | **Origem "estrada calculada"** | Nova origem `rede` (percurso calculado) com migração compatível dos dados existentes (por nota/nome); etiqueta clara na lista, no relatório e na base central. | — | 0,5 |
-| **E6** | **GPS em segundo plano (app nativa)** | Avaliação e protótipo com **Capacitor** + plugin de localização em segundo plano, reutilizando o mesmo código web. Android primeiro (APK instalável fora da loja, sem custo). **Precisa de decisão D1 e de teste em aparelho real.** | E1–E3 | 2–3 |
+| **E6** | **GPS em segundo plano (app nativa)** — *suspensa: D1 = só web nesta fase (ver §5.1)* | Avaliação e protótipo com **Capacitor** + plugin de localização em segundo plano, reutilizando o mesmo código web. Android primeiro (APK instalável fora da loja, sem custo). **Precisa de decisão D1 e de teste em aparelho real.** | E1–E3 | 2–3 |
 | **E7** | **Fotografias georreferenciadas** | Captura (`<input capture>`/câmara) ou importação; o original intacto no IndexedDB; metadados (posição/precisão/hora/PK/estrada/sentido; "localização posterior" quando não há GPS); ligação a medição, referência PK, percurso e elemento; mapa; relatório; envio para o Storage conforme D3. | D3 | 2 |
 | **E8** | **Levantamentos** | Acrescentar aos projetos os campos em falta (descrição, estrada/zona, datas, responsável, equipa, tipo, estado). Recomendação: **projeto = levantamento** (evita duplicar a partilha e as permissões já testadas). Camadas por tipo de dado e por levantamento no mapa. | — | 1 |
 | **E9** | **Inventário de elementos** | Entidade "elemento" (id, categoria, tipo configurável, posição/linha, estrada, sentido, PK com proveniência, estado, notas, fotos, autor, precisão, origem), simbologia, filtros, arquivo (não apagar), histórico, sincronização; ligação a vários levantamentos sem duplicar. Categorias iniciais genéricas; o catálogo oficial entra quando o cliente o fornecer (D4). | E7, E8 | 3 |
@@ -238,3 +238,95 @@ Cada etapa é pequena, testada e publicada; nada existente é removido. Estimati
 ## 4. O que **não** muda
 
 Motor geodésico, motor de PK, sincronização e RLS, relatórios atuais, PWA e cópias de segurança. São alterados apenas localmente quando uma etapa o exigir, e sempre com compatibilidade dos dados já guardados (migrações Dexie com cópia prévia; migrações SQL não destrutivas).
+
+---
+
+## 5. Revisão face ao pedido de 2026-12-15 ("Prompt master", Fase A)
+
+Revisão feita sobre o código depois das etapas E1 (`b36ea23`) e E2 (`9010ea4`). **Nenhum código foi alterado nesta revisão.**
+
+### 5.1 Decisões
+
+| # | Estado | Consequência |
+|---|---|---|
+| **D1** | **Decidido: só web nesta fase.** | A **E6 fica suspensa** (numeração mantida). Fica documentado que a gravação com o ecrã bloqueado precisa de localização nativa (ex.: Capacitor) numa fase futura. A arquitetura não a impede: o filtro e a gravação (`packages/geo`, `TrackSession`) não dependem da API do navegador; basta outra fonte de posições a chamar `TrackSession.add`. |
+| **D3** | Decidido: original no telemóvel + cópia reduzida na nuvem. | E7 segue esta regra; o original nunca é apagado automaticamente. |
+| **D4** | Decidido: categorias genéricas até haver o catálogo do cliente. | E9 com categorias configuráveis. |
+| **D6** | Decidido: projeto = levantamento. | E8 acrescenta metadados ao projeto, sem nova entidade. |
+| **D2** | **Já existe** na §3: teste em aparelho real. **Por confirmar.** | Sem ele, E1–E3 e as melhorias de segundo plano ficam "validadas por simulação", nunca "validadas em campo". Não bloqueia a implementação. |
+| **D5** | **Já existe** na §3: fontes de mapa para os pacotes sem rede. **Por confirmar.** | Só bloqueia a E12 (a última fase). |
+
+**Sobre a "E15":** a etapa existe na §2: **E15 — Validação em campo** (protocolo escrito e execução pelo utilizador com telemóveis reais). O resumo recebido omitiu-a; não foi inventada. Mantém-se, salvo indicação em contrário.
+
+### 5.2 Os 7 problemas do pedido, confirmados no código
+
+| Problema | Estado após E1/E2 | O que falta | Etapa |
+|---|---|---|---|
+| **1 — Gravação em segundo plano** | 🟡 Parcial. Feito: o regresso do segundo plano abre uma lacuna; o Wake Lock é pedido de novo; contagem de interrupções; texto honesto. | (a) O painel mostra **"A gravar" mesmo sem receber posições**: deve passar a "Sem posições há X s" (o aviso existe, mas o estado não muda). (b) Registar o início e o fim de cada interrupção (hoje só a posição de regresso fica marcada). (c) Limitações documentadas e confirmadas em aparelho (D2). | E1b |
+| **2 — Posições inválidas e antigas** | 🟡 Parcial. Feito: latitude/longitude (NaN, gama, 0,0), precisão, hora, posições atrasadas. | Validar a **velocidade** (negativa, NaN, > 100 m/s), o **rumo** (fora de 0–360) e a **altitude** (NaN, absurda): valores inválidos passam a `null`, guardando o original. Posição incoerente com a velocidade declarada. | E1b |
+| **3 — Distância falsa parado** | ❌ Confirmado em `track.ts`: sem velocidade do aparelho, só a regra "próximo" trava a deriva. | Deteção de imobilidade por janela (dispersão vs. precisão, deslocamento líquido vs. percorrido), sem eliminar a caminhada lenta. | E3 |
+| **4 — Curvas cortadas** | ❌ Confirmado: limiar único max(distância mínima, precisão/2). | Limiar adaptado à velocidade, à precisão e à mudança de rumo. | E3 |
+| **5 — Origem da medição pela estrada** | ❌ Confirmado: `roadMeasure.ts` grava `origin: 'desenho'`. **A base central só aceita `desenho`/`gps`/`pk`** (`0001_schema.sql:173`). | Nova origem (`estrada`) + **migração SQL 0006, não destrutiva** (alarga a regra de validação), **aplicada pelo utilizador** no Supabase, como a 0004/0005. Guardar os pontos inicial e final, a fonte (RRN e data), a data do cálculo e as limitações. A "linha reta" já se distingue pelo tipo (`distancia`). | E5 |
+| **6 — Sinal otimista** | ✅ Níveis 1 (precisão declarada) e 2 (qualidade estimada da receção) feitos na E2. | Nível 3, **confiança da trajetória registada** (por percurso). | E4 |
+| **7 — Edições sem histórico** | ❌ Confirmado: `movePoint`/`togglePoint`/`insertPoint` não escrevem no histórico. A posição original fica em `orig`, mas não há registo de quem, quando, porquê nem do estado anterior. | Registo das edições de pontos (antes/depois, tipo, autor, motivo) e "repor o original". | E4 |
+
+### 5.3 Ecrãs (verificado no navegador interno, 2026-12-15)
+
+| Tamanho | Resultado |
+|---|---|
+| Telemóvel pequeno 320×568 | 🟠 **R1:** com o painel lateral aberto, a barra flutuante (Medir/GPS/PK/zoom) **tapa o separador "Medições"**. **R3:** a pesquisa fica com ~70 px (só se lê "Estrada"). O menu Medir cabe bem. |
+| Telemóvel convencional 390×844 | ✅ Ecrã principal e menu Medir corretos. **R2:** a atribuição do mapa ocupa 3–4 linhas no fundo. |
+| Telemóvel grande 430×932 | 🟠 R1 também (a barra tapa a margem direita do painel). R2. |
+| Tablet vertical 768×1024 | ✅ Painel ao lado do mapa; controlos acessíveis. |
+| Tablet horizontal 1024×768 | ✅ |
+| Computador | ✅ (uso habitual) |
+
+Ainda **não verificados** em todos os tamanhos: os formulários (registar PK, relatório, projeto, revisão do percurso) e o painel do GPS em 320 px. Passam a ser critério de aceitação de cada etapa que lhes toque. A emulação de tamanho não substitui um telemóvel real (toque, teclado virtual, barra do navegador).
+
+### 5.4 Gravação web em segundo plano: limitações
+
+O que se sabe, **a confirmar em aparelho (D2)**:
+- **Android (Chrome):** com o ecrã bloqueado ou a página escondida, `watchPosition` deixa de entregar posições ou passa a entregá-las muito espaçadas. A aplicação instalada (PWA) comporta-se da mesma forma.
+- **iOS (Safari ou PWA):** a página fica suspensa em segundo plano e deixa de receber posições.
+- **Wake Lock:** mantém o ecrã ligado **só enquanto a página está visível**. O sistema liberta-o ao mudar de aplicação ou com bateria fraca. **Não é localização em segundo plano.**
+
+Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação visível. O que a versão web garante é **não esconder a falha**: lacuna marcada, interrupções contadas, distância não somada.
+
+### 5.5 Plano ajustado ao código real
+
+| Ordem | Etapa | Conteúdo | Ficheiros principais | Critérios de aceitação |
+|---|---|---|---|---|
+| 1 | **E1b** | Completar os problemas 1 e 2 (§5.2). | `track.ts`, `trackStore.ts`, `TrackPanel.tsx` | Testes de velocidade/rumo/altitude inválidos; o estado "Sem posições" aparece ao fim de `gapTime`; percursos antigos inalterados. |
+| 2 | **R** | Correções de ecrã R1–R3. | `App.tsx`, `MapRail.tsx`, `MapView.tsx` | 6 tamanhos sem sobreposições, com capturas no relatório. |
+| 3 | **E3** | Filtro adaptativo (problemas 3 e 4) + trajetórias de referência por cenário (parado, caminhada lenta/normal, corrida, curvas apertadas, automóvel, sinal fraco, perda de sinal), com **erro médio, mediana, P95, diferença de distância, desvio lateral, curvas preservadas, pontos eliminados indevidamente e distância falsa parado**. Os percursos antigos mantêm o filtro original (versão do filtro guardada no percurso). | `track.ts`, novo `test/trajetorias/*` | Tabela por cenário no relatório; nenhum cenário pior do que o filtro atual. |
+| 4 | **E4** | Rastreabilidade: histórico das edições de pontos, repor o original, geometrias original / filtrada / editada separadas na exportação, confiança da trajetória. | `trackDb.ts`, `db.ts` (Dexie v3 com cópia prévia), `TrackPanel.tsx`, `rawFile.ts` | Cada edição tem antes/depois; repor devolve exatamente a posição recebida; testes de migração. |
+| 5 | **E5** | Origem `estrada` + metadados do cálculo + migração 0006. | `roadMeasure.ts`, `db.ts`, `measureStore.ts`, `db/migrations/0006_*.sql`, relatórios | Teste com PostgreSQL real (PGlite); medições antigas intactas; etiqueta própria na lista, no PDF, no Excel e no GeoJSON. |
+| 6 | E8 → E7 → E9 → E10 → E13 | Levantamentos, fotografias, inventário, PK por intervalo, relatórios. | — | Cada um com testes e verificação nos 6 tamanhos. |
+| 7 | E11, E12 (depois de D5), E14 | Ajuste à estrada, pacotes sem rede, desempenho. | — | — |
+| — | E6 | **Suspensa (D1).** | — | — |
+| — | E15 | Validação em campo pelo utilizador (D2). | — | Erro médio, mediana e P95 com telemóveis reais. |
+
+**Dependências:**
+- E3 depende de E1b.
+- E4 depende de E3 (a versão do filtro é guardada no percurso).
+- E5 é independente, mas precisa que o utilizador aplique a migração.
+- E7 e E9 dependem de E8.
+- E10 depende de E9.
+- E13 depende de E4, E7 e E9.
+
+**Riscos:**
+- Limiares sem dados de campo (mitigado pelas trajetórias de referência e pela E15).
+- Migrações (mitigado com cópia prévia, PGlite e alterações não destrutivas).
+- Espaço no telemóvel (fotografias originais) e o limite de 1 GB do Storage (D3).
+- Fiabilidade da gravação em segundo plano na web (§5.4).
+
+### 5.6 Progresso (sem arredondar para cima)
+
+| Etapa | % | Validação |
+|---|---|---|
+| E1 | 80 % | Testes automáticos (8) e navegador; faltam a E1b e o teste em aparelho. |
+| E2 | 100 % de implementação | Testes automáticos (10) e navegador com posições simuladas; falta o teste em aparelho. |
+| Restantes (E3–E5, E7–E14) | 0 % | — |
+
+- **Plano de evolução:** ≈ 9 % (1,8 de ≈ 20 sessões, sem a E6).
+- **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
