@@ -16,8 +16,9 @@
  *    num ficheiro gzip para o Storage privado `gps-percursos` (uploadRawTracks/downloadRawTracks).
  */
 import { isUsed } from '@roadmeasure/geo';
-import { quantities, measureDb, LOCAL_PROJECT_ID, type LocalProject, type Measurement, type MeasureHistoryEntry, type OutboxOp, type TrackRow } from '../measure/db';
+import { quantities, measureDb, LOCAL_PROJECT_ID, type LocalProject, type Measurement, type MeasureHistoryEntry, type OutboxOp, type SurveyMeta, type TrackRow } from '../measure/db';
 import { diffMeasurement, enqueue } from '../measure/measureRepo';
+import { normalizeSurvey } from '../measure/projects';
 import { deviceId, userName } from '../pk/identity';
 import { decodeRaw, encodeRaw, rawPath, RAW_BUCKET, RAW_MIME } from '../track/rawFile';
 import { applyRefChanges, pushRefs, refCounts, type RefReport } from './refSync';
@@ -184,11 +185,19 @@ function history(m: Measurement, action: MeasureHistoryEntry['action'], changes:
   return { id: crypto.randomUUID(), measurementId: m.id, at: new Date().toISOString(), user: who(), deviceId: deviceId(), action, rev: m.rev, changes, reason };
 }
 
+/**
+ * E8: descrição e dados do levantamento a enviar com o projeto. Só os que este dispositivo conhece
+ * (com a migração 0007, o servidor mantém os campos que a operação não traz).
+ */
+function surveyData(p: LocalProject): Record<string, unknown> {
+  return { ...(p.description !== undefined ? { description: p.description } : {}), ...(p.survey ? { survey: p.survey } : {}) };
+}
+
 /** Garante que o projeto local existe no servidor (cria-o na primeira sincronização). */
 async function ensureRemoteProject(remote: Remote, p: LocalProject): Promise<string> {
   if (p.remoteId) return p.remoteId;
   const remoteId = p.id === LOCAL_PROJECT_ID ? crypto.randomUUID() : p.id;
-  const [r] = await remote.push([{ op_id: crypto.randomUUID(), entity: 'project', id: remoteId, base_rev: null, data: { name: p.name, deviceId: deviceId(), createdAt: p.createdAt } }]);
+  const [r] = await remote.push([{ op_id: crypto.randomUUID(), entity: 'project', id: remoteId, base_rev: null, data: { name: p.name, deviceId: deviceId(), createdAt: p.createdAt, ...surveyData(p) } }]);
   if (r?.status !== 'aplicada') throw new Error(`O servidor recusou criar o projeto "${p.name}": ${r?.error ?? r?.status}`);
   await measureDb.projects.update(p.id, { remoteId, remoteRev: r.rev ?? 1, role: 'dono', revoked: false });
   p.remoteId = remoteId;
@@ -250,7 +259,7 @@ async function projectOps(localId: string): Promise<OutboxOp[]> {
 /** Marca o projeto como eliminado (ou reposto) na base central; só o dono consegue (RLS). */
 async function pushProjectDeleted(remote: Remote, p: LocalProject, deletedAt: string | null, name = p.name): Promise<number> {
   const [r] = await remote.push([
-    { op_id: crypto.randomUUID(), entity: 'project', id: p.remoteId!, base_rev: p.remoteRev ?? null, data: { name, deviceId: deviceId(), createdAt: p.createdAt, deletedAt } },
+    { op_id: crypto.randomUUID(), entity: 'project', id: p.remoteId!, base_rev: p.remoteRev ?? null, data: { name, deviceId: deviceId(), createdAt: p.createdAt, deletedAt, ...surveyData(p) } },
   ]);
   if (r?.status === 'conflito') throw new Error(`O projeto "${p.name}" foi alterado noutro dispositivo: sincronize e tente de novo.`);
   if (r?.status !== 'aplicada') throw new Error(`O servidor recusou: ${r?.error ?? r?.status ?? 'sem resposta'}`);
@@ -307,6 +316,33 @@ export async function renameProject(remote: Remote | null, localId: string, newN
     return;
   }
   await measureDb.projects.update(p.id, { name });
+}
+
+/**
+ * E8: altera a descrição e os dados do levantamento. Projeto só deste dispositivo: muda logo.
+ * Projeto na base central: só o dono, com rede, e só fica alterado depois de o servidor confirmar que
+ * guardou os dados (uma base sem a migração 0007 ignorá-los-ia: nesse caso nada muda aqui e o erro
+ * explica o que falta).
+ */
+export async function updateSurvey(remote: Remote | null, localId: string, input: { description?: string; survey: SurveyMeta }): Promise<void> {
+  const survey = normalizeSurvey(input.survey);
+  const description = (input.description ?? '').trim();
+  if (description.length > 2000) throw new Error('Descrição demasiado longa (máx. 2000 caracteres).');
+  const p = await measureDb.projects.get(localId);
+  if (!p) throw new Error('Projeto inexistente.');
+  if (p.deletedAt) throw new Error('Reponha o projeto antes de alterar o levantamento.');
+  if (p.remoteId) {
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode alterar os dados deste levantamento.');
+    if (!remote) throw new Error('Entre na base central (e com rede) para alterar um levantamento partilhado.');
+    const rev = await pushProjectDeleted(remote, { ...p, description, survey }, null);
+    await measureDb.projects.update(p.id, { remoteRev: rev });
+    const rp = (await remote.myProjects()).find((x) => x.id === p.remoteId);
+    if (!rp || rp.survey === undefined)
+      throw new Error('A base central ainda não guarda os dados do levantamento: é preciso aplicar a migração 0007 (GUIA_TESTES §0.5). Os dados do levantamento não foram alterados.');
+    await measureDb.projects.update(p.id, { description: rp.description ?? description, survey: rp.survey ?? survey });
+    return;
+  }
+  await measureDb.projects.update(p.id, { description, survey });
 }
 
 /** Repõe um projeto eliminado (mesmas permissões de quem pode eliminar). */
@@ -438,6 +474,14 @@ async function downloadRawTracks(remote: Remote, report: SyncReport) {
   }
 }
 
+/** E8: descrição e levantamento vindos do servidor (ausentes numa base sem a migração 0007: nada muda). */
+function remoteSurvey(d: { description?: unknown; survey?: unknown }): Partial<LocalProject> {
+  return {
+    ...(typeof d.description === 'string' ? { description: d.description } : {}),
+    ...(d.survey && typeof d.survey === 'object' ? { survey: d.survey as SurveyMeta } : {}),
+  };
+}
+
 /** Atualiza a lista local de projetos a partir do servidor; devolve os projetos novos. */
 async function reconcileProjects(remote: Remote): Promise<string[]> {
   const mine = await remote.myProjects();
@@ -447,11 +491,11 @@ async function reconcileProjects(remote: Remote): Promise<string[]> {
   for (const rp of mine) {
     const lp = byRemote.get(rp.id);
     if (!lp) {
-      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null });
+      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, ...remoteSurvey(rp) });
       fresh.push(rp.id);
     } else {
       // eliminado/reposto pelo dono noutro dispositivo
-      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null });
+      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, ...remoteSurvey(rp) });
     }
   }
   const ids = new Set(mine.map((p) => p.id));
@@ -477,7 +521,7 @@ async function applyChanges(changes: PullResult['changes'], report: SyncReport) 
     const d = ch.data;
     if (ch.entity === 'project') {
       const lp = await localProject(ch.id);
-      await measureDb.projects.update(lp.id, { name: String(d.name), remoteRev: ch.rev, deletedAt: (d.deletedAt as string | null) ?? null });
+      await measureDb.projects.update(lp.id, { name: String(d.name), remoteRev: ch.rev, deletedAt: (d.deletedAt as string | null) ?? null, ...remoteSurvey(d) });
     } else if (ch.entity === 'measurement') {
       const lp = await localProject(String(d.projectId));
       await measureDb.transaction('rw', measureDb.measurements, measureDb.history, measureDb.outbox, async () => {

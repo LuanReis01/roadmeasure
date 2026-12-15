@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { LocalProject } from '../measure/db';
-import { canManageDeletion, readOnlyReason, ROLE_LABEL } from '../measure/projects';
+import type { LocalProject, SurveyState } from '../measure/db';
+import { canManageDeletion, readOnlyReason, ROLE_LABEL, SURVEY_STATE_LABEL, SURVEY_TYPES, surveySummary } from '../measure/projects';
 import type { Member, Role } from './remote';
 import { useSyncStore } from './syncStore';
 
@@ -21,6 +21,7 @@ export default function ProjectMenu() {
   const { projects, activeProject } = useSyncStore();
   const [open, setOpen] = useState(false);
   const [sharing, setSharing] = useState<string | null>(null);
+  const [survey, setSurvey] = useState<string | null>(null);
   const active = projects.find((p) => p.id === activeProject);
   const ro = readOnlyReason(active);
 
@@ -41,14 +42,20 @@ export default function ProjectMenu() {
       </button>
       {open && (
         <div className={HEADER_MENU}>
-          {sharing ? <MembersPanel projectId={sharing} onBack={() => setSharing(null)} /> : <ProjectList onShare={setSharing} onClose={() => setOpen(false)} />}
+          {sharing ? (
+            <MembersPanel projectId={sharing} onBack={() => setSharing(null)} />
+          ) : survey ? (
+            <SurveyPanel projectId={survey} onBack={() => setSurvey(null)} />
+          ) : (
+            <ProjectList onShare={setSharing} onSurvey={setSurvey} onClose={() => setOpen(false)} />
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onClose: () => void }) {
+function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => void; onSurvey: (id: string) => void; onClose: () => void }) {
   const { projects, activeProject, setActive, newProject, removeProject, restoreProject, renameProject, user, configured } = useSyncStore();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +117,10 @@ function ProjectList({ onShare, onClose }: { onShare: (id: string) => void; onCl
             <button className="min-w-0 flex-1 text-left" onClick={() => void setActive(p.id)}>
               <span className="block truncate text-sm">{p.name}</span>
               <span className={`text-[11px] ${p.revoked ? 'text-red-300' : 'text-slate-400'}`}>{roleText(p)}</span>
+              {surveySummary(p) && <span className="block truncate text-[11px] text-slate-500">{surveySummary(p)}</span>}
+            </button>
+            <button className={`${btn} border border-slate-600 hover:bg-slate-700`} title="Dados do levantamento (tipo, estrada, datas, equipa, estado)" onClick={() => onSurvey(p.id)}>
+              Dados
             </button>
             {configured && user && (p.role === 'dono' || (!p.remoteId && !p.revoked)) && (
               <button className={`${btn} border border-slate-600 hover:bg-slate-700`} onClick={() => onShare(p.id)}>
@@ -288,5 +299,102 @@ function MembersPanel({ projectId, onBack }: { projectId: string; onBack: () => 
       {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
       <p className="text-[11px] leading-snug text-slate-500">Só o dono gere os membros. Remover um membro não apaga nada do que ele criou; cada alteração fica no histórico do projeto.</p>
     </div>
+  );
+}
+
+/** E8: dados do levantamento (o projeto é o levantamento). Só o dono altera um projeto partilhado. */
+function SurveyPanel({ projectId, onBack }: { projectId: string; onBack: () => void }) {
+  const { projects, updateSurvey } = useSyncStore();
+  const p = projects.find((x) => x.id === projectId);
+  const s = p?.survey ?? {};
+  const [f, setF] = useState({
+    description: p?.description ?? '',
+    tipo: s.tipo ?? '',
+    estrada: s.estrada ?? '',
+    zona: s.zona ?? '',
+    inicio: s.inicio ?? '',
+    fim: s.fim ?? '',
+    responsavel: s.responsavel ?? '',
+    equipa: (s.equipa ?? []).join('\n'),
+    estado: (s.estado ?? '') as SurveyState | '',
+  });
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!p) return null;
+  const ro = readOnlyReason(p) ?? (p.remoteId && p.role !== 'dono' ? 'Só o dono pode alterar os dados deste levantamento.' : null);
+  const upd = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      await updateSurvey(projectId, {
+        description: f.description,
+        survey: { tipo: f.tipo, estrada: f.estrada, zona: f.zona, inicio: f.inicio, fim: f.fim, responsavel: f.responsavel, equipa: f.equipa.split('\n'), ...(f.estado ? { estado: f.estado } : {}) },
+      });
+      setMsg({ ok: true, text: p!.remoteId ? 'Guardado na base central (os colegas recebem na próxima sincronização).' : 'Guardado.' });
+    } catch (err) {
+      setMsg({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = 'mt-1.5 block text-xs text-slate-400';
+  return (
+    <form onSubmit={save} className="space-y-1">
+      <div className="flex items-start justify-between">
+        <h3 className="font-semibold">Levantamento · {p.name}</h3>
+        <button type="button" onClick={onBack} className="text-slate-400 hover:text-slate-200" aria-label="Voltar">
+          ←
+        </button>
+      </div>
+      {ro && <p className="text-xs text-amber-300">{ro}</p>}
+      <fieldset disabled={!!ro || busy} className="space-y-0.5 disabled:opacity-70">
+        <label className={label} htmlFor="lv-estado">Estado</label>
+        <select id="lv-estado" className={input} value={f.estado} onChange={upd('estado')}>
+          <option value="">—</option>
+          {(Object.keys(SURVEY_STATE_LABEL) as SurveyState[]).map((k) => (
+            <option key={k} value={k}>
+              {SURVEY_STATE_LABEL[k]}
+            </option>
+          ))}
+        </select>
+        <label className={label} htmlFor="lv-tipo">Tipo</label>
+        <input id="lv-tipo" className={input} list="lv-tipos" value={f.tipo} onChange={upd('tipo')} placeholder="ex.: Inventário de sinalização" />
+        <datalist id="lv-tipos">
+          {SURVEY_TYPES.map((t) => (
+            <option key={t} value={t} />
+          ))}
+        </datalist>
+        <label className={label} htmlFor="lv-estrada">Estrada</label>
+        <input id="lv-estrada" className={input} value={f.estrada} onChange={upd('estrada')} placeholder="ex.: EN1" />
+        <label className={label} htmlFor="lv-zona">Zona</label>
+        <input id="lv-zona" className={input} value={f.zona} onChange={upd('zona')} placeholder="ex.: Coimbra — Mealhada, PK 190 a 205" />
+        <div className="grid grid-cols-2 gap-1.5">
+          <div>
+            <label className={label} htmlFor="lv-inicio">Início</label>
+            <input id="lv-inicio" type="date" className={input} value={f.inicio} onChange={upd('inicio')} />
+          </div>
+          <div>
+            <label className={label} htmlFor="lv-fim">Fim</label>
+            <input id="lv-fim" type="date" className={input} value={f.fim} onChange={upd('fim')} />
+          </div>
+        </div>
+        <label className={label} htmlFor="lv-resp">Responsável</label>
+        <input id="lv-resp" className={input} value={f.responsavel} onChange={upd('responsavel')} />
+        <label className={label} htmlFor="lv-equipa">Equipa (um nome por linha)</label>
+        <textarea id="lv-equipa" rows={3} className={input} value={f.equipa} onChange={upd('equipa')} />
+        <label className={label} htmlFor="lv-desc">Descrição</label>
+        <textarea id="lv-desc" rows={3} className={input} value={f.description} onChange={upd('description')} />
+      </fieldset>
+      {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+      {!ro && (
+        <button disabled={busy} className={`${btn} mt-1 w-full bg-sky-600 py-1.5 font-semibold text-white hover:bg-sky-500 disabled:opacity-50`}>
+          {busy ? 'A guardar…' : 'Guardar'}
+        </button>
+      )}
+    </form>
   );
 }

@@ -3,7 +3,7 @@
  * Um projeto só de leitura (papel "leitor") ou de que o utilizador foi removido não aceita
  * alterações neste dispositivo: o servidor recusá-las-ia e ficariam presas na fila.
  */
-import { LOCAL_PROJECT_ID, measureDb, type LocalProject } from './db';
+import { LOCAL_PROJECT_ID, measureDb, type LocalProject, type SurveyMeta, type SurveyState } from './db';
 
 const ACTIVE_KEY = 'roadmeasure.activeProject';
 
@@ -57,4 +57,57 @@ export async function createProject(name: string): Promise<LocalProject> {
   const p: LocalProject = { id: crypto.randomUUID(), name: n, createdAt: new Date().toISOString(), remoteId: null, remoteRev: null, role: 'dono' };
   await measureDb.projects.add(p);
   return p;
+}
+
+// —— levantamentos (E8) ——
+
+export const SURVEY_STATE_LABEL: Record<SurveyState, string> = { planeado: 'Planeado', 'em-curso': 'Em curso', concluido: 'Concluído', arquivado: 'Arquivado' };
+
+/** Tipos sugeridos (genéricos — decisão D4); o campo aceita qualquer texto. */
+export const SURVEY_TYPES = ['Inventário de sinalização', 'Medição de marcas rodoviárias', 'Verificação de PK', 'Inspeção', 'Outro'] as const;
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = (s: string) => DATE.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
+
+/**
+ * Valida e limpa os dados do levantamento: textos aparados (máx. 120 caracteres; zona 200), datas
+ * AAAA-MM-DD reais com fim ≥ início, equipa sem nomes repetidos (máx. 30), estado conhecido.
+ * Campos vazios são retirados. Lança um erro com a explicação quando algo é inválido.
+ */
+export function normalizeSurvey(s: SurveyMeta): SurveyMeta {
+  const out: SurveyMeta = {};
+  const text = (v: string | undefined, max: number, label: string) => {
+    const t = (v ?? '').trim();
+    if (t.length > max) throw new Error(`${label}: máximo ${max} caracteres.`);
+    return t || undefined;
+  };
+  const set = <K extends keyof SurveyMeta>(k: K, v: SurveyMeta[K] | undefined) => {
+    if (v !== undefined) out[k] = v;
+  };
+  set('tipo', text(s.tipo, 120, 'Tipo'));
+  set('estrada', text(s.estrada, 120, 'Estrada'));
+  set('zona', text(s.zona, 200, 'Zona'));
+  set('responsavel', text(s.responsavel, 120, 'Responsável'));
+  for (const k of ['inicio', 'fim'] as const) {
+    const v = (s[k] ?? '').trim();
+    if (v && !validDate(v)) throw new Error(`Data de ${k === 'inicio' ? 'início' : 'fim'} inválida (use AAAA-MM-DD).`);
+    set(k, v || undefined);
+  }
+  if (out.inicio && out.fim && out.fim < out.inicio) throw new Error('A data de fim é anterior à de início.');
+  const team = [...new Set((s.equipa ?? []).map((x) => x.trim()).filter(Boolean))];
+  if (team.length > 30) throw new Error('Equipa: máximo 30 pessoas.');
+  if (team.some((x) => x.length > 120)) throw new Error('Equipa: cada nome com máximo 120 caracteres.');
+  if (team.length) out.equipa = team;
+  if (s.estado !== undefined) {
+    if (!(s.estado in SURVEY_STATE_LABEL)) throw new Error('Estado do levantamento desconhecido.');
+    out.estado = s.estado;
+  }
+  return out;
+}
+
+/** Resumo de uma linha (lista de projetos, relatórios). */
+export function surveySummary(p: Pick<LocalProject, 'survey'>): string {
+  const s = p.survey ?? {};
+  const dates = s.inicio || s.fim ? `${s.inicio ?? '…'} a ${s.fim ?? '…'}` : '';
+  return [s.estado ? SURVEY_STATE_LABEL[s.estado] : '', s.tipo, s.estrada, s.zona, dates].filter(Boolean).join(' · ');
 }

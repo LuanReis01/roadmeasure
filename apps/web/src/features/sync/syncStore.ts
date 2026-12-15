@@ -3,7 +3,7 @@
  * Sincroniza ao entrar, ao voltar a ter rede, a cada 2 minutos e pouco depois de cada alteração local.
  */
 import { create } from 'zustand';
-import { measureDb, type LocalProject } from '../measure/db';
+import { measureDb, type LocalProject, type SurveyMeta } from '../measure/db';
 import { useMeasureStore } from '../measure/measureStore';
 import { activeProjectId, createProject, listProjects, setActiveProjectId } from '../measure/projects';
 import { pkDb } from '../pk/db';
@@ -11,7 +11,7 @@ import { setUserName, userName } from '../pk/identity';
 import { usePkStore } from '../pk/pkStore';
 import { allowOldRefs, retryRef } from './refSync';
 import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
-import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, syncCounts, syncOnce, type SyncReport } from './syncEngine';
+import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, syncCounts, syncOnce, updateSurvey, type SyncReport } from './syncEngine';
 
 export type SyncStatus = 'local' | 'sem-sessao' | 'a-sincronizar' | 'sincronizado' | 'pendente' | 'erro';
 
@@ -54,6 +54,8 @@ interface SyncState {
   restoreProject(id: string): Promise<void>;
   /** Muda o nome (dono; ver syncEngine.renameProject). */
   renameProject(id: string, name: string): Promise<void>;
+  /** E8: descrição e dados do levantamento (ver syncEngine.updateSurvey). */
+  updateSurvey(id: string, input: { description?: string; survey: SurveyMeta }): Promise<void>;
   members(projectId: string): Promise<Member[]>;
   addMember(projectId: string, email: string, role: Exclude<Role, 'dono'>): Promise<void>;
   setMemberRole(projectId: string, userId: string, role: Exclude<Role, 'dono'>): Promise<void>;
@@ -204,6 +206,11 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     await renameProject(remote && get().user ? remote : null, id, name);
     await get().loadProjects();
     await useMeasureStore.getState().load();
+  },
+
+  async updateSurvey(id, input) {
+    await updateSurvey(remote && get().user ? remote : null, id, input);
+    await get().loadProjects();
   },
 
   async setActive(id) {

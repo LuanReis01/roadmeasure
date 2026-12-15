@@ -137,10 +137,31 @@ export interface OutboxOp {
   error?: { code: string; message: string; at: string } | null;
 }
 
+/** Estado de um levantamento (E8). */
+export type SurveyState = 'planeado' | 'em-curso' | 'concluido' | 'arquivado';
+
+/**
+ * Dados do levantamento (E8; o projeto é o levantamento — decisão D6). Todos opcionais: um projeto
+ * antigo fica com `{}`. Datas no formato AAAA-MM-DD.
+ */
+export interface SurveyMeta {
+  tipo?: string;
+  estrada?: string;
+  zona?: string;
+  inicio?: string;
+  fim?: string;
+  responsavel?: string;
+  equipa?: string[];
+  estado?: SurveyState;
+}
+
 export interface LocalProject {
   id: string;
   name: string;
   createdAt: string;
+  /** E8: descrição e dados do levantamento. */
+  description?: string;
+  survey?: SurveyMeta | null;
   /** Projeto correspondente na base central (uuid) e a sua revisão. */
   remoteId?: string | null;
   remoteRev?: number | null;

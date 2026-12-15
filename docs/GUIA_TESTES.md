@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.12.0 · integridade
 npm test
 ```
 
-→ **346 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4 e da E5.)*
+→ **354 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5 e da E8.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -207,7 +207,7 @@ O vídeo do ecrã (preparação, ponto 5) é a prova: mostra se houve toques e a
 
 ### O que é testado automaticamente (não precisa de telemóvel)
 
-Correr `npm test` → **346 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
+Correr `npm test` → **354 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
 
 | Requisito | Teste automático | Precisa de telemóvel? |
 |---|---|---|
@@ -225,7 +225,7 @@ Correr `npm test` → **346 aprovados, 0 falhados**. Cobre, com posições simul
 
 A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
 
-1. `npm test`: **346/346** (ou mais) aprovados, 0 falhados.
+1. `npm test`: **354/354** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
 3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições, 1 lacuna não contada e **0 pausas**; nenhum pedido de autorização apareceu durante as tentativas automáticas (C-1).
 4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.

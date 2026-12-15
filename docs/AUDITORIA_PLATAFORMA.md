@@ -330,9 +330,10 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
 | E4 | 90 % | Implementação completa; 7 testes da confiança e 7 na base real (histórico, reposição exata, camadas, cópias, migração v2 → v3). Falta ver o painel de revisão com um percurso real (não foram criados dados de teste no navegador do utilizador) e confirmar os limiares de confiança em campo. |
 | E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. **Bloqueio:** a migração 0006 tem de ser aplicada pelo utilizador no Supabase (GUIA §0.4); até lá as medições pela estrada ficam na fila deste dispositivo, sem perda. |
-| Restantes (E7–E14) | 0 % | — |
+| E8 | 75 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. **Falta:** camadas do mapa por levantamento (mostrar vários levantamentos ao mesmo tempo), feita junto com a E9, que traz as camadas por tipo de dado. **Bloqueio:** aplicar a 0007 no Supabase (GUIA §0.5). |
+| Restantes (E7, E9–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 25 % (≈ 5 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 30 % (≈ 6 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -494,3 +495,50 @@ Problemas 3 (distância falsa parado) e 4 (curvas cortadas) da §5.2.
 Todos os testes da base central passaram a correr com a 0006 aplicada. No `track-e4` e no `measure-v2`, a versão da base passa a 4. Resultado: 346 testes, `tsc` sem erros, compilação OK.
 
 **Bloqueio (utilizador):** aplicar `db/migrations/0006_origem_estrada.sql` no Supabase (GUIA §0.4). Não foi aplicada pelo agente, porque o agente não usa credenciais da base.
+
+### 5.12 Registo — E8, levantamentos (2026-12-15)
+
+**Decisão D6 mantida:** o projeto é o levantamento. A partilha, os papéis, a eliminação lógica e a sincronização dos projetos já estavam testados, e um levantamento separado duplicá-los-ia.
+
+**Auditoria:** o projeto tinha nome, dono, membros e papéis. No servidor havia também uma descrição, que nenhum cliente enviava, e um defeito latente: mudar o nome, eliminar ou repor um projeto apagava a descrição.
+
+**Implementado:**
+
+- **Dados do levantamento** (`SurveyMeta`), todos opcionais:
+  - tipo (sugestões genéricas, D4);
+  - estrada e zona;
+  - datas de início e fim;
+  - responsável e equipa;
+  - estado: planeado, em curso, concluído ou arquivado.
+  
+  A descrição usa a coluna que já existia. `normalizeSurvey` valida os dados:
+  - textos aparados e com tamanho limitado;
+  - datas reais no formato AAAA-MM-DD, com o fim igual ou posterior ao início;
+  - equipa sem nomes repetidos, no máximo 30;
+  - estado conhecido.
+- **Painel "Dados"** na lista de projetos. O resumo do levantamento aparece por baixo do nome do projeto. Para quem não é dono de um projeto partilhado, ou num projeto eliminado, o painel é só de leitura.
+- **Gravação segura:**
+  - num projeto só deste dispositivo, a alteração é imediata;
+  - num projeto partilhado, só o dono pode alterar e precisa de rede. A alteração só fica no aparelho depois de o servidor **confirmar** que guardou os dados: o cliente relê-os com `my_projects`.
+  - uma base sem a migração 0007 dá o erro "A base central ainda não guarda os dados do levantamento: é preciso aplicar a migração 0007…" e nada muda no aparelho.
+  
+  Os membros recebem os dados na sincronização.
+- **Migração 0007 (não destrutiva, repetível):**
+  - coluna `rm.projects.levantamento` (jsonb, `{}` por omissão), com a regra do estado;
+  - `my_projects`, `entity_json` e `apply_op` com o campo `survey`, geradas a partir do texto atual;
+  - correção: a descrição e o levantamento só mudam quando a operação os traz, por isso um cliente antigo que só muda o nome já não os apaga.
+
+**Testes:** +8 (`levantamentos.test.ts`):
+- validação e resumo;
+- projeto local;
+- base central sem a 0007 (erro claro, nada muda);
+- a 0007 sobre projetos existentes, repetível;
+- o dono grava e um membro recebe;
+- mudar o nome já não apaga;
+- um editor é recusado e um estado desconhecido é recusado.
+
+Resultado: 354 testes, `tsc` sem erros, compilação OK. Formulário verificado no navegador a 320 px, sem gravar dados.
+
+**Falta (fica para a E9):** as camadas do mapa por levantamento, para mostrar mais do que o projeto ativo, e por tipo de dado. A E9 cria a entidade "elemento" e o painel de camadas tem de a incluir; fazê-las juntas evita refazer o painel.
+
+**Bloqueio (utilizador):** aplicar `db/migrations/0007_levantamentos.sql` no Supabase (GUIA §0.5), depois da 0006.

@@ -5,6 +5,7 @@
  * Segurança: só a chave PÚBLICA (anon/publishable) é usada no navegador; o acesso aos dados é
  * decidido pelo RLS da base com o token da sessão do utilizador. Nunca colocar aqui a service_role.
  */
+import type { SurveyMeta } from '../measure/db';
 
 export interface ServerOp {
   op_id: string;
@@ -40,6 +41,8 @@ export interface RemoteProject {
   id: string;
   name: string;
   description: string;
+  /** E8: dados do levantamento (ausente numa base sem a migração 0007). */
+  survey?: SurveyMeta;
   ownerId: string;
   role: Role;
   rev: number;
