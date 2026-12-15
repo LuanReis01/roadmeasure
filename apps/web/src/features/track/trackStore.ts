@@ -16,7 +16,8 @@ import {
   movePoint,
   refilter,
   resetPoint,
-  setTrackFields,
+  restorePoint,
+  setIncludeGaps,
   togglePoint,
   toRow,
   trackPoints,
@@ -41,6 +42,7 @@ interface TrackState {
   motion: MotionState | null;
 
   checkUnfinished(): Promise<void>;
+  restoreSelected(): Promise<void>;
   start(mode: TrackMode): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
@@ -295,6 +297,12 @@ export const useTrackStore = create<TrackState>((set, get) => {
       await togglePoint(track.id, selectedSeq);
       set({ points: await trackPoints(track.id) });
     },
+    async restoreSelected() {
+      const { track, selectedSeq } = get();
+      if (!track || selectedSeq === null) return;
+      await restorePoint(track.id, selectedSeq);
+      set({ points: await trackPoints(track.id) });
+    },
     async resetSelected() {
       const { track, selectedSeq } = get();
       if (!track || selectedSeq === null) return;
@@ -313,7 +321,7 @@ export const useTrackStore = create<TrackState>((set, get) => {
     async setIncludeGaps(v) {
       const t = get().track;
       if (!t) return;
-      set({ track: await setTrackFields(t.id, { includeGaps: v }) });
+      set({ track: await setIncludeGaps(t.id, v) });
     },
 
     async refilterAll() {

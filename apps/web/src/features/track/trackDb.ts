@@ -16,7 +16,7 @@ import {
   type TrackPoint,
 } from '@roadmeasure/geo';
 import { deviceId, userName } from '../pk/identity';
-import { measureDb, type Measurement, type TrackPointRow, type TrackRow, type TrackStatus } from '../measure/db';
+import { measureDb, type Measurement, type TrackEditAction, type TrackEditRow, type TrackPointRow, type TrackPointState, type TrackRow, type TrackStatus } from '../measure/db';
 import { createMeasurement, enqueue, updateMeasurement } from '../measure/measureRepo';
 import { activeProjectId, assertWritable } from '../measure/projects';
 
@@ -254,28 +254,66 @@ export async function finishTrack(trackId: string, reason?: string): Promise<Mea
   return m;
 }
 
-// —— revisão ——
+// —— revisão (E4: cada decisão manual fica no histórico do percurso, com o antes e o depois) ——
+
+const pointState = (p: TrackPointRow): TrackPointState => ({ lon: p.lon, lat: p.lat, status: p.status, reason: p.reason, excluded: p.excluded, manual: p.manual, orig: p.orig });
+
+async function getPoint(trackId: string, seq: number) {
+  return measureDb.trackPoints.where('[trackId+seq]').equals([trackId, seq]).first();
+}
 
 async function patchPoint(trackId: string, seq: number, patch: Partial<TrackPointRow>) {
   await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, seq]).modify(patch);
 }
 
-/** Excluir um ponto usado, ou incluir um ponto não usado (decisão manual, sobrepõe-se ao filtro). */
-export async function togglePoint(trackId: string, seq: number) {
-  const p = await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, seq]).first();
-  if (p) await patchPoint(trackId, seq, { excluded: isUsed(p) });
+async function logEdit(e: Omit<TrackEditRow, 'id' | 'at' | 'user' | 'deviceId'>) {
+  await measureDb.trackEdits.add({ id: crypto.randomUUID(), at: new Date().toISOString(), user: userName() || '—', deviceId: deviceId(), ...e });
 }
 
-/** Anula a decisão manual (o ponto volta a seguir o filtro). */
+/** Altera um ponto e regista a edição (numa só transação: nunca fica uma sem a outra). */
+async function editPoint(trackId: string, seq: number, action: TrackEditAction | ((p: TrackPointRow) => TrackEditAction), patch: (p: TrackPointRow) => Partial<TrackPointRow> | null) {
+  await measureDb.transaction('rw', measureDb.trackPoints, measureDb.trackEdits, async () => {
+    const p = await getPoint(trackId, seq);
+    if (!p) return;
+    const ch = patch(p);
+    if (!ch) return;
+    await patchPoint(trackId, seq, ch);
+    await logEdit({ trackId, seq, action: typeof action === 'function' ? action(p) : action, before: pointState(p), after: pointState({ ...p, ...ch }) });
+  });
+}
+
+/** Histórico das edições de um percurso (mais antigas primeiro). */
+export async function trackEdits(trackId: string): Promise<TrackEditRow[]> {
+  return (await measureDb.trackEdits.where('trackId').equals(trackId).toArray()).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** Excluir um ponto usado, ou incluir um ponto não usado (decisão manual, sobrepõe-se ao filtro). */
+export async function togglePoint(trackId: string, seq: number) {
+  await editPoint(trackId, seq, (p) => (isUsed(p) ? 'excluido' : 'incluido'), (p) => ({ excluded: isUsed(p) }));
+}
+
+/** Anula a decisão manual de excluir/incluir (o ponto volta a seguir o filtro). */
 export async function resetPoint(trackId: string, seq: number) {
-  await patchPoint(trackId, seq, { excluded: null });
+  await editPoint(trackId, seq, 'seguir-filtro', (p) => (p.excluded === null ? null : { excluded: null }));
 }
 
 /** Move um ponto (guarda a posição original recebida do GPS). */
 export async function movePoint(trackId: string, seq: number, to: LonLat) {
-  const p = await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, seq]).first();
-  if (!p) return;
-  await patchPoint(trackId, seq, { lon: to[0], lat: to[1], orig: p.manual === 'adicionado' ? null : (p.orig ?? [p.lon, p.lat]), manual: p.manual === 'adicionado' ? 'adicionado' : 'movido', excluded: false });
+  await editPoint(trackId, seq, 'movido', (p) => ({
+    lon: to[0],
+    lat: to[1],
+    orig: p.manual === 'adicionado' ? null : (p.orig ?? [p.lon, p.lat]),
+    manual: p.manual === 'adicionado' ? 'adicionado' : 'movido',
+    excluded: false,
+  }));
+}
+
+/**
+ * Repõe a posição recebida do GPS de um ponto movido (exatamente a original) e retira as decisões
+ * manuais: o ponto volta a seguir o filtro. A edição anterior continua no histórico.
+ */
+export async function restorePoint(trackId: string, seq: number) {
+  await editPoint(trackId, seq, 'reposto', (p) => (p.manual !== 'movido' || !p.orig ? null : { lon: p.orig[0], lat: p.orig[1], orig: null, manual: null, excluded: null }));
 }
 
 /** Acrescenta um ponto manual entre o ponto `afterSeq` e o seguinte ponto usado. */
@@ -287,7 +325,18 @@ export async function insertPoint(trackId: string, afterSeq: number, at: LonLat)
   const b = pts.slice(i + 1).find((p) => isUsed(p));
   const seq = b ? (a.seq + b.seq) / 2 : a.seq + 0.5;
   const t = b ? Math.round((a.t + b.t) / 2) : a.t + 1000;
-  await measureDb.trackPoints.add({ trackId, seq, part: a.part, t, lon: at[0], lat: at[1], acc: 0, speed: null, heading: null, alt: null, status: 'ok', reason: null, gap: false, excluded: null, manual: 'adicionado', orig: null });
+  const row: TrackPointRow = { trackId, seq, part: a.part, t, lon: at[0], lat: at[1], acc: 0, speed: null, heading: null, alt: null, status: 'ok', reason: null, gap: false, excluded: null, manual: 'adicionado', orig: null };
+  await measureDb.transaction('rw', measureDb.trackPoints, measureDb.trackEdits, async () => {
+    await measureDb.trackPoints.add(row);
+    await logEdit({ trackId, seq, action: 'acrescentado', before: null, after: pointState(row), note: `a seguir ao ponto ${afterSeq}` });
+  });
+}
+
+/** Contabilizar ou não as lacunas de sinal (registado no histórico). */
+export async function setIncludeGaps(trackId: string, v: boolean) {
+  const t = await setTrackFields(trackId, { includeGaps: v });
+  await logEdit({ trackId, seq: null, action: 'lacunas', before: null, after: null, note: v ? 'lacunas contadas em linha reta' : 'lacunas não contadas' });
+  return t;
 }
 
 /** Volta a aplicar os filtros às posições recebidas (mantém as alterações manuais). */
@@ -298,7 +347,15 @@ export async function refilter(trackId: string) {
   // usar a posição recebida (não a movida) no filtro
   const raw = pts.map((p) => ({ ...p, lon: p.orig ? p.orig[0] : p.lon, lat: p.orig ? p.orig[1] : p.lat }));
   const dec = filterTrack(raw, t.opts);
-  await measureDb.transaction('rw', measureDb.trackPoints, async () => {
-    for (let k = 0; k < pts.length; k++) await patchPoint(trackId, pts[k].seq, { status: dec[k].status, reason: dec[k].reason, gap: dec[k].gap, flags: dec[k].flags ?? null });
+  const label = (s: string, r: string | null) => (r ? `${s}:${r}` : s);
+  const changed: { seq: number; from: string; to: string }[] = [];
+  await measureDb.transaction('rw', measureDb.trackPoints, measureDb.trackEdits, async () => {
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k];
+      const d = dec[k];
+      if (p.status !== d.status || p.reason !== d.reason || p.gap !== d.gap) changed.push({ seq: p.seq, from: label(p.status, p.reason) + (p.gap ? '+lacuna' : ''), to: label(d.status, d.reason) + (d.gap ? '+lacuna' : '') });
+      await patchPoint(trackId, p.seq, { status: d.status, reason: d.reason, gap: d.gap, flags: d.flags ?? null });
+    }
+    await logEdit({ trackId, seq: null, action: 'refiltrado', before: null, after: null, changed, note: `${changed.length} decisão(ões) do filtro alterada(s)` });
   });
 }

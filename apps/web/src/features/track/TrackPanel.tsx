@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MapMouseEvent } from 'maplibre-gl';
-import { FLAG_LABEL, MOTION_LABEL, NO_FIX_S, REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, recordingState, rejectCounts, type RejectReason } from '@roadmeasure/geo';
+import { CONFIDENCE_LABEL, FLAG_LABEL, MOTION_LABEL, NO_FIX_S, trackConfidence, type ConfidenceLevel, type TrackConfidence, REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, recordingState, rejectCounts, type RejectReason } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { TRACK_POINT, setTrackData } from '../../map/trackLayer';
 import { useGpsStore, assessGps } from '../gps/gpsStore';
 import { SignalWarning } from '../gps/SignalWarning';
 import { GpsStoppedNotice } from '../gps/GpsStoppedNotice';
 import { trackStats, useTrackStore } from './trackStore';
+import { trackEdits } from './trackDb';
+import { downloadTrackLayers } from './trackExport';
+import type { TrackEditAction, TrackEditRow } from '../measure/db';
 
 const btn = 'rounded px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40';
 
@@ -212,6 +215,11 @@ function Review() {
   const { track, points, selectedSeq, mapAction } = st;
   const s = useMemo(() => trackStats(track, points), [track, points]);
   const counts = useMemo(() => rejectCounts(points), [points]);
+  const conf = useMemo(() => trackConfidence(points, track?.includeGaps ?? false), [points, track?.includeGaps]);
+  const [edits, setEdits] = useState<TrackEditRow[]>([]);
+  useEffect(() => {
+    if (track) void trackEdits(track.id).then(setEdits);
+  }, [track, points]);
   if (!track) return null;
   const sel = selectedSeq === null ? null : points.find((p) => p.seq === selectedSeq) ?? null;
 
@@ -248,6 +256,8 @@ function Review() {
         )}
         <p className="text-[11px]">Toque num ponto para o selecionar. Laranja: usado · cinzento: rejeitado · roxo: movido · verde: acrescentado.</p>
       </div>
+      <ConfidenceBlock conf={conf} />
+      {sel === null && edits.length > 0 && <EditHistory edits={edits} />}
       {sel && (
         <div className="space-y-1 border-t border-slate-700 px-3 py-1.5">
           <p className="text-slate-300">
@@ -259,13 +269,24 @@ function Review() {
             {sel.manual === 'movido' ? ' · movido' : ''}
           </p>
           {sel.flags && sel.flags.length > 0 && <p className="text-amber-300">Avisos: {sel.flags.map((f) => FLAG_LABEL[f]).join('; ')}.</p>}
+          {sel.manual === 'movido' && sel.orig && <p className="text-[11px] text-slate-400">Posição recebida do GPS guardada: {sel.orig[1].toFixed(6)}, {sel.orig[0].toFixed(6)}</p>}
+          {edits.some((e) => e.seq === sel.seq) && <EditHistory edits={edits.filter((e) => e.seq === sel.seq)} title="Histórico deste ponto" />}
           <div className="flex flex-wrap gap-1.5">
             <button className={`${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`} onClick={() => void st.toggleSelected()}>
               {isUsed(sel) ? 'Excluir' : 'Incluir'}
             </button>
-            {sel.excluded !== null && (
+            {sel.excluded !== null && sel.manual !== 'movido' && (
               <button className={`${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`} onClick={() => void st.resetSelected()}>
                 Seguir o filtro
+              </button>
+            )}
+            {sel.manual === 'movido' && sel.orig && (
+              <button
+                className={`${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`}
+                title="Volta exatamente à posição entregue pelo GPS; o ponto volta a seguir o filtro"
+                onClick={() => void st.restoreSelected()}
+              >
+                Repor posição recebida
               </button>
             )}
             <button className={`${btn} ${mapAction === 'mover' ? 'bg-cyan-600' : 'bg-slate-700'} text-slate-100 hover:bg-slate-600`} onClick={() => st.setMapAction(mapAction === 'mover' ? null : 'mover')}>
@@ -286,6 +307,13 @@ function Review() {
         >
           Reaplicar filtros
         </button>
+        <button
+          className={`${btn} font-normal text-slate-300 hover:bg-slate-700`}
+          title="GeoJSON com as posições recebidas, a trajetória só filtrada, a trajetória final, os pontos editados, a confiança e o histórico"
+          onClick={() => void downloadTrackLayers(track.id)}
+        >
+          Exportar camadas
+        </button>
         <span className="flex-1" />
         {st.error && <span className="text-amber-300">{st.error}</span>}
         <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500`} onClick={() => void st.closeReview(true)}>
@@ -293,5 +321,61 @@ function Review() {
         </button>
       </div>
     </Shell>
+  );
+}
+
+const CONF_STYLE: Record<ConfidenceLevel, string> = {
+  alta: 'border-green-700/60 bg-green-950/30 text-green-200',
+  media: 'border-amber-600/60 bg-amber-950/30 text-amber-200',
+  baixa: 'border-red-700/60 bg-red-950/30 text-red-200',
+};
+
+function ConfidenceBlock({ conf }: { conf: TrackConfidence }) {
+  return (
+    <div className="border-t border-slate-700 px-3 py-1.5">
+      <div className={`rounded border px-2 py-1 ${CONF_STYLE[conf.level]}`} role="status">
+        <p className="font-semibold">Confiança do percurso: {CONFIDENCE_LABEL[conf.level]}</p>
+        {conf.reasons.length ? (
+          <ul className="list-disc pl-4">
+            {conf.reasons.map((r) => (
+              <li key={r.code}>{r.text}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>Nada nos dados recebidos indica um problema.</p>
+        )}
+        <p className="text-[11px] opacity-80">Baseada nos dados recebidos; a precisão é a declarada pelo aparelho e não é uma garantia.</p>
+      </div>
+    </div>
+  );
+}
+
+const EDIT_LABEL: Record<TrackEditAction, string> = {
+  excluido: 'excluído',
+  incluido: 'incluído contra o filtro',
+  'seguir-filtro': 'voltou a seguir o filtro',
+  movido: 'movido',
+  reposto: 'posição recebida reposta',
+  acrescentado: 'ponto acrescentado',
+  refiltrado: 'filtros reaplicados',
+  lacunas: 'lacunas',
+};
+
+function EditHistory({ edits, title = 'Histórico de edições' }: { edits: TrackEditRow[]; title?: string }) {
+  return (
+    <details className="border-t border-slate-700 px-3 py-1.5 text-slate-400">
+      <summary className="cursor-pointer text-slate-300">
+        {title} ({edits.length})
+      </summary>
+      <ol className="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-[11px]">
+        {[...edits].reverse().map((e) => (
+          <li key={e.id}>
+            {new Date(e.at).toLocaleString('pt-PT')} · {e.user} · {EDIT_LABEL[e.action]}
+            {e.seq !== null ? ` · ponto ${Number.isInteger(e.seq) ? e.seq : e.seq.toFixed(1)}` : ''}
+            {e.note ? ` · ${e.note}` : ''}
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

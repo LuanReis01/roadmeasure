@@ -382,7 +382,8 @@ async function uploadRawTracks(remote: Remote, report: SyncReport) {
     try {
       const path = rawPath(await ensureRemoteProject(remote, p), t.id);
       const points = await measureDb.trackPoints.where('trackId').equals(t.id).toArray();
-      await remote.files.put(RAW_BUCKET, path, await encodeRaw(t, points), RAW_MIME);
+      const edits = await measureDb.trackEdits.where('trackId').equals(t.id).toArray();
+      await remote.files.put(RAW_BUCKET, path, await encodeRaw(t, points, edits), RAW_MIME);
       await measureDb.transaction('rw', measureDb.tracks, measureDb.outbox, async () => {
         const cur = await measureDb.tracks.get(t.id);
         await measureDb.tracks.update(t.id, { rawPath: path, rawUploadedRev: t.rev });
@@ -403,12 +404,14 @@ async function downloadRawTracks(remote: Remote, report: SyncReport) {
   for (const t of (await measureDb.tracks.toArray()).filter((x) => x.rawPending)) {
     try {
       const f = await decodeRaw(await remote.files.get(RAW_BUCKET, t.rawPending!));
-      await measureDb.transaction('rw', measureDb.tracks, measureDb.trackPoints, measureDb.outbox, async () => {
+      await measureDb.transaction('rw', [measureDb.tracks, measureDb.trackPoints, measureDb.outbox, measureDb.trackEdits], async () => {
         // alterações locais por enviar têm prioridade (nada é sobreposto)
         if (await measureDb.outbox.where('entityId').equals(t.id).first()) return;
         // cópia de um percurso de outro dispositivo: substituída pela versão do servidor
         await measureDb.trackPoints.where('trackId').equals(t.id).delete();
         await measureDb.trackPoints.bulkAdd(f.points.map((p) => ({ ...p, trackId: t.id })));
+        // histórico das edições (E4): acrescenta as que faltam, nunca apaga as locais
+        for (const e of f.edits ?? []) if (!(await measureDb.trackEdits.get(e.id))) await measureDb.trackEdits.add({ ...e, trackId: t.id });
         await measureDb.tracks.update(t.id, { rawPath: t.rawPending, rawPending: null, createdBy: f.track.createdBy || t.createdBy, opts: f.track.opts ?? t.opts });
       });
       report.rawDownloaded++;

@@ -8,6 +8,8 @@
  *   - `history`: histórico de alterações; `outbox`: fila de envio para o servidor (Etapa 6);
  *   - `projects`: projeto local por omissão; `backups`: cópia JSON feita antes da migração;
  *   - `tracks` / `trackPoints`: percursos GPS (todas as posições recebidas, aceites ou rejeitadas).
+ * v3 (E4): `trackEdits` — histórico das decisões manuais e dos recálculos sobre os pontos de um
+ *   percurso (antes/depois). Só acrescenta uma tabela: nenhum dado existente é alterado.
  * O `id` é um UUID para evitar conflitos entre dispositivos.
  */
 import Dexie, { type EntityTable } from 'dexie';
@@ -151,7 +153,30 @@ export interface TrackPointRow extends TrackPoint {
   trackId: string;
 }
 
-class MeasureDb extends Dexie {
+/** Ação sobre os pontos de um percurso (E4). */
+export type TrackEditAction = 'excluido' | 'incluido' | 'seguir-filtro' | 'movido' | 'reposto' | 'acrescentado' | 'refiltrado' | 'lacunas';
+
+/** Estado de um ponto antes/depois de uma edição. */
+export type TrackPointState = Pick<TrackPoint, 'lon' | 'lat' | 'status' | 'reason' | 'excluded' | 'manual' | 'orig'>;
+
+export interface TrackEditRow {
+  /** UUID (cópias de segurança e sincronização sem duplicados). */
+  id: string;
+  trackId: string;
+  /** Ponto editado (null: ação sobre o percurso inteiro — recálculo, lacunas). */
+  seq: number | null;
+  at: string;
+  user: string;
+  deviceId: string;
+  action: TrackEditAction;
+  before: TrackPointState | null;
+  after: TrackPointState | null;
+  /** Recálculo: decisões do filtro que mudaram. */
+  changed?: { seq: number; from: string; to: string }[];
+  note?: string;
+}
+
+export class MeasureDb extends Dexie {
   measurements!: EntityTable<Measurement, 'id'>;
   history!: EntityTable<MeasureHistoryEntry, 'id'>;
   outbox!: EntityTable<OutboxOp, 'seq'>;
@@ -159,6 +184,7 @@ class MeasureDb extends Dexie {
   backups!: EntityTable<BackupRow, 'id'>;
   tracks!: EntityTable<TrackRow, 'id'>;
   trackPoints!: EntityTable<TrackPointRow, 'id'>;
+  trackEdits!: EntityTable<TrackEditRow, 'id'>;
   constructor(name = 'roadmeasure-measure') {
     super(name);
     this.version(1).stores({ measurements: 'id, kind, origin, road, updatedAt' });
@@ -188,6 +214,8 @@ class MeasureDb extends Dexie {
           await tx.table('outbox').add({ opId: crypto.randomUUID(), entity: 'measurement', entityId: m.id, op: 'upsert', rev: 1, at: now } satisfies OutboxOp);
         }
       });
+    // v3 (E4): só uma tabela nova; as existentes ficam exatamente como estão
+    this.version(3).stores({ trackEdits: 'id, trackId, [trackId+seq], at' });
     this.on('populate', (tx) => {
       void tx.table('projects').add({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: new Date().toISOString() });
     });

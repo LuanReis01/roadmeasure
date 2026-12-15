@@ -14,6 +14,7 @@ import {
   type MeasureHistoryEntry,
   type Measurement,
   type OutboxOp,
+  type TrackEditRow,
   type TrackPointRow,
   type TrackRow,
   type V2Fields,
@@ -129,17 +130,20 @@ export interface MeasureBackup {
   history: MeasureHistoryEntry[];
   tracks: TrackRow[];
   trackPoints: TrackPointRow[];
+  /** E4: histórico das edições dos percursos (ausente em cópias antigas). */
+  trackEdits?: TrackEditRow[];
 }
 
 /** Cópia integral (inclui medições apagadas, histórico e percursos com todos os pontos). */
 export async function exportBackup(): Promise<MeasureBackup> {
-  const [measurements, history, tracks, trackPoints] = await Promise.all([
+  const [measurements, history, tracks, trackPoints, trackEdits] = await Promise.all([
     measureDb.measurements.toArray(),
     measureDb.history.toArray(),
     measureDb.tracks.toArray(),
     measureDb.trackPoints.toArray(),
+    measureDb.trackEdits.toArray(),
   ]);
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), deviceId: deviceId(), user: who(), measurements, history, tracks, trackPoints: trackPoints.map(({ id: _id, ...p }) => p) };
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), deviceId: deviceId(), user: who(), measurements, history, tracks, trackPoints: trackPoints.map(({ id: _id, ...p }) => p), trackEdits };
 }
 
 export interface RestoreResult {
@@ -159,7 +163,7 @@ export async function importBackup(data: unknown): Promise<RestoreResult> {
   if (!b || b.format !== BACKUP_FORMAT || !Array.isArray(b.measurements)) throw new Error('O ficheiro não é uma cópia de segurança de medições do RoadMeasure.');
   if ((b.version ?? 0) > BACKUP_VERSION) throw new Error('Cópia criada por uma versão mais recente do RoadMeasure.');
   const r: RestoreResult = { added: 0, updated: 0, kept: 0, tracksAdded: 0, historyAdded: 0 };
-  await measureDb.transaction('rw', [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.tracks, measureDb.trackPoints], async () => {
+  await measureDb.transaction('rw', [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.tracks, measureDb.trackPoints, measureDb.trackEdits], async () => {
     for (const m of b.measurements!) {
       const cur = await measureDb.measurements.get(m.id);
       if (cur && cur.rev >= m.rev) {
@@ -185,6 +189,8 @@ export async function importBackup(data: unknown): Promise<RestoreResult> {
       await measureDb.trackPoints.bulkAdd(pts);
       r.tracksAdded++;
     }
+    // histórico das edições: acrescenta as que faltam (pelo id), nunca substitui
+    for (const e of b.trackEdits ?? []) if (!(await measureDb.trackEdits.get(e.id))) await measureDb.trackEdits.add(e);
   });
   return r;
 }

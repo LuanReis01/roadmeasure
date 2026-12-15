@@ -11,4 +11,5 @@ export * from './pkrefs';
 export * from './track';
 export * from './signal';
 export * from './trackMetrics';
+export * from './trackConfidence';
 export * from './roadRoute';

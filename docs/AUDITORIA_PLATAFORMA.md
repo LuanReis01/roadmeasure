@@ -328,9 +328,10 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E2 | 100 % de implementação | Testes automáticos (10) e navegador com posições simuladas; falta o teste em aparelho. |
 | R (ecrãs) | 100 % de implementação | Navegador interno em 6 tamanhos (emulação); falta o toque e o teclado num telemóvel real. |
 | E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
-| Restantes (E4, E5, E7–E14) | 0 % | — |
+| E4 | 90 % | Implementação completa; 7 testes da confiança e 7 na base real (histórico, reposição exata, camadas, cópias, migração v2 → v3). Falta ver o painel de revisão com um percurso real (não foram criados dados de teste no navegador do utilizador) e confirmar os limiares de confiança em campo. |
+| Restantes (E5, E7–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 15 % (≈ 3 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 20 % (≈ 4 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -413,3 +414,41 @@ Problemas 3 (distância falsa parado) e 4 (curvas cortadas) da §5.2.
 - O modelo de ruído não inclui multicaminho em fachadas, saltos súbitos nem perdas parciais de satélites.
 
 **Testes:** +23 no filtro (`trajectories.test.ts`: 16 cenários, compatibilidade, estado de movimento, fecho da parte) e +3 na gravação real (`track-e3.test.ts`: ao vivo = recálculo com pausa e fim, percurso antigo inalterado, recuperação após fecho). No `measure-v2.test.ts`, a caminhada simulada deixou de declarar rumo: esses testes verificam a pausa, a revisão e a reentrega com todos os vértices, e o espaçamento por rumo tem testes próprios. As asserções ficaram iguais. Resultado: 324 testes (+1 relatório opcional), `tsc` sem erros, compilação OK.
+
+### 5.10 Registo — E4, rastreabilidade e confiança do percurso (2026-12-15)
+
+**Auditoria inicial (o que já existia):** posições recebidas todas guardadas, com a decisão do filtro e o motivo; mover guardava a posição original (`orig`); excluir/incluir e "seguir o filtro"; pontos acrescentados marcados; recálculo que mantém as decisões manuais; histórico ao nível da **medição** (cada "Concluir revisão" cria uma revisão). **Faltava:** o histórico ao nível do **ponto** (quem, quando, o antes e o depois), repor a posição recebida de um ponto movido, as camadas separadas na exportação e um indicador de confiança.
+
+**Implementado:**
+
+- **Histórico das edições** (`trackEdits`, Dexie v3): excluir, incluir, seguir o filtro, mover, repor, acrescentar, reaplicar filtros (com a lista das decisões que mudaram) e contabilizar lacunas. Cada registo tem a hora, o utilizador, o dispositivo e o estado do ponto **antes e depois** (posição, decisão do filtro, decisão manual, original). A edição e o registo são gravados na mesma transação. Ações sem efeito não são registadas. O histórico nunca é apagado.
+- **Repor a posição recebida:** num ponto movido, "Repor posição recebida" devolve **exatamente** as coordenadas entregues pelo GPS (não aproximadas) e o ponto volta a seguir o filtro. A edição anterior continua no histórico.
+- **Camadas separadas** ("Exportar camadas", GeoJSON):
+  - `recebidas`: todas as posições na posição original, com a decisão do filtro, o motivo, os avisos e a decisão manual;
+  - `filtrada`: só as decisões do filtro, sem edições;
+  - `final`: a trajetória da medição;
+  - `editados`: pontos movidos, com a posição recebida, e pontos acrescentados.
+  
+  O ficheiro inclui ainda as opções do filtro (com a versão das regras adaptativas), a confiança e o histórico.
+- **Indicador de confiança** (`trackConfidence`, `packages/geo`): alta, média ou baixa, com os motivos, do mais grave para o menos grave.
+
+  | Motivo | Nível máximo |
+  |---|---|
+  | Menos de 2 pontos usados | baixa |
+  | Precisão declarada mediana > 15 m | baixa |
+  | Precisão mediana > 8 m, ou 90 % dos pontos acima de 20 m | média |
+  | Lacunas > 25 % do percurso | baixa; abaixo disso, média |
+  | Lacunas contadas em linha reta | média (baixa se > 25 %) |
+  | Períodos sem posições > 20 % da duração | baixa; abaixo disso, média |
+  | Interrupções por segundo plano | média |
+  | Mais de 20 % dos pontos usados movidos ou acrescentados | baixa; outras decisões manuais, média |
+  | Mais de 50 % das posições rejeitadas | média |
+  | Avisos de velocidade, rumo ou altitude inválidos | média |
+
+  O painel diz sempre que o indicador se baseia nos dados recebidos e que a precisão é a declarada pelo aparelho: **não é uma garantia**. "Alta" significa apenas que nada nos dados indica um problema.
+- **Cópias:** o histórico vai na cópia de segurança (campo opcional; as cópias antigas continuam a ser aceites, e na reposição só se acrescentam os registos em falta) e no ficheiro de posições sincronizado. Para não recusar ficheiros de colegas com uma versão anterior da aplicação, o formato continua na versão 1. Ao descarregar, os registos em falta são acrescentados e os locais nunca são apagados.
+- **Migração Dexie v2 → v3:** só cria a tabela nova; as medições, os percursos e os pontos ficam exatamente iguais (provado em teste). Como nada é alterado, não é precisa uma cópia prévia.
+
+**Testes:** +7 (confiança) e +7 (base real). No `measure-v2.test.ts`, a migração v1 → v2 passa a terminar na versão 3 da base; as verificações dos dados ficam iguais. Resultado: 338 testes, `tsc` sem erros, compilação OK.
+
+**Limitações:** os limiares de confiança são uma primeira proposta, a confirmar com percursos reais (E15). O histórico das edições feitas noutro aparelho só chega com o ficheiro de posições, depois de "Concluir revisão" e da sincronização. O painel de revisão não foi visto no navegador com um percurso (para não criar dados de teste no navegador do utilizador); fica no GUIA V11.
