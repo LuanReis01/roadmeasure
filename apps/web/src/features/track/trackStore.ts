@@ -4,7 +4,7 @@
  * aplicação for fechada, o percurso fica guardado e é proposto para retomar ao reabrir.
  */
 import { create } from 'zustand';
-import { buildTrackGeometry, measure, noFixPeriods, type LonLat, type RawFix, type TrackMode } from '@roadmeasure/geo';
+import { buildTrackGeometry, measure, noFixPeriods, type LonLat, type MotionState, type RawFix, type TrackMode } from '@roadmeasure/geo';
 import { useGpsStore, type GpsFix } from '../gps/gpsStore';
 import { useMeasureStore } from '../measure/measureStore';
 import type { TrackPointRow, TrackRow } from '../measure/db';
@@ -37,6 +37,8 @@ interface TrackState {
   mapAction: 'mover' | 'inserir' | null;
   wakeLock: boolean;
   error: string | null;
+  /** Estado de movimento estimado pelo filtro durante a gravação (E3; null sem dados suficientes). */
+  motion: MotionState | null;
 
   checkUnfinished(): Promise<void>;
   start(mode: TrackMode): Promise<void>;
@@ -162,7 +164,7 @@ export const useTrackStore = create<TrackState>((set, get) => {
           if (k >= 0) pts[k] = { ...pts[k], status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null };
           else pts.push(toRow(sess.track.id, r.seq, sess.track.part, raw, r.decision));
         }
-        set({ points: pts });
+        set({ points: pts, motion: sess.motion });
       });
     });
   };
@@ -182,6 +184,7 @@ export const useTrackStore = create<TrackState>((set, get) => {
 
   return {
     session: null,
+    motion: null,
     track: null,
     points: [],
     unfinished: [],
@@ -219,7 +222,8 @@ export const useTrackStore = create<TrackState>((set, get) => {
       const s = get().session;
       if (!s) return;
       await s.pause();
-      set({ track: s.track });
+      // o fecho da parte pode ter revisto a última posição (E3): recarregar
+      set({ track: s.track, points: await trackPoints(s.track.id), motion: null });
       releaseWake(set);
     },
 
@@ -240,7 +244,7 @@ export const useTrackStore = create<TrackState>((set, get) => {
       releaseWake(set);
       const m = await s.finish();
       const track = (await listTracks()).find((t) => t.id === s.track.id) ?? s.track;
-      set({ session: null, track });
+      set({ session: null, track, motion: null });
       await useMeasureStore.getState().load();
       if (m) useMeasureStore.getState().select(m.id);
       else set({ error: 'O percurso tem menos de 2 pontos válidos — não foi criada nenhuma medição. Os pontos recebidos ficaram guardados.' });
@@ -254,7 +258,7 @@ export const useTrackStore = create<TrackState>((set, get) => {
       stopListening();
       releaseWake(set);
       await s.discard();
-      set({ session: null, track: null, points: [] });
+      set({ session: null, track: null, points: [], motion: null });
     },
 
     async recover(t) {

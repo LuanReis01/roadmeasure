@@ -139,12 +139,16 @@ describe('cópia de segurança', () => {
   });
 });
 
-/** Caminhada simulada: `n` posições, 1 por segundo, `step` m para leste. */
+/**
+ * Caminhada simulada: `n` posições, 1 por segundo, `step` m para leste.
+ * Sem rumo declarado: estes testes verificam a mecânica da gravação (pausa, revisão, reentrega) com
+ * todos os vértices; o espaçamento adaptado ao rumo (E3) tem testes próprios (trajectories, track-e3).
+ */
 function walk(from: LonLat, n: number, step: number, t0: number, az = 90): RawFix[] {
   const out: RawFix[] = [];
   let p = from;
   for (let i = 0; i < n; i++) {
-    out.push({ t: t0 + i * 1000, lon: p[0], lat: p[1], acc: 4, speed: 1.4, heading: az, alt: null });
+    out.push({ t: t0 + i * 1000, lon: p[0], lat: p[1], acc: 4, speed: 1.4, heading: null, alt: null });
     p = geodesicDestination(p, az, step);
   }
   return out;

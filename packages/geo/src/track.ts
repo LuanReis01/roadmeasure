@@ -43,13 +43,108 @@ export interface TrackFilterOptions {
   confirmJump: number;
   /** Atraso máximo (s) entre a hora da posição e a receção; ausente = não verificar (percursos antigos). */
   maxAge?: number;
+  /**
+   * Versão das regras adaptativas (E3). Ausente = filtro original (percursos gravados antes da E3
+   * mantêm exatamente as mesmas decisões). 1 = deteção de paragem por janela de posições (sem
+   * depender da velocidade do aparelho) e preservação de curvas pelo rumo declarado.
+   */
+  adaptive?: number;
 }
+
+/** Versão atual das regras adaptativas, gravada nos percursos novos. */
+export const ADAPTIVE_VERSION = 1;
 
 /** Valores por omissão (propostos; a ajustar com o teste de campo). */
 export const TRACK_PRESETS: Record<TrackMode, TrackFilterOptions> = {
-  pe: { maxAccuracy: 15, minDistance: 2, minInterval: 1, maxSpeed: 4, gapTime: 30, confirmJump: 3, maxAge: 10 },
-  carro: { maxAccuracy: 25, minDistance: 5, minInterval: 1, maxSpeed: 55, gapTime: 15, confirmJump: 3, maxAge: 10 },
+  pe: { maxAccuracy: 15, minDistance: 2, minInterval: 1, maxSpeed: 4, gapTime: 30, confirmJump: 3, maxAge: 10, adaptive: ADAPTIVE_VERSION },
+  carro: { maxAccuracy: 25, minDistance: 5, minInterval: 1, maxSpeed: 55, gapTime: 15, confirmJump: 3, maxAge: 10, adaptive: ADAPTIVE_VERSION },
 };
+
+// —— regras adaptativas (E3) ——
+
+/** Janela de posições recentes para detetar paragens e estimar a velocidade (s). */
+export const MOTION_WINDOW_S = 30;
+/** Velocidade abaixo da qual (descontado o ruído) se considera parado (m/s). */
+export const STILL_SPEED = 0.15;
+/** Mínimo de posições na janela para decidir (com menos, as regras adaptativas não atuam). */
+const MOTION_MIN_SAMPLES = 10;
+
+export interface MotionSample {
+  t: number;
+  lon: number;
+  lat: number;
+  acc: number;
+}
+
+export type MotionState = 'parado' | 'lento' | 'a-pe' | 'rapido' | 'veiculo';
+
+export const MOTION_LABEL: Record<MotionState, string> = {
+  parado: 'parado',
+  lento: 'devagar',
+  'a-pe': 'a pé',
+  rapido: 'rápido (corrida/bicicleta)',
+  veiculo: 'veículo',
+};
+
+/**
+ * Deslocamento robusto numa janela de posições: compara o centro do 1.º terço com o do último
+ * (a média reduz o ruído de cada posição). Devolve a distância entre os centros (m), o tempo entre
+ * eles (s), a velocidade estimada e a margem de ruído (m): a deriva de um GPS parado fica dentro
+ * de ~1× a precisão declarada mediana (mínimo 3 m). Devolve null com poucas posições ou janela curta.
+ */
+export function windowMotion(samples: MotionSample[]): { dist: number; dt: number; speed: number; noise: number } | null {
+  if (samples.length < MOTION_MIN_SAMPLES) return null;
+  const span = (samples[samples.length - 1].t - samples[0].t) / 1000;
+  if (span < MOTION_WINDOW_S / 2) return null;
+  const h = Math.max(3, Math.floor(samples.length / 3));
+  const a = samples.slice(0, h);
+  const b = samples.slice(samples.length - h);
+  const mean = (xs: MotionSample[]) => ({
+    lon: xs.reduce((s, x) => s + x.lon, 0) / xs.length,
+    lat: xs.reduce((s, x) => s + x.lat, 0) / xs.length,
+    t: xs.reduce((s, x) => s + x.t, 0) / xs.length,
+  });
+  const ca = mean(a);
+  const cb = mean(b);
+  const mid = Math.floor((samples.length - h) / 2);
+  const cm = mean(samples.slice(mid, mid + h));
+  // o maior afastamento entre os três centros: numa volta (rotunda) o 1.º e o último terço podem
+  // coincidir, mas o do meio não
+  const g = (p: { lon: number; lat: number }, q: { lon: number; lat: number }) => geodesicDistance([p.lon, p.lat], [q.lon, q.lat]);
+  const dist = Math.max(g(ca, cb), g(ca, cm), g(cm, cb));
+  const dt = (cb.t - ca.t) / 1000;
+  const accs = samples.map((s) => s.acc).sort((x, y) => x - y);
+  const medAcc = accs[Math.floor(accs.length / 2)];
+  return { dist, dt, speed: dt > 0 ? dist / dt : 0, noise: Math.max(3, medAcc) };
+}
+/** Estado de movimento pela janela (para mostrar e para as regras adaptativas). */
+export function motionState(samples: MotionSample[]): MotionState | null {
+  const m = windowMotion(samples);
+  if (!m) return null;
+  if (m.dist <= m.noise + STILL_SPEED * m.dt) return 'parado';
+  if (m.speed < 1) return 'lento';
+  if (m.speed < 3) return 'a-pe';
+  if (m.speed < 7) return 'rapido';
+  return 'veiculo';
+}
+
+/** Espaçamento mínimo em reta (fração da precisão declarada), com rumo declarado estável. */
+export const STRAIGHT_SPACING = 1;
+/** Mudança de rumo (graus) a partir da qual se considera estar a fazer uma curva. */
+export const CURVE_TURN_DEG = 30;
+
+/** Diferença angular entre dois rumos (0–180°). */
+function angleDiff(a: number, b: number): number {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+/** Rumo inicial (graus) de a para b, aproximação local (suficiente para distâncias de metros). */
+function bearing(a: LonLat, b: LonLat): number {
+  const y = (b[0] - a[0]) * Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180));
+  const x = b[1] - a[1];
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
 
 /** Coordenadas, hora e precisão utilizáveis (0,0 exato = valor por omissão de um recetor sem posição). */
 export function isValidFix(f: Pick<RawFix, 't' | 'lon' | 'lat' | 'acc'>): boolean {
@@ -180,7 +275,25 @@ export class TrackFilter {
   startPart() {
     this.newPart = true;
     this.pending = [];
+    this.recent = [];
+    this.trailing = null;
   }
+
+  /**
+   * Fecho de uma parte (pausa ou fim do percurso), só com regras adaptativas: se a última posição
+   * recebida foi rejeitada apenas por estar "próxima" (espaçamento), passa a aceite — sem ela a
+   * medição pararia até 1× a precisão antes do sítio onde se parou. Devolve a decisão revista.
+   */
+  closePart(): { index: number; decision: FilterDecision }[] {
+    const tr = this.trailing;
+    this.trailing = null;
+    if (!tr || !this.opts.adaptive || tr.i !== this.n - 1) return [];
+    this.accept(tr.i, tr.f);
+    return [{ index: tr.i, decision: withFlags(ok(), tr.flags) }];
+  }
+
+  /** Última posição rejeitada por "próximo" (candidata a fechar a parte). */
+  private trailing: { i: number; f: RawFix; flags: FixFlag[] } | null = null;
 
   push(received: RawFix): { index: number; decision: FilterDecision }[] {
     const i = this.n++;
@@ -192,11 +305,12 @@ export class TrackFilter {
     if (this.isStale(f)) return out(no('desatualizado'));
     if (f.resumed) this.resumedPending = true;
     if (!(f.acc <= o.maxAccuracy)) return out(no('impreciso'));
+    if (o.adaptive) this.remember(f);
     const last = this.last;
     if (!last || this.newPart) {
       this.newPart = false;
       this.resumedPending = false;
-      this.accept(i, f);
+      this.accept(i, f, false);
       return out(ok());
     }
     const dt = (f.t - last.f.t) / 1000;
@@ -216,14 +330,53 @@ export class TrackFilter {
     if (dt > o.gapTime || this.resumedPending) {
       // perda de sinal ou regresso do segundo plano: aceita-se a nova posição, mas o segmento
       // não conta por omissão (não se sabe por onde se andou entretanto)
-      this.accept(i, f);
+      this.accept(i, f, false);
       return out(ok(true));
     }
     if (dt < o.minInterval) return out(no('intervalo'));
     if (speed !== null && speed < 0.3 && d < Math.max(f.acc, o.minDistance)) return out(no('parado'));
-    if (d < Math.max(o.minDistance, f.acc / 2)) return out(no('proximo'));
+    if (o.adaptive) {
+      // E3: paragem pela janela de posições (não depende da velocidade do aparelho). Uma deriva
+      // parada fica dentro de ~2× a precisão; se o deslocamento desde o último ponto aceite já
+      // passou disso, é movimento real (caminhada muito lenta) e não se rejeita.
+      // (uma velocidade declarada coerente de ≥ 0,5 m/s indica movimento e prevalece)
+      if (!(speed !== null && speed >= 0.5) && motionState(this.recent) === 'parado' && d < 2 * Math.max(f.acc, last.f.acc, o.minDistance)) return out(no('parado'));
+      // E3: espaçamento adaptado ao rumo declarado (Doppler, independente do ruído da posição):
+      // - em reta (rumo estável): 1× a precisão, para o ruído lateral não somar distância;
+      // - em curva (o rumo muda ≥ CURVE_TURN_DEG face ao último segmento aceite): ¼ da precisão,
+      //   para não cortar a curva (um limiar progressivo foi testado e era pior com sinal fraco);
+      // - sem rumo declarado: o limiar original (½ da precisão).
+      const prev = this.prevAccepted;
+      const hdg = f.heading !== null && (speed ?? 0) >= 0.5 ? f.heading : null;
+      let factor = 0.5;
+      if (hdg !== null && prev) factor = angleDiff(bearing([prev.lon, prev.lat], [last.f.lon, last.f.lat]), hdg) >= CURVE_TURN_DEG ? 0.25 : STRAIGHT_SPACING;
+      if (d < Math.max(o.minDistance, f.acc * factor)) {
+        this.trailing = { i, f, flags: [...flags] };
+        return out(no('proximo'));
+      }
+      this.accept(i, f);
+      return out(ok());
+    }    if (d < Math.max(o.minDistance, f.acc / 2)) return out(no('proximo'));
     this.accept(i, f);
     return out(ok());
+  }
+
+  /** Posições recentes válidas (janela de movimento, só com regras adaptativas). */
+  private recent: MotionSample[] = [];
+  /** Ponto aceite antes do último (rumo do último segmento). */
+  private prevAccepted: { lon: number; lat: number } | null = null;
+
+  private remember(f: RawFix) {
+    const lastT = this.recent[this.recent.length - 1]?.t;
+    if (lastT !== undefined && f.t <= lastT) return; // fora de ordem ou repetida: não entra na janela
+    this.recent.push({ t: f.t, lon: f.lon, lat: f.lat, acc: f.acc });
+    const from = f.t - MOTION_WINDOW_S * 1000;
+    while (this.recent.length && this.recent[0].t < from) this.recent.shift();
+  }
+
+  /** Estado de movimento estimado pela janela atual (null sem regras adaptativas ou poucas posições). */
+  get motion(): MotionState | null {
+    return this.opts.adaptive ? motionState(this.recent) : null;
   }
 
   /** Menor atraso (receção − hora da posição) já visto, em ms: compensa um relógio desacertado. */
@@ -240,7 +393,10 @@ export class TrackFilter {
     return lag - ref > maxAge * 1000;
   }
 
-  private accept(i: number, f: RawFix) {
+  private accept(i: number, f: RawFix, continuous = true) {
+    this.trailing = null;
+    // o segmento anterior só serve para o rumo se for contínuo (sem lacuna/pausa/salto pelo meio)
+    this.prevAccepted = continuous && this.last ? { lon: this.last.f.lon, lat: this.last.f.lat } : null;
     this.last = { i, f };
     this.pending = [];
     this.resumedPending = false;
@@ -256,7 +412,7 @@ export class TrackFilter {
     // deslocação confirmada: aceitar as posições pendentes; a 1.ª abre uma lacuna (avisos mantidos)
     const confirmed = this.pending;
     const res = confirmed.map((p, k) => ({ index: p.i, decision: withFlags(ok(k === 0), p.flags) }));
-    this.accept(i, f);
+    this.accept(i, f, false);
     return res;
   }
 }
@@ -269,10 +425,12 @@ export function filterTrack(fixes: (RawFix & { part: number })[], opts: TrackFil
   fixes.forEach((f) => {
     if (f.part !== part) {
       part = f.part;
+      for (const r of flt.closePart()) out[r.index] = r.decision;
       flt.startPart();
     }
     for (const r of flt.push(f)) out[r.index] = r.decision;
   });
+  for (const r of flt.closePart()) out[r.index] = r.decision;
   return out;
 }
 

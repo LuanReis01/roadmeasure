@@ -116,11 +116,14 @@ export class TrackSession {
     for (const p of pts) {
       if (p.part !== part) {
         part = p.part;
+        f.closePart();
         f.startPart();
       }
       f.push(p.orig ? { ...p, lon: p.orig[0], lat: p.orig[1] } : p);
     }
     const s = new TrackSession(track, f, pts.length ? Math.floor(pts[pts.length - 1].seq) + 1 : 0);
+    // a parte interrompida (aplicação fechada a gravar) termina aqui: fechá-la como numa pausa
+    if (track.status === 'gravando') await s.writeRevisions(f.closePart(), pts.length);
     const lastPt = pts[pts.length - 1];
     if (lastPt) s.lastReceived = { t: lastPt.t, lon: lastPt.orig ? lastPt.orig[0] : lastPt.lon, lat: lastPt.orig ? lastPt.orig[1] : lastPt.lat };
     // ao reabrir fica sempre em pausa; retomar abre uma nova parte (o intervalo não é contado)
@@ -159,8 +162,31 @@ export class TrackSession {
     return this.queue.then(() => out);
   }
 
-  async pause() {
+  /** Estado de movimento estimado pelo filtro (null sem regras adaptativas ou poucas posições). */
+  get motion() {
+    return this.filter.motion;
+  }
+
+  /** Grava decisões revistas (índices do filtro) dos pontos já guardados. */
+  private async writeRevisions(rev: { index: number; decision: FilterDecision }[], filterCount = this.filter.count) {
+    if (!rev.length) return;
+    const base = this.nextSeq - filterCount;
+    const trackId = this.track.id;
+    await measureDb.transaction('rw', measureDb.trackPoints, async () => {
+      for (const r of rev) {
+        await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, base + r.index]).modify({ status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null });
+      }
+    });
+  }
+
+  /** Fecha a parte atual no filtro (última posição "próxima" passa a aceite, só com regras adaptativas). */
+  private async closePart() {
     await this.queue;
+    await this.writeRevisions(this.filter.closePart());
+  }
+
+  async pause() {
+    await this.closePart();
     this.track = await setTrackStatus(this.track.id, 'pausado');
   }
 
@@ -172,7 +198,8 @@ export class TrackSession {
 
   /** Termina e cria a medição "percurso" (ou atualiza-a, se já existir). */
   async finish(): Promise<Measurement | null> {
-    await this.queue;
+    if (this.track.status === 'gravando') await this.closePart();
+    else await this.queue;
     return finishTrack(this.track.id);
   }
 

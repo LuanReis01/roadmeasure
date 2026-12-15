@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MapMouseEvent } from 'maplibre-gl';
-import { FLAG_LABEL, NO_FIX_S, REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, recordingState, rejectCounts, type RejectReason } from '@roadmeasure/geo';
+import { FLAG_LABEL, MOTION_LABEL, NO_FIX_S, REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, recordingState, rejectCounts, type RejectReason } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { TRACK_POINT, setTrackData } from '../../map/trackLayer';
 import { useGpsStore, assessGps } from '../gps/gpsStore';
@@ -95,7 +95,7 @@ function Shell({ title, children, right }: { title: string; children: React.Reac
 }
 
 function Recording() {
-  const { track, points, pause, resume, finish, discard, wakeLock } = useTrackStore();
+  const { track, points, pause, resume, finish, discard, wakeLock, motion } = useTrackStore();
   const fix = useGpsStore((s) => s.fix);
   const recent = useGpsStore((s) => s.recent);
   const gpsStatus = useGpsStore((s) => s.status);
@@ -152,6 +152,17 @@ function Recording() {
           )}
           {fix && fix.accuracy > track.opts.maxAccuracy && <span className="text-amber-300"> · precisão acima do limite (± {track.opts.maxAccuracy} m): pontos rejeitados</span>}
         </p>
+        {rec && motion && (
+          <p>
+            Movimento (estimado pelas posições dos últimos ~30 s): <span className="text-slate-200">{MOTION_LABEL[motion]}</span>
+            {motion === 'parado' && ' — a deriva do GPS parado não é acrescentada'}
+          </p>
+        )}
+        {rec && motion === 'veiculo' && track.mode === 'pe' && (
+          <p className="rounded border border-amber-600/60 bg-amber-950/40 px-2 py-1 text-amber-200" role="status">
+            A velocidade estimada é de veículo, mas o percurso está no modo a pé. Se está num veículo, termine e grave um percurso novo no modo carro (os limites do filtro são outros).
+          </p>
+        )}
         {rec && rs.state === 'sem-posicoes' && (
           <p className="rounded border border-amber-600/60 bg-amber-950/40 px-2 py-1 text-amber-200" role="alert">
             {gpsOk ? `Não chegam posições do GPS há ${silent} s` : 'O serviço de localização não está disponível'}: nada está a ser acrescentado ao percurso e

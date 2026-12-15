@@ -326,9 +326,11 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 |---|---|---|
 | E1 (com E1b) | 90 % | Implementação completa; testes automáticos (8 + 11) e navegador. Falta só o teste em aparelho (D2, GUIA 6.3b e 6.3c). |
 | E2 | 100 % de implementação | Testes automáticos (10) e navegador com posições simuladas; falta o teste em aparelho. |
-| Restantes (E3–E5, E7–E14) | 0 % | — |
+| R (ecrãs) | 100 % de implementação | Navegador interno em 6 tamanhos (emulação); falta o toque e o teclado num telemóvel real. |
+| E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
+| Restantes (E4, E5, E7–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 10 % (≈ 2 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 15 % (≈ 3 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -366,3 +368,48 @@ Os problemas 1 (a, b) e 2 da §5.2 ficam resolvidos; falta apenas o 1 (c), a con
 | C-4 | A etiqueta continuava em v0.11.0. | `v0.12.0 · integridade GPS` no cabeçalho, no rodapé do painel e nos relatórios. | — |
 
 Tablet (768×1024, 1024×768) e computador: sem alterações visuais. Testes 298/298, tipos e compilação sem erros. **Limitação:** emulação de tamanho no navegador do computador; o toque, o teclado virtual e a barra do navegador só se confirmam num telemóvel real (D2).
+
+### 5.9 Registo — E3, filtro adaptativo (2026-12-15)
+
+Problemas 3 (distância falsa parado) e 4 (curvas cortadas) da §5.2.
+
+**Regras** (`packages/geo/src/track.ts`; só atuam em percursos com `opts.adaptive` = 1):
+
+- **Paragem pela janela de posições** (`windowMotion`, `motionState`): nos últimos ~30 s (mínimo 10 posições e 15 s), compara os centros do 1.º, do 2.º e do último terço. Se o maior afastamento ficar dentro do ruído (1× a precisão mediana, mínimo 3 m) mais 0,15 m/s, o estado é "parado" e a posição é rejeitada (`parado`), exceto se o deslocamento desde o último ponto aceite já passar de 2× a precisão (assim uma caminhada muito lenta não é eliminada) ou se o aparelho declarar uma velocidade ≥ 0,5 m/s. Não depende da velocidade do aparelho, que muitos telemóveis não enviam.
+- **Espaçamento pelo rumo declarado** (Doppler, independente do ruído da posição): em reta, a distância mínima entre pontos passa a 1× a precisão (o ruído lateral deixa de somar distância); numa curva (rumo ≥ 30° diferente do último segmento aceite), ¼ da precisão (a curva não é cortada). Sem rumo declarado, mantém-se o limiar original (½ da precisão). Um limiar progressivo com o ângulo também foi testado e era pior com sinal fraco.
+- **Fecho da parte:** na pausa, no fim e na recuperação depois de a aplicação fechar, a última posição rejeitada só por "próximo" passa a aceite, para a medição chegar ao sítio onde se parou. A gravação ao vivo e o recálculo dão as mesmas decisões (provado em teste).
+- **Estado de movimento no painel** (parado, devagar, a pé, rápido, veículo), com aviso se a velocidade for de veículo num percurso a pé.
+
+**Compatibilidade:** a versão das regras fica guardada no percurso (`opts.adaptive`). Percursos antigos, sem ela, mantêm exatamente as decisões no recálculo (provado em teste). As posições recebidas continuam todas gravadas, com o motivo de cada rejeição. Nada é apagado, movido nem inventado.
+
+**Métricas** (`packages/geo/src/trackMetrics.ts`): erro lateral face ao caminho verdadeiro (média, mediana, P95, máximo), diferença de distância e distância falsa parado. São calculadas sobre trajetórias sintéticas (`packages/geo/test/trajectories.ts`): caminho conhecido com ruído GPS correlacionado no tempo (ρ = 0,95; desvio = precisão/2), com semente fixa, em média de 10 sementes por cenário. O relatório completo gera-se com `E3_REPORT=1 npx vitest run test/e3-report.test.ts` (em `packages/geo`).
+
+| Cenário | Distância real (m) | Diferença de distância: original → adaptativo | Erro P95 (m): original → adaptativo | Distância falsa parado (m): original → adaptativo |
+|---|---|---|---|---|
+| Parado 2 min, sem velocidade, ±5 m | 0 | +46,3 → **+5,7** | 5,4 → 4,8 | 46,3 → **5,7** |
+| Parado 2 min, sem velocidade, ±10 m | 0 | +86,6 → **+14,4** | 11,9 → 11,2 | 86,6 → **14,4** |
+| Parado 2 min, com velocidade, ±5 m | 0 | +16,7 → **+1,5** | 5,1 → 4,3 | 16,7 → **1,5** |
+| Caminhada lenta 0,5 m/s, ±5 m | 59,9 | +31,3 % → +25,9 % | 4,8 → 4,9 | 0 → 0 |
+| Caminhada lenta 0,5 m/s, ±10 m | 59,9 | +79,7 % → **+7,1 %** | 10,2 → 9,8 | 0 → 0 |
+| Caminhada normal 1,4 m/s | 200,5 | +5,3 % → +3,2 % | 4,3 → 4,3 | 0 → 0 |
+| Caminhada normal, ruído rápido (ρ = 0,8) | 200,5 | +31,9 % → +20,5 % | 4,5 → 4,5 | 0 → 0 |
+| Corrida 3 m/s | 300,8 | +0,5 % → +0,1 % | 4,4 → 4,4 | 0 → 0 |
+| Quarteirões (cantos de 90° a cada 20 m), ±8 m | 200,1 | +9,1 % → +7,3 % | 7,7 → 8,1 | 0 → 0 |
+| Rotunda a pé (raio 12 m) | 75,3 | +2,8 % → +2,5 % | 4,0 → 3,9 | 0 → 0 |
+| Caminhada com paragem de 1 min, sem velocidade | 160,4 | +18,3 % → +10,3 % | 4,9 → 4,7 | 20,2 → **6,7** |
+| Caminhada com paragem de 1 min, com velocidade | 160,4 | +9,7 % → +4,8 % | 4,2 → 4,3 | 6,2 → **0,5** |
+| Sinal fraco urbano, ±13 m | 240,1 | +54,3 % → +51,2 % | 12,2 → 13,6 | 0 → 0 |
+| Perda de sinal de 40 s (lacuna não contada) | 143,2 contados | +4,2 % → +2,1 % | 4,0 → 4,0 | 0 → 0 |
+| Automóvel 50 km/h com curvas | 1525,3 | −0,8 % → −0,8 % (igual) | 7,3 → 7,3 | 0 → 0 |
+| Automóvel em fila (parado 1 min) | 601,5 | +2,8 % → +0,3 % | 7,7 → 7,7 | 16,7 → **4,4** |
+
+**Critério de aceitação (testes automáticos):** em nenhum cenário o filtro adaptativo pode ser pior do que o original na diferença absoluta de distância nem na distância falsa parado (tolerância de 0,5 m); o erro P95 pode subir no máximo 1,5 m (há menos vértices, mais espaçados). A distância falsa parado tem de descer para menos de 20 % sem velocidade do aparelho, e a caminhada lenta tem de continuar a ser medida (≥ 90 % da distância real).
+
+**Limitações (não esconder):**
+
+- Com sinal fraco (±13 m), a distância continua cerca de 50 % acima da real; o filtro não consegue separar um ruído deste tamanho de movimento real a pé. O aviso de sinal fraco e a revisão manual continuam a ser o caminho.
+- Uma paragem não é detetada nos primeiros ~15 s (a janela precisa de dados). Por isso fica ainda alguma deriva (5,7 m em 2 min a ±5 m).
+- Os números vêm de **simulação**, com um modelo de ruído próprio. Não substituem percursos reais medidos contra uma referência conhecida (E15, GUIA V5–V7): só esses validam os limiares.
+- O modelo de ruído não inclui multicaminho em fachadas, saltos súbitos nem perdas parciais de satélites.
+
+**Testes:** +23 no filtro (`trajectories.test.ts`: 16 cenários, compatibilidade, estado de movimento, fecho da parte) e +3 na gravação real (`track-e3.test.ts`: ao vivo = recálculo com pausa e fim, percurso antigo inalterado, recuperação após fecho). No `measure-v2.test.ts`, a caminhada simulada deixou de declarar rumo: esses testes verificam a pausa, a revisão e a reentrega com todos os vértices, e o espaçamento por rumo tem testes próprios. As asserções ficaram iguais. Resultado: 324 testes (+1 relatório opcional), `tsc` sem erros, compilação OK.
