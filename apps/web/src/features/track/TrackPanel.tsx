@@ -3,7 +3,8 @@ import type { MapMouseEvent } from 'maplibre-gl';
 import { REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, rejectCounts, type RejectReason } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { TRACK_POINT, setTrackData } from '../../map/trackLayer';
-import { useGpsStore, signalQuality } from '../gps/gpsStore';
+import { useGpsStore, assessGps } from '../gps/gpsStore';
+import { SignalWarning } from '../gps/SignalWarning';
 import { trackStats, useTrackStore } from './trackStore';
 
 const btn = 'rounded px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40';
@@ -95,6 +96,7 @@ function Shell({ title, children, right }: { title: string; children: React.Reac
 function Recording() {
   const { track, points, pause, resume, finish, discard, wakeLock } = useTrackStore();
   const fix = useGpsStore((s) => s.fix);
+  const recent = useGpsStore((s) => s.recent);
   const gpsStatus = useGpsStore((s) => s.status);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -106,7 +108,8 @@ function Recording() {
   const rec = track.status === 'gravando';
   const lastUsed = [...points].reverse().find((p) => isUsed(p));
   const silent = fix ? Math.round((now - fix.receivedAt) / 1000) : null;
-  const q = fix ? signalQuality(fix, now) : null;
+  const sig = fix ? assessGps(recent, now) : null;
+  const q = sig?.level ?? null;
 
   return (
     <Shell
@@ -125,7 +128,7 @@ function Recording() {
           GPS:{' '}
           {fix ? (
             <span className={q === 'bom' || q === 'razoável' ? 'text-green-300' : 'text-amber-300'}>
-              ± {fix.accuracy < 10 ? fix.accuracy.toFixed(1) : Math.round(fix.accuracy)} m ({q}){fix.speed !== null ? ` · ${(fix.speed * 3.6).toFixed(1)} km/h` : ''}
+              ± {fix.accuracy < 10 ? fix.accuracy.toFixed(1) : Math.round(fix.accuracy)} m declarada · sinal {q}{fix.speed !== null ? ` · ${(fix.speed * 3.6).toFixed(1)} km/h` : ''}
             </span>
           ) : (
             <span className="text-amber-300">{gpsStatus === 'off' ? 'desligado' : 'à espera de posição…'}</span>
@@ -133,6 +136,7 @@ function Recording() {
           {silent !== null && silent > track.opts.gapTime && <span className="text-red-300"> · sem sinal há {silent} s</span>}
           {fix && fix.accuracy > track.opts.maxAccuracy && <span className="text-amber-300"> · precisão acima do limite (± {track.opts.maxAccuracy} m): pontos rejeitados</span>}
         </p>
+        {sig && !sig.usable && <SignalWarning q={sig} />}
         {lastUsed && (
           <p>
             Último ponto: {lastUsed.lat.toFixed(6)}, {lastUsed.lon.toFixed(6)} · {new Date(lastUsed.t).toLocaleTimeString('pt-PT')}

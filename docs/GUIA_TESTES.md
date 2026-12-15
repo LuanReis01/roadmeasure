@@ -146,6 +146,7 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 | 6.0d | Repetir com um ponto numa rua municipal (longe de estradas nacionais) | Guardada em **linha reta**, com o aviso do motivo ("a mais de 40 m de uma estrada da rede nacional") |
 | 6.0e | Medir → Linha → colocar 4 pontos → **⌫ Apagar** | Apaga o último ponto; com um vértice selecionado (tocar nele), apaga esse vértice |
 | 6.1b | Botão **GPS** (na barra à direita) → permitir a localização | O mapa aproxima até ao nível de rua e mostra o **ponto azul** da sua posição; o painel do GPS fica recolhido (▾ mostra os detalhes) |
+| 6.1b2 | Painel do GPS (▾): ficar parado ~30 s ao ar livre; depois entrar num edifício | Ao ar livre: "Sinal bom/razoável", a precisão aparece como **declarada** e a linha "Estabilidade" mostra ~1 posição por segundo. Dentro do edifício: o sinal desce e aparece "Sinal não adequado para medições: …" com o motivo (precisão, oscilação, poucas posições) |
 | 6.1c | Afastar/arrastar o mapa e tocar outra vez em **GPS** | Volta a centrar e aproximar na posição (o GPS **não** desliga; desliga-se no × do painel) |
 | 6.2 | **A pé**: Percurso GPS ~200 m numa rua, com uma pausa a meio | Distância próxima da real (± 5 %); a pausa não conta |
 | 6.3 | **De carro** (passageiro): ~2 km | Saltos de GPS rejeitados (ver "Rever pontos") |

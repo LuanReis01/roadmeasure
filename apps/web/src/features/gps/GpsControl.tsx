@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { formatDms, lonLatToPtTm06 } from '@roadmeasure/geo';
+import { formatDms, lonLatToPtTm06, type SignalLevel } from '@roadmeasure/geo';
+import { SignalWarning, fmtM } from './SignalWarning';
 import { useMapStore } from '../../store/mapStore';
 import { setGpsData } from '../../map/gpsLayer';
 import { usePkStore } from '../pk/pkStore';
 import { PkBlock, cardinal } from '../pk/PkInfo';
 import { useRefUi } from '../pk/refUiStore';
-import { GPS_STATUS_LABEL, signalQuality, useGpsStore, type SignalQuality } from './gpsStore';
+import { GPS_STATUS_LABEL, assessGps, useGpsStore } from './gpsStore';
 import { useTrackStore } from '../track/trackStore';
 
 /** Desligar o GPS com um percurso a gravar põe o percurso em pausa (com confirmação). */
@@ -18,13 +19,14 @@ function stopGps(stop: () => void) {
   stop();
 }
 
-const SIGNAL_COLOR: Record<SignalQuality, string> = {
+const SIGNAL_COLOR: Record<SignalLevel, string> = {
   bom: 'bg-green-500',
   razoável: 'bg-lime-400',
   fraco: 'bg-amber-400',
   mau: 'bg-red-500',
   desatualizado: 'bg-slate-500',
 };
+
 
 function LocateIcon() {
   return (
@@ -76,7 +78,7 @@ export function GpsButton({ className }: { className: string }) {
 
 /** Painel com dados do GPS e identificação de estrada/PK (o botão está na barra flutuante). */
 export default function GpsControl() {
-  const { status, fix, follow, updates, stop, setFollow } = useGpsStore();
+  const { status, fix, recent, follow, updates, stop, setFollow } = useGpsStore();
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
   const engine = usePkStore((s) => s.engine);
@@ -126,9 +128,10 @@ export default function GpsControl() {
   }, [map, setFollow]);
 
   const ident = useMemo(() => (fix && engine ? engine.identify(fix.lonLat, Math.max(30, fix.accuracy * 1.5)) : null), [fix, engine]);
-  const quality = fix ? signalQuality(fix, now) : null;
+  const q = useMemo(() => (fix ? assessGps(recent, now) : null), [fix, recent, now]);
+  const quality = q?.level ?? null;
   const tm = fix ? lonLatToPtTm06(fix.lonLat) : null;
-  const age = fix ? Math.max(0, Math.round((now - fix.timestamp) / 1000)) : 0;
+  const age = fix ? Math.max(0, Math.round((now - fix.receivedAt) / 1000)) : 0;
 
   return (
     <>
@@ -140,7 +143,8 @@ export default function GpsControl() {
             <span className="font-semibold text-slate-100">GPS</span>
             <span className="min-w-0 truncate text-slate-400">
               {status === 'ok' && quality ? `Sinal ${quality}` : GPS_STATUS_LABEL[status]}
-              {fix && ` · ± ${fix.accuracy < 10 ? fix.accuracy.toFixed(1) : Math.round(fix.accuracy)} m`}
+              {fix && ` · ± ${fmtM(fix.accuracy)} m (declarada)`}
+              {q && !q.usable && ' · não adequado para medir'}
             </span>
             <button
               onClick={() => setExpanded((x) => !x)}
@@ -162,6 +166,7 @@ export default function GpsControl() {
             {status === 'unsupported' && <p className="text-red-300">Este browser não suporta geolocalização.</p>}
             {fix ? (
               <>
+                {q && <SignalWarning q={q} />}
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                   <dt className="text-slate-400">WGS84</dt>
                   <dd className="font-mono text-slate-100">
@@ -174,7 +179,21 @@ export default function GpsControl() {
                     {tm![0].toFixed(1)} {tm![1].toFixed(1)}
                   </dd>
                   <dt className="text-slate-400">Precisão</dt>
-                  <dd className="text-slate-100">± {fix.accuracy < 10 ? fix.accuracy.toFixed(1) : Math.round(fix.accuracy)} m</dd>
+                  <dd className="text-slate-100" title="Estimativa do próprio aparelho, não um erro medido">
+                    ± {fmtM(fix.accuracy)} m <span className="text-slate-400">(declarada pelo aparelho)</span>
+                  </dd>
+                  {q && (
+                    <>
+                      <dt className="text-slate-400">Estabilidade</dt>
+                      <dd className="text-slate-100">
+                        {q.samples} posições em 30 s
+                        {q.intervalS !== null ? ` · uma a cada ${fmtM(q.intervalS)} s` : ''}
+                        {q.samples >= 3 ? ` · precisão ± ${fmtM(q.accRange[0])}–${fmtM(q.accRange[1])} m` : ''}
+                        {q.dispersion !== null ? ` · parado, oscila ≈ ${fmtM(q.dispersion)} m` : ''}
+                        {q.jumps ? ` · ${q.jumps} salto(s)` : ''}
+                      </dd>
+                    </>
+                  )}
                   <dt className="text-slate-400">Velocidade</dt>
                   <dd className="text-slate-100">
                     {fix.speed !== null ? `${(fix.speed * 3.6).toFixed(1)} km/h` : 'indisponível'}

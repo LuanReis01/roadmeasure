@@ -209,6 +209,19 @@ Cada etapa é pequena, testada e publicada; nada existente é removido. Estimati
 - Testes: +8 (inválidas, atrasadas, relógio +60 s, compatibilidade, regresso, marca numa posição imprecisa, recálculo igual ao vivo).
 - Limitação que se mantém: com o ecrã bloqueado **o navegador não grava**. Isso só se resolve com a app nativa (E6).
 
+**E2 — Qualidade do sinal honesta: concluída (2026-12-15).** Problema 6 da §1.19 resolvido.
+- Nova função `assessSignal` (`packages/geo/src/signal.ts`), alimentada pelas posições dos últimos 30 s (guardadas em `gpsStore.recent`). Parte da precisão declarada e **só desce** com motivos verificáveis:
+  - sem posições há mais de 15 s → "desatualizado";
+  - menos de 3 posições → nunca "bom";
+  - uma posição a cada mais de 5 s → no máximo "fraco";
+  - saltos acima de 70 m/s → no máximo "fraco";
+  - precisão declarada instável → desce um nível;
+  - parado, a oscilar mais do que a precisão declarada → desce um nível.
+- "Adequado para medições" = bom ou razoável. Quando não é, aparece o aviso "Sinal não adequado para medições: …" com os motivos, no painel do GPS e durante a gravação.
+- A precisão aparece sempre como **declarada** ("declarada pelo aparelho"). Há uma linha nova "Estabilidade" com o número de posições, o intervalo, a gama da precisão, a oscilação parado e os saltos.
+- `signalQuality` mantém-se exportada (compatibilidade), mas a interface usa a nova avaliação.
+- Testes: +10 (simulados). Limiares propostos, a confirmar no teste de campo (E15).
+
 ## 3. Decisões que dependem do utilizador ou do cliente
 
 | # | Decisão | Opções | Recomendação |
