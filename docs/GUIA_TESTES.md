@@ -1,6 +1,6 @@
 # RoadMeasure — Guia de testes passo a passo
 
-Data: 2026-12-12 · Versão da aplicação: **v0.11.0**
+Data: 2026-12-12 (Parte 6B: 2026-12-15) · Versão da aplicação: **v0.11.0** + E1/E1b/E2 (publicada)
 
 Este guia cobre tudo o que ficou "para testar no fim": contas reais, sincronização, partilha de projetos, percursos GPS na base central, uso sem rede e relatórios. Para cada passo: **o que fazer** → **o que deve acontecer**. Se algo não corresponder, anote o número do passo, o que viu (captura de ecrã) e a hora.
 
@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.11.0 · relatórios
 npm test
 ```
 
-→ **254 testes aprovados, 0 falhados** (≈ 30 s).
+→ **283 testes aprovados, 0 falhados** (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b e E2.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -150,10 +150,90 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 | 6.1c | Afastar/arrastar o mapa e tocar outra vez em **GPS** | Volta a centrar e aproximar na posição (o GPS **não** desliga; desliga-se no × do painel) |
 | 6.2 | **A pé**: Percurso GPS ~200 m numa rua, com uma pausa a meio | Distância próxima da real (± 5 %); a pausa não conta |
 | 6.3 | **De carro** (passageiro): ~2 km | Saltos de GPS rejeitados (ver "Rever pontos") |
-| 6.3c | Durante um percurso a pé, entrar numa cave ou túnel (sem sinal) ~40 s, depois sair e continuar | Ao fim de ~10 s o canto do painel passa de "A gravar" a **"Sem posições há X s"**, com o aviso de que nada é acrescentado; ao voltar o sinal regressa "A gravar". Na revisão: "1 período(s) sem posições" com o horário, e o troço aparece como **lacuna** (não contada) |
-| 6.3b | Durante um percurso a pé: **bloquear o ecrã** ~20 s enquanto caminha, desbloquear e continuar | O painel mostra "Interrupções por segundo plano: 1" e o ecrã volta a ficar mantido ligado; na revisão, o troço sem posições aparece como **lacuna** (não contada, pode ser incluída na caixa) — nunca como linha reta somada em silêncio |
+| 6.3c | Perda e recuperação do sinal durante um percurso | **Protocolo detalhado na Parte 6B (V3 e V4).** |
+| 6.3b | Bloquear o ecrã durante um percurso | **Protocolo detalhado na Parte 6B (V6).** |
 | 6.4 | Modo avião → abrir a aplicação → medir e registar um PK | Funciona; fica "por enviar" |
 | 6.5 | Desligar modo avião | Tudo é enviado; aparece na conta no computador |
+
+## Parte 6B — Validação da E1/E1b (integridade do GPS) no telemóvel
+
+Objetivo: confirmar num aparelho real o que os testes automáticos já provam com posições simuladas. São precisos cerca de 45 min, numa rua sossegada e ao ar livre.
+
+### Preparação
+
+1. **Aparelho:** de preferência Android com Chrome; o iPhone com Safari é recomendado como segunda ronda. Anote o **modelo, a versão do sistema e a do navegador**.
+2. Abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova da aplicação", tocar em **Atualizar**.
+3. Usar um projeto de teste ("Teste E1 AAAA-MM-DD"). Os percursos de teste não se apagam fisicamente: fica tudo guardado, de propósito.
+4. Ativar a localização **precisa** para o navegador (Android: Definições → Localização → Chrome → "Usar localização precisa").
+5. Ter à mão um relógio ou cronómetro e, se possível, um segundo telemóvel para filmar o ecrã durante V3–V6. O vídeo é a melhor prova dos tempos.
+6. Antes de cada teste, abrir o painel do GPS (botão **GPS** → ▾) e esperar até aparecer **"Sinal bom"** ou **"Sinal razoável"**. Esta espera faz parte do procedimento: com sinal fraco os resultados não são comparáveis.
+
+Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("A gravar", "Sem posições há X s" ou "Em pausa"). A **revisão** abre-se automaticamente ao **Terminar**.
+
+### Testes no telemóvel
+
+| # | Procedimento | Resultado esperado |
+|---|---|---|
+| **V1** Início e gravação contínua | Medir → **Percurso a pé** → caminhar **2 min** em linha reta a passo normal, sem parar, sempre com a aplicação visível → **Terminar** | Durante a gravação o canto mostra **"A gravar"** (ponto vermelho a piscar) **sem interrupções**; a distância sobe de forma contínua; "pontos usados" aumenta ~1 por 2–3 s. Na revisão: "posições recebidas" ≈ 1 por segundo (≈ 100–130 em 2 min); **0 períodos sem posições**; **0 lacunas**; a linha no mapa segue o caminho feito |
+| **V2** Distância de referência | Escolher dois pontos fixos a ~100 m (ex.: dois postes) e medir essa distância no mapa com **Medir → 2 pontos** sobre a ortofoto. Depois, **Percurso a pé** de um ponto ao outro, em linha reta, → **Terminar** | A distância do percurso fica a **± 5 %** da distância medida na ortofoto. Anote os dois valores. *(Este é um teste de referência para a E3: um desvio maior é registado, mas não reprova a E1)* |
+| **V3** Perda **longa** (> 30 s) | Iniciar **Percurso a pé**, caminhar ~30 s. **Sem parar de andar**, desligar a **Localização** do telemóvel (painel de definições rápidas) e continuar a andar **40 s**, contados no relógio. Voltar a ligar a localização e andar mais ~30 s → **Terminar** | (a) **No máximo 12 s** depois de desligar, o canto passa de "A gravar" a **"Sem posições há X s"** (âmbar), com o aviso "Não chegam posições do GPS há X s: nada está a ser acrescentado ao percurso e nenhuma posição é inventada". Se o telemóvel informar logo o navegador de que a localização foi desligada, passa **de imediato**, com o aviso "O serviço de localização não está disponível…": também está correto. Anote qual dos dois viu; (b) **a distância não aumenta** enquanto "Sem posições" está visível; (c) a partir de 30 s o aviso diz que o troço "fica como lacuna (não contada)"; (d) ao religar, volta **"A gravar"** em menos de ~10 s; (e) na revisão: **"1 período(s) sem posições"** com o horário (≈ 40 s), **1 lacuna**, e a caixa "Contabilizar 1 lacuna… (X m não contados)" **desligada**. A distância total = troço antes + troço depois (o troço feito sem posições **não** entra) |
+| **V4** Perda **curta** (10–30 s) | Igual a V3, mas com a localização desligada só **20 s** | (a) e (b) como em V3; o aviso diz "Se passar de 30 s, o troço … fica como lacuna"; (d) igual. Na revisão: **"1 período(s) sem posições"** (≈ 20 s) e **0 lacunas**: abaixo do limite, o troço entre a última posição e a seguinte **é contado em linha reta**. É o comportamento previsto, e o aviso informa-o durante a gravação. Confirmar que **não aparecem pontos** no período sem sinal (o ponto seguinte só aparece onde a posição voltou) |
+| **V5** Pausa e retoma | Iniciar **Percurso a pé**, andar ~30 s → **❚❚ Pausar** → andar **50 m** → **▶ Retomar** → andar ~30 s → **Terminar** | Em pausa: o canto mostra **"Em pausa"**, a distância **não muda** e o contador de pontos não aumenta. Na revisão: "1 pausa(s) — o percurso durante a pausa não é contado"; os 50 m feitos em pausa **não** entram na distância; **0 períodos sem posições** (uma pausa não é falta de sinal) |
+| **V6** Ecrã bloqueado | Iniciar **Percurso a pé**, andar ~30 s, **bloquear o ecrã** durante **20 s** sem parar de andar, desbloquear e andar mais ~30 s → **Terminar** | Ao desbloquear: o painel mostra **"Interrupções por segundo plano: 1"** e o ecrã volta a ficar mantido ligado. Pode aparecer **"Sem posições"** durante alguns segundos até chegar a primeira posição, o que é correto. Na revisão: "1 interrupção(ões): a aplicação esteve em segundo plano…", o troço feito com o ecrã bloqueado aparece como **lacuna** (não contada) e **nunca** como linha reta somada em silêncio. *Se, pelo contrário, houver posições durante o bloqueio, anotar: é informação importante sobre o aparelho* |
+| **V7** Recuperação de sessão | Iniciar **Percurso a pé**, andar ~30 s e anotar a **distância** e os **pontos usados**. **Fechar o separador** (ou a aplicação instalada) sem terminar. Esperar ~30 s e reabrir o endereço | Aparece **"Percurso por terminar"** com o nome e a hora de início → **Recuperar**: fica **"Em pausa"** com a mesma distância e os mesmos pontos anotados → **▶ Retomar** → andar ~30 s → **Terminar**. Na revisão: o tempo em que a aplicação esteve fechada conta como **pausa** (não como distância), "posições recebidas" = antes + depois (**sem duplicados**: nenhum ponto repetido no sítio onde retomou) |
+| **V8** Avisos de validação (sem falsos alarmes) | Na revisão de V1, V3 e V5 | **Não** aparece "posição(ões) com velocidade, rumo ou altitude inválidos". Se aparecer, tocar num dos pontos assinalados e anotar o texto "Avisos: …": não reprova a E1, mas indica que o aparelho envia valores estranhos e tem de ser analisado |
+| **V9** De carro (passageiro, opcional) | Percurso **de carro** de ~2 km, com uma passagem por túnel ou parque subterrâneo, se houver | Como V3: "Sem posições" ao fim de ~10 s sem sinal; acima de 15 s sem posições o troço fica como lacuna; nenhum ponto no túnel |
+
+**Se a localização não voltar depois de V3/V4** (o canto continua em "Sem posições" mais de 30 s depois de a religar): anotar como **falha a reportar**. Para continuar o teste: × no painel do GPS (o percurso fica em pausa) → **▶ Retomar**, que volta a ligar o GPS.
+
+**Dentro de edifícios** o telemóvel pode continuar a dar posições por Wi-Fi, com má precisão. Nesse caso o canto mantém **"A gravar"** e as posições aparecem como **rejeitadas** ("precisão insuficiente"), sem "Sem posições". É o comportamento correto, porque há posições a chegar. Por isso, para V3/V4 use **desligar a localização**, e não "entrar numa cave".
+
+### O que é testado automaticamente (não precisa de telemóvel)
+
+Correr `npm test` → **283 aprovados, 0 falhados**. Cobre, com posições simuladas:
+
+| Requisito | Teste automático | Precisa de telemóvel? |
+|---|---|---|
+| Posições inválidas (NaN, fora de gama, 0,0), precisão inválida, hora inválida | `packages/geo/test/track.test.ts` — "integridade das posições GPS (E1)" | Não |
+| Posições antigas/atrasadas, relógio desacertado | idem | Não (o atraso real depende do aparelho: observado em V6/V7) |
+| **Velocidade, rumo e altitude inválidos** ou velocidade incoerente: posição mantida, valor original intacto, aviso guardado; decisões iguais com dados válidos | "E1b: velocidade, rumo e altitude…" + `apps/web/test/measure-v2.test.ts` "valores inválidos…" | **Não**: um telemóvel real quase nunca os produz e não há forma fiável de os provocar. No aparelho só se confirma que não há falsos avisos (V8) |
+| Estado "Sem posições" (10 s, GPS em erro, posições anteriores à retoma) | `recordingState` | A lógica não; a **apresentação e o tempo real** sim (V3, V4) |
+| Nenhuma posição inventada; troço sem posições como lacuna; distância não somada | "perda e regresso do sinal…" (Dexie) | Lógica não; comportamento do GPS real sim (V3, V4, V6, V9) |
+| Períodos sem posições registados | `noFixPeriods` | Não (apresentação: V3, V4) |
+| Pausa, retoma, recuperação, sem duplicados, numeração contínua, avisos preservados | "reentrega exata…", "em pausa nada é gravado…", "recupera um percurso interrompido…" | Lógica não; **fecho real do navegador** sim (V7) |
+| Regresso do segundo plano abre lacuna | "regresso do segundo plano…" | **Sim**: só o aparelho mostra o que o navegador faz com o ecrã bloqueado (V6) |
+| Wake Lock volta a ser pedido ao regressar | — (depende da API do navegador) | **Sim** (V6) |
+
+### Critérios objetivos para dar a E1/E1b como validada
+
+A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
+
+1. `npm test`: **283/283** (ou mais) aprovados, 0 falhados.
+2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
+3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar; a revisão mostra 1 período sem posições e 1 lacuna não contada.
+4. **V4:** 1 período sem posições, 0 lacunas, nenhum ponto no período sem sinal.
+5. **V5:** a distância não muda durante a pausa; os 50 m em pausa não entram; 0 períodos sem posições.
+6. **V6:** o troço com o ecrã bloqueado aparece como lacuna ou interrupção, **nunca** somado em silêncio; o ecrã volta a ficar mantido ligado.
+7. **V7:** "Percurso por terminar" oferecido; distância e pontos iguais aos anotados; tempo fechado conta como pausa; sem pontos duplicados.
+8. **V8:** 0 avisos de validação em gravações normais (ou avisos explicados e registados).
+
+**V2** (± 5 %) e **V9** são **registados mas não reprovam** a E1: a exatidão da distância é objeto da E3 (filtro adaptativo). O iPhone é registado à parte. Se falhar só no iPhone, a E1 fica "validada em Android, limitada em iOS", com a limitação documentada.
+
+### Registo da validação E1/E1b
+
+| Teste | Data/hora | Aparelho · sistema · navegador | Resultado (OK / falhou) | Valores medidos (tempos, distâncias, nº de pontos) | Observações |
+|---|---|---|---|---|---|
+| V1 | | | | | |
+| V2 | | | | ortofoto: ___ m · percurso: ___ m | |
+| V3 (1) | | | | "Sem posições" aos ___ s · regresso aos ___ s | |
+| V3 (2) | | | | | |
+| V3 (3) | | | | | |
+| V4 | | | | | |
+| V5 | | | | | |
+| V6 | | | | | |
+| V7 | | | | antes: ___ m / ___ pts · depois de recuperar: ___ m / ___ pts | |
+| V8 | | | | | |
+| V9 (opcional) | | | | | |
 
 ## Parte 7 — Relatórios PDF e Excel
 
@@ -183,6 +263,7 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 | 4 Percurso GPS na base central | | |
 | 5 Sem rede (computador) | | |
 | 6 Telemóvel | | 1.ª ronda (2026-12-12): faltava "Entrar" no telemóvel, ponto da posição/aproximar e eliminar projeto — corrigidos na v0.9.0 |
+| 6B Validação E1/E1b | | Ver o registo próprio na Parte 6B |
 | 7 Relatórios | | |
 
 Depois dos testes, para limpar: apagar o projeto de teste não é possível pela aplicação (nada é apagado fisicamente — de propósito). Pode ficar arquivado; ou, se quiser mesmo removê-lo, posso preparar o SQL para correr consigo no SQL Editor.
