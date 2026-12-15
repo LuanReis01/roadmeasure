@@ -134,6 +134,8 @@ async function permissionState(): Promise<PermState> {
   try {
     const p = await navigator.permissions?.query({ name: 'geolocation' as PermissionName });
     if (!p) return 'unknown';
+    // cada consulta devolve um objeto novo: largar o ouvinte do anterior (evita ouvintes acumulados)
+    if (conn.perm && conn.perm !== (p as unknown)) conn.perm.onchange = null;
     conn.perm = p as unknown as { onchange: unknown; state: string };
     return p.state as PermState;
   } catch {

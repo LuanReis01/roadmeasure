@@ -189,6 +189,69 @@ describe('C-1: gestão do GPS', () => {
   });
 });
 
+describe('C-1: revisão final (cancelamento, duplicados, permissão negada)', () => {
+  it('desligar o GPS durante a espera de uma tentativa cancela-a: nenhum temporizador nem vigilância fica ativo', async () => {
+    install(fakePermissions('granted'));
+    useGpsStore.getState().start();
+    geo.fail(1);
+    await tick();
+    expect(useGpsStore.getState().status).toBe('service-off');
+    expect(vi.getTimerCount()).toBe(2); // tentativa + vigia
+    useGpsStore.getState().stop();
+    expect(vi.getTimerCount()).toBe(0);
+    await tick(10 * 60_000);
+    expect(geo.calls).toBe(1);
+    expect(geo.watches.size).toBe(0);
+  });
+
+  it('muitas tentativas falhadas: uma só vigilância de cada vez, um só temporizador de tentativa, um pedido por tentativa', async () => {
+    install(fakePermissions('granted'));
+    useGpsStore.getState().start();
+    for (let k = 0; k < 20; k++) {
+      geo.fail(1);
+      await tick();
+      expect(geo.watches.size).toBe(0);
+      expect(vi.getTimerCount()).toBe(2);
+      await tick(retryDelayMs(k));
+      expect(geo.watches.size).toBe(1);
+    }
+    expect(geo.calls).toBe(21); // 1 inicial + 20 tentativas
+    expect(geo.cleared).toHaveLength(20); // cada vigilância terminada foi limpa
+    expect(useGpsStore.getState().retries).toBe(20);
+  });
+
+  it('o vigia (erro 2) recria a vigilância sem acumular: a anterior é sempre limpa', async () => {
+    install(fakePermissions('granted'));
+    useGpsStore.getState().start();
+    geo.fail(2);
+    await tick(5 * 60_000);
+    expect(geo.watches.size).toBe(1);
+    expect(geo.calls - geo.cleared.length).toBe(1);
+    expect(vi.getTimerCount()).toBe(1); // só o vigia
+  });
+
+  it('permissão negada várias vezes: nenhuma tentativa automática e um só ouvinte de alteração da permissão ativo', async () => {
+    const objs: { state: string; onchange: null | (() => void) }[] = [];
+    geo = new FakeGeo();
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { geolocation: geo, permissions: { query: async () => (objs.push({ state: 'denied', onchange: null }), objs.at(-1)) } },
+      configurable: true,
+      writable: true,
+    });
+    for (let k = 0; k < 3; k++) {
+      if (k === 0) useGpsStore.getState().start();
+      else useGpsStore.getState().retryNow(); // ação do utilizador
+      geo.fail(1);
+      await tick(60_000);
+      expect(useGpsStore.getState().status).toBe('denied');
+    }
+    expect(geo.calls).toBe(3); // só as 3 ações (início + 2 toques), nenhuma automática
+    expect(objs.filter((o) => o.onchange)).toHaveLength(1);
+    useGpsStore.getState().stop();
+    expect(objs.filter((o) => o.onchange)).toHaveLength(0);
+  });
+});
+
 describe('C-1: efeito no percurso (localização desligada e religada a meio da gravação)', () => {
   /** Caminha `n` segundos a 3 m/s para leste, uma posição por segundo; devolve a última posição. */
   async function walk(from: LonLat, n: number): Promise<LonLat> {
@@ -243,6 +306,33 @@ describe('C-1: efeito no percurso (localização desligada e religada a meio da 
     expect(quantities(m).main.value).toBeCloseTo(15 + 20 + 12, 0);
     expect(quantities(m).geo.excludedLength ?? 0).toBeCloseTo(0, 5);
     expect(new Set(pts.map((p) => p.part)).size).toBe(1);
+  });
+
+  it('posição antiga entregue depois da recuperação (hora anterior à última gravada): fica guardada como rejeitada, sem distância e sem quebrar a ordem', async () => {
+    install(fakePermissions('granted'));
+    await useTrackStore.getState().start('pe');
+    const last = await walk(P0, 6);
+    const t5 = useGpsStore.getState().fix!.timestamp;
+    geo.fail(1);
+    await tick(20);
+    while (geo.watches.size === 0) await tick(1_000);
+    // cache do aparelho: posição 2,5 s mais antiga do que a última gravada, noutro local
+    geo.emit(geodesicDestination(last, 180, 25), t5 - 2_500);
+    await tick(1_000);
+    await walk(geodesicDestination(last, 90, 3), 3);
+    const id = useTrackStore.getState().track!.id;
+    // terminar a gravação não deixa tentativas pendentes além das do próprio GPS (que continua ligado)
+    await useTrackStore.getState().finish();
+    const pts = await trackPoints(id);
+    const old = pts.find((p) => p.t === t5 - 2_500)!;
+    expect(old).toMatchObject({ status: 'rejeitado', reason: 'duplicado' });
+    const used = pts.filter((p) => p.status !== 'rejeitado').map((p) => p.t);
+    expect(used).toEqual([...used].sort((a, b) => a - b)); // ordem temporal dos pontos usados mantida
+    const m = (await measureDb.measurements.where('trackId').equals(id).first())!;
+    expect(quantities(m).main.value).toBeCloseTo(15 + 3 + 6, 0); // a posição antiga não acrescenta nada
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(2);
+    useGpsStore.getState().stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('permissão negada a meio da gravação: o percurso não recebe posições nem é posto em pausa sozinho, e o GPS não volta a pedir', async () => {
