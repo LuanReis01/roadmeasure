@@ -4,7 +4,7 @@
  * aplicação for fechada, o percurso fica guardado e é proposto para retomar ao reabrir.
  */
 import { create } from 'zustand';
-import { buildTrackGeometry, measure, type LonLat, type TrackMode } from '@roadmeasure/geo';
+import { buildTrackGeometry, measure, type LonLat, type RawFix, type TrackMode } from '@roadmeasure/geo';
 import { useGpsStore, type GpsFix } from '../gps/gpsStore';
 import { useMeasureStore } from '../measure/measureStore';
 import type { TrackPointRow, TrackRow } from '../measure/db';
@@ -23,7 +23,7 @@ import {
   unfinishedTracks,
 } from './trackDb';
 
-type WakeLockLike = { release(): Promise<void> };
+type WakeLockLike = { release(): Promise<void>; addEventListener?(type: 'release', cb: () => void): void };
 
 interface TrackState {
   session: TrackSession | null;
@@ -63,7 +63,16 @@ async function acquireWake(set: (p: Partial<TrackState>) => void) {
   try {
     const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<WakeLockLike> } }).wakeLock;
     if (!wl) return set({ wakeLock: false });
-    wake = await wl.request('screen');
+    if (wake) return set({ wakeLock: true });
+    const w = await wl.request('screen');
+    wake = w;
+    // libertado pelo sistema (página escondida, bateria fraca…): mostrar e voltar a pedir ao regressar
+    w.addEventListener?.('release', () => {
+      if (wake === w) {
+        wake = null;
+        set({ wakeLock: false });
+      }
+    });
     set({ wakeLock: true });
   } catch {
     set({ wakeLock: false });
@@ -75,7 +84,26 @@ function releaseWake(set: (p: Partial<TrackState>) => void) {
   set({ wakeLock: false });
 }
 
-const fixToRaw = (f: GpsFix) => ({ t: f.timestamp, lon: f.lonLat[0], lat: f.lonLat[1], acc: f.accuracy, speed: f.speed, heading: f.heading, alt: f.altitude });
+/** Posição recebida → posição gravada (com a hora de receção e a marca de regresso do segundo plano). */
+export const fixToRaw = (f: GpsFix, resumed = false): RawFix => ({
+  t: f.timestamp,
+  lon: f.lonLat[0],
+  lat: f.lonLat[1],
+  acc: f.accuracy,
+  speed: f.speed,
+  heading: f.heading,
+  alt: f.altitude,
+  altAcc: f.altitudeAccuracy,
+  rx: f.receivedAt,
+  ...(resumed ? { resumed: true } : {}),
+});
+
+/**
+ * Segundo plano: o navegador deixa de entregar posições quando o ecrã bloqueia ou a aplicação
+ * fica escondida, e liberta o bloqueio do ecrã. Ao voltar, a 1.ª posição é marcada (abre uma
+ * lacuna) e o bloqueio do ecrã é pedido de novo.
+ */
+let hiddenWhileRecording = false;
 
 /** Resumo de um percurso a partir dos pontos. */
 export function trackStats(track: TrackRow | null, points: TrackPointRow[]) {
@@ -103,6 +131,8 @@ export function trackStats(track: TrackRow | null, points: TrackPointRow[]) {
     used: geom.coords.length,
     received: points.filter((p) => p.manual !== 'adicionado').length,
     rejected: points.filter((p) => p.status === 'rejeitado').length,
+    /** Regressos do segundo plano durante a gravação (cada um abre uma lacuna). */
+    resumes: points.filter((p) => p.resumed).length,
     seconds: ms / 1000,
   };
 }
@@ -110,25 +140,37 @@ export function trackStats(track: TrackRow | null, points: TrackPointRow[]) {
 export const useTrackStore = create<TrackState>((set, get) => {
   const listen = () => {
     unsubGps?.();
+    hiddenWhileRecording = false;
     let lastT = 0;
     unsubGps = useGpsStore.subscribe((s, p) => {
       const f = s.fix;
       if (!f || f === p.fix || f.timestamp === lastT) return;
       lastT = f.timestamp;
       const sess = get().session;
-      if (!sess) return;
-      void sess.add(fixToRaw(f)).then((out) => {
+      if (!sess || sess.track.status !== 'gravando') return;
+      const raw = fixToRaw(f, hiddenWhileRecording);
+      hiddenWhileRecording = false;
+      void sess.add(raw).then((out) => {
         if (!out.length || get().session !== sess) return;
         const pts = [...get().points];
         for (const r of out) {
           const k = pts.findIndex((x) => x.seq === r.seq);
           if (k >= 0) pts[k] = { ...pts[k], status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap };
-          else pts.push(toRow(sess.track.id, r.seq, sess.track.part, fixToRaw(f), r.decision));
+          else pts.push(toRow(sess.track.id, r.seq, sess.track.part, raw, r.decision));
         }
         set({ points: pts });
       });
     });
   };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (get().session?.track.status !== 'gravando') return;
+      if (document.visibilityState === 'hidden') hiddenWhileRecording = true;
+      // o navegador liberta o bloqueio do ecrã quando a página fica escondida: pedir de novo
+      else void acquireWake(set);
+    });
+  }
   const stopListening = () => {
     unsubGps?.();
     unsubGps = null;

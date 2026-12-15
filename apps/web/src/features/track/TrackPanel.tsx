@@ -105,7 +105,7 @@ function Recording() {
   if (!track) return null;
   const rec = track.status === 'gravando';
   const lastUsed = [...points].reverse().find((p) => isUsed(p));
-  const silent = fix ? Math.round((now - fix.timestamp) / 1000) : null;
+  const silent = fix ? Math.round((now - fix.receivedAt) / 1000) : null;
   const q = fix ? signalQuality(fix, now) : null;
 
   return (
@@ -139,7 +139,9 @@ function Recording() {
           </p>
         )}
         <p className="text-[11px]">
-          {wakeLock ? 'Ecrã mantido ligado durante a gravação.' : 'Mantenha o ecrã ligado e a aplicação visível: com o ecrã bloqueado o navegador pode deixar de receber posições.'}
+          {wakeLock ? 'Ecrã mantido ligado durante a gravação. ' : ''}
+          Mantenha a aplicação visível: com o ecrã bloqueado ou noutra aplicação, o navegador deixa de receber posições e esse intervalo fica como lacuna (não contada).
+          {s.resumes > 0 && <span className="text-amber-300"> Interrupções por segundo plano: {s.resumes}.</span>}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-700 px-3 py-2">
@@ -185,6 +187,7 @@ function Review() {
           {Object.keys(counts).length > 0 && ` (${(Object.entries(counts) as [RejectReason, number][]).map(([k, v]) => `${REJECT_LABEL[k]}: ${v}`).join('; ')})`}
         </p>
         {s.pauses > 0 && <p>{s.pauses} pausa(s) — o percurso durante a pausa não é contado.</p>}
+        {s.resumes > 0 && <p className="text-amber-300">{s.resumes} interrupção(ões): a aplicação esteve em segundo plano e não recebeu posições — cada uma abre uma lacuna.</p>}
         {s.gaps > 0 && (
           <label className="flex items-center gap-1.5 text-slate-300">
             <input type="checkbox" checked={track.includeGaps} onChange={(e) => void st.setIncludeGaps(e.target.checked)} className="accent-orange-500" />

@@ -2,7 +2,12 @@
  * Percurso GPS: filtragem das posições recebidas e construção da trajetória medida.
  *
  * Regras (cada posição recebida é aceite ou rejeitada com um motivo; nada é apagado):
+ * - invalido: coordenadas, hora ou precisão inválidas (NaN, fora de gama, 0,0 exato);
  * - impreciso: precisão pior do que `maxAccuracy`;
+ * - desatualizado: a posição chegou mais de `maxAge` s depois da sua hora (ex.: posição antiga
+ *   entregue pelo sistema ao voltar do segundo plano). Compara-se o atraso com o menor atraso já
+ *   visto no percurso, para não depender de o relógio do aparelho estar certo. Só se aplica a
+ *   posições com hora de receção (`rx`) e a percursos com `maxAge` (os antigos não mudam);
  * - duplicado: mesma hora ou mesmas coordenadas da última posição aceite;
  * - intervalo: menos de `minInterval` desde a última posição aceite;
  * - parado: o dispositivo indica velocidade ~0 e o deslocamento está dentro da precisão
@@ -12,6 +17,8 @@
  *   coerentes entre si, considera-se uma deslocação real: são aceites e o segmento até elas
  *   fica marcado como lacuna (não contabilizado por omissão).
  * - perda de sinal: mais de `gapTime` sem posições aceites → o segmento seguinte é uma lacuna.
+ * - retoma: a 1.ª posição depois de a aplicação voltar do segundo plano (`resumed`) abre sempre
+ *   uma lacuna — não se sabe por onde se andou entretanto.
  * Pausas: o segmento entre o fim de uma parte e o início da seguinte nunca é contabilizado.
  *
  * Distância = soma geodésica dos segmentos válidos (ver `measure('percurso', …)`).
@@ -34,13 +41,29 @@ export interface TrackFilterOptions {
   gapTime: number;
   /** Nº de posições coerentes seguidas para aceitar uma deslocação após um salto. */
   confirmJump: number;
+  /** Atraso máximo (s) entre a hora da posição e a receção; ausente = não verificar (percursos antigos). */
+  maxAge?: number;
 }
 
 /** Valores por omissão (propostos; a ajustar com o teste de campo). */
 export const TRACK_PRESETS: Record<TrackMode, TrackFilterOptions> = {
-  pe: { maxAccuracy: 15, minDistance: 2, minInterval: 1, maxSpeed: 4, gapTime: 30, confirmJump: 3 },
-  carro: { maxAccuracy: 25, minDistance: 5, minInterval: 1, maxSpeed: 55, gapTime: 15, confirmJump: 3 },
+  pe: { maxAccuracy: 15, minDistance: 2, minInterval: 1, maxSpeed: 4, gapTime: 30, confirmJump: 3, maxAge: 10 },
+  carro: { maxAccuracy: 25, minDistance: 5, minInterval: 1, maxSpeed: 55, gapTime: 15, confirmJump: 3, maxAge: 10 },
 };
+
+/** Coordenadas, hora e precisão utilizáveis (0,0 exato = valor por omissão de um recetor sem posição). */
+export function isValidFix(f: Pick<RawFix, 't' | 'lon' | 'lat' | 'acc'>): boolean {
+  return (
+    Number.isFinite(f.t) &&
+    Number.isFinite(f.lon) &&
+    Number.isFinite(f.lat) &&
+    Math.abs(f.lat) <= 90 &&
+    Math.abs(f.lon) <= 180 &&
+    !(f.lon === 0 && f.lat === 0) &&
+    Number.isFinite(f.acc) &&
+    f.acc >= 0
+  );
+}
 
 export const TRACK_MODE_LABEL: Record<TrackMode, string> = { pe: 'A pé', carro: 'De carro' };
 
@@ -54,12 +77,20 @@ export interface RawFix {
   speed: number | null;
   heading: number | null;
   alt: number | null;
+  /** Precisão da altitude (m), se o dispositivo a fornecer. */
+  altAcc?: number | null;
+  /** Hora a que a aplicação recebeu a posição (ms desde 1970). Ausente em percursos antigos. */
+  rx?: number;
+  /** 1.ª posição depois de a aplicação voltar do segundo plano (abre uma lacuna). */
+  resumed?: boolean;
 }
 
-export type RejectReason = 'impreciso' | 'duplicado' | 'intervalo' | 'parado' | 'proximo' | 'salto';
+export type RejectReason = 'invalido' | 'impreciso' | 'desatualizado' | 'duplicado' | 'intervalo' | 'parado' | 'proximo' | 'salto';
 
 export const REJECT_LABEL: Record<RejectReason, string> = {
+  invalido: 'posição inválida',
   impreciso: 'precisão insuficiente',
+  desatualizado: 'posição antiga (chegou atrasada)',
   duplicado: 'duplicado',
   intervalo: 'intervalo demasiado curto',
   parado: 'parado (ruído do GPS)',
@@ -104,10 +135,14 @@ export class TrackFilter {
     const i = this.n++;
     const o = this.opts;
     const out = (d: FilterDecision) => [{ index: i, decision: d }];
+    if (!isValidFix(f)) return out(no('invalido'));
+    if (this.isStale(f)) return out(no('desatualizado'));
+    if (f.resumed) this.resumedPending = true;
     if (!(f.acc <= o.maxAccuracy)) return out(no('impreciso'));
     const last = this.last;
     if (!last || this.newPart) {
       this.newPart = false;
+      this.resumedPending = false;
       this.accept(i, f);
       return out(ok());
     }
@@ -115,8 +150,9 @@ export class TrackFilter {
     if (dt <= 0 || (f.lon === last.f.lon && f.lat === last.f.lat)) return out(no('duplicado'));
     const d = geodesicDistance([last.f.lon, last.f.lat], [f.lon, f.lat]);
     if (d / dt > o.maxSpeed) return this.jump(i, f);
-    if (dt > o.gapTime) {
-      // perda de sinal: aceita-se a nova posição, mas o segmento não conta por omissão
+    if (dt > o.gapTime || this.resumedPending) {
+      // perda de sinal ou regresso do segundo plano: aceita-se a nova posição, mas o segmento
+      // não conta por omissão (não se sabe por onde se andou entretanto)
       this.accept(i, f);
       return out(ok(true));
     }
@@ -127,9 +163,24 @@ export class TrackFilter {
     return out(ok());
   }
 
+  /** Menor atraso (receção − hora da posição) já visto, em ms: compensa um relógio desacertado. */
+  private minLag: number | null = null;
+  /** Houve um regresso do segundo plano: a próxima posição aceite abre uma lacuna. */
+  private resumedPending = false;
+
+  private isStale(f: RawFix): boolean {
+    const maxAge = this.opts.maxAge;
+    if (maxAge === undefined || f.rx === undefined || !Number.isFinite(f.rx)) return false;
+    const lag = f.rx - f.t;
+    const ref = this.minLag ?? 0;
+    this.minLag = this.minLag === null ? lag : Math.min(this.minLag, lag);
+    return lag - ref > maxAge * 1000;
+  }
+
   private accept(i: number, f: RawFix) {
     this.last = { i, f };
     this.pending = [];
+    this.resumedPending = false;
   }
 
   private jump(i: number, f: RawFix): { index: number; decision: FilterDecision }[] {

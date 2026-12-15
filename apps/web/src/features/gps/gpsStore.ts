@@ -15,6 +15,8 @@ export interface GpsFix {
   altitude: number | null;
   altitudeAccuracy: number | null;
   timestamp: number;
+  /** Hora a que a aplicação recebeu a posição (para detetar posições antigas). */
+  receivedAt: number;
 }
 
 export type GpsStatus = 'off' | 'requesting' | 'ok' | 'denied' | 'unavailable' | 'timeout' | 'insecure' | 'unsupported';
@@ -32,9 +34,12 @@ export const GPS_STATUS_LABEL: Record<GpsStatus, string> = {
 
 export type SignalQuality = 'bom' | 'razoável' | 'fraco' | 'mau' | 'desatualizado';
 
-/** Classificação do sinal pela precisão e pela idade da última posição. */
+/**
+ * Classificação do sinal pela precisão declarada e pela idade da última posição (contada a partir
+ * da receção, para não depender de o relógio do aparelho coincidir com o do GPS).
+ */
 export function signalQuality(fix: GpsFix, now = Date.now()): SignalQuality {
-  if (now - fix.timestamp > 15000) return 'desatualizado';
+  if (now - (fix.receivedAt ?? fix.timestamp) > 15000) return 'desatualizado';
   if (fix.accuracy <= 5) return 'bom';
   if (fix.accuracy <= 15) return 'razoável';
   if (fix.accuracy <= 50) return 'fraco';
@@ -79,6 +84,7 @@ export const useGpsStore = create<GpsState>((set, get) => ({
             altitude: c.altitude ?? null,
             altitudeAccuracy: c.altitudeAccuracy ?? null,
             timestamp: pos.timestamp,
+            receivedAt: Date.now(),
           },
         }));
       },

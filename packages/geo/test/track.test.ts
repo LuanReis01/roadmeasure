@@ -10,6 +10,7 @@ import {
   filterTrack,
   geodesicDestination,
   geodesicDistance,
+  isValidFix,
   measure,
   polylineLength,
   type LonLat,
@@ -183,3 +184,75 @@ describe('revisão manual', () => {
 function geomArgs(g: { coords: LonLat[]; breaks: number[] }): [LonLat[], number[]] {
   return [g.coords, g.breaks];
 }
+
+describe('integridade das posições GPS (E1)', () => {
+  const walk = TRACK_PRESETS.pe;
+  const line = arc([-8.4, 40.2], 8, 3, 0, 90); // 3 m por s para leste
+  const reasons = (seq: RawFix[], opts = walk) => {
+    const flt = new TrackFilter(opts);
+    return seq.map((f) => flt.push(f)[0].decision);
+  };
+
+  it('isValidFix: rejeita NaN, fora de gama, 0,0 exato e precisão negativa', () => {
+    const ok: RawFix = { t: 1, lon: -8.4, lat: 40.2, acc: 5, speed: null, heading: null, alt: null };
+    expect(isValidFix(ok)).toBe(true);
+    for (const bad of [{ lon: NaN }, { lat: Infinity }, { lat: 91 }, { lon: -181 }, { lon: 0, lat: 0 }, { acc: -1 }, { acc: NaN }, { t: NaN }])
+      expect(isValidFix({ ...ok, ...bad })).toBe(false);
+  });
+
+  it('posições inválidas ficam rejeitadas com o motivo "invalido" e não interrompem o percurso', () => {
+    const fx = fixesFrom(line, 0, 1, 4, 1.4);
+    const d = reasons([fx[0], { ...fx[1], lat: NaN }, { ...fx[2], lon: 0, lat: 0 }, fx[3]]);
+    expect(d.map((x) => x.reason)).toEqual([null, 'invalido', 'invalido', null]);
+    expect(d[3].gap).toBe(false);
+  });
+
+  it('posição entregue com atraso (> 10 s) é "desatualizado"; atraso normal é aceite', () => {
+    const fx = fixesFrom(line, 1_000_000, 1, 4, 1.4).map((f) => ({ ...f, rx: f.t + 300 }));
+    const stale = { ...fx[2], rx: fx[2].t + 25_000 };
+    const d = reasons([fx[0], fx[1], stale, fx[3]]);
+    expect(d.map((x) => x.reason)).toEqual([null, null, 'desatualizado', null]);
+  });
+
+  it('relógio do aparelho desacertado (+60 s) não rejeita as posições (compara com o menor atraso)', () => {
+    const fx = fixesFrom(line, 1_000_000, 1, 4, 1.4).map((f) => ({ ...f, rx: f.t + 60_000 }));
+    const d = reasons(fx);
+    // a 1.ª posição parece antiga (não há referência); as seguintes são aceites
+    expect(d[0].reason).toBe('desatualizado');
+    expect(d.slice(1).every((x) => x.status === 'ok' || x.reason === 'proximo')).toBe(true);
+    expect(d.slice(1).some((x) => x.reason === 'desatualizado')).toBe(false);
+  });
+
+  it('percursos antigos (sem maxAge ou sem hora de receção) não mudam', () => {
+    const { maxAge: _m, ...old } = walk;
+    const fx = fixesFrom(line, 1_000_000, 1, 4, 1.4).map((f) => ({ ...f, rx: f.t + 99_000 }));
+    expect(reasons(fx, old).every((x) => x.reason !== 'desatualizado')).toBe(true);
+    expect(reasons(fixesFrom(line, 0, 1, 4, 1.4)).every((x) => x.reason !== 'desatualizado')).toBe(true);
+  });
+
+  it('regresso do segundo plano: a 1.ª posição aceite abre uma lacuna (não contada)', () => {
+    const fx = fixesFrom(line, 0, 1, 4, 1.4);
+    // ausência curta (5 s, abaixo de gapTime) — sem a marca seria contada em linha reta
+    const back = { ...fx[6], t: fx[2].t + 5000, resumed: true };
+    const d = reasons([fx[0], fx[1], fx[2], back]);
+    expect(d[3]).toMatchObject({ status: 'ok', gap: true });
+    const pts = [fx[0], fx[1], fx[2], back].map((f, k) => ({ ...f, ...d[k], seq: k, part: 0, excluded: null, manual: null, orig: null }) as TrackPoint);
+    const g = buildTrackGeometry(pts);
+    expect(g.breakKinds).toEqual(['lacuna']);
+  });
+
+  it('marca de regresso numa posição imprecisa passa para a seguinte aceite', () => {
+    const fx = fixesFrom(line, 0, 1, 4, 1.4);
+    const d = reasons([fx[0], fx[1], { ...fx[2], acc: 50, resumed: true }, fx[3], fx[4]]);
+    expect(d.map((x) => x.reason)).toEqual([null, null, 'impreciso', null, null]);
+    expect(d[3].gap).toBe(true);
+    expect(d[4].gap).toBe(false);
+  });
+
+  it('o recálculo (filterTrack) reproduz as mesmas decisões a partir dos dados gravados', () => {
+    const fx = fixesFrom(line, 1_000_000, 1, 4, 1.4).map((f) => ({ ...f, rx: f.t + 200 }));
+    const seq = [fx[0], fx[1], { ...fx[2], rx: fx[2].t + 30_000 }, { ...fx[5], resumed: true }, fx[6], fx[7]];
+    const live = reasons(seq);
+    expect(filterTrack(seq.map((f) => ({ ...f, part: 0 })), walk)).toEqual(live);
+  });
+});

@@ -197,6 +197,18 @@ Cada etapa é pequena, testada e publicada; nada existente é removido. Estimati
 
 ---
 
+### 2.1 Registo de execução
+
+**E1 — Integridade do GPS: concluída (2026-12-15).** Problemas 1 e 2 da §1.19 resolvidos.
+- Filtro (`packages/geo/src/track.ts`): novos motivos `invalido` (NaN, fora de gama, 0,0 exato, precisão negativa; função `isValidFix`) e `desatualizado` (atraso entre a hora da posição e a receção `rx` acima de `maxAge` = 10 s, medido em relação ao menor atraso visto, para tolerar relógios desacertados). Os percursos antigos não têm `maxAge` nem `rx` e mantêm as decisões.
+- Regresso do segundo plano: a 1.ª posição depois de a aplicação voltar a ficar visível leva `resumed` e abre uma **lacuna**, mesmo que a ausência seja mais curta do que `gapTime`. A marca fica gravada com a posição, por isso o recálculo (`filterTrack`) reproduz as mesmas decisões.
+- Wake Lock: voltado a pedir quando a página fica visível; o estado acompanha a libertação feita pelo sistema.
+- Cada posição guarda também a hora de receção e a precisão da altitude. A API web não fornece a precisão da velocidade.
+- A idade do sinal ("desatualizado", "sem sinal há X s") passa a contar desde a receção.
+- No painel: contagem de "interrupções por segundo plano" (gravação e revisão) e texto honesto sobre o ecrã bloqueado.
+- Testes: +8 (inválidas, atrasadas, relógio +60 s, compatibilidade, regresso, marca numa posição imprecisa, recálculo igual ao vivo).
+- Limitação que se mantém: com o ecrã bloqueado **o navegador não grava**. Isso só se resolve com a app nativa (E6).
+
 ## 3. Decisões que dependem do utilizador ou do cliente
 
 | # | Decisão | Opções | Recomendação |
