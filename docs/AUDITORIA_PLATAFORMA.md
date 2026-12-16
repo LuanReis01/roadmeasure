@@ -329,10 +329,10 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | R (ecrãs) | 100 % de implementação | Navegador interno em 6 tamanhos (emulação); falta o toque e o teclado num telemóvel real. |
 | E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
 | E4 | 90 % | Implementação completa; 7 testes da confiança e 7 na base real (histórico, reposição exata, camadas, cópias, migração v2 → v3). Falta ver o painel de revisão com um percurso real (não foram criados dados de teste no navegador do utilizador) e confirmar os limiares de confiança em campo. |
-| E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. **Bloqueio:** a migração 0006 tem de ser aplicada pelo utilizador no Supabase (GUIA §0.5); até lá as medições pela estrada ficam na fila deste dispositivo, sem perda. |
-| E8 | 85 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. **Falta:** o mesmo para medições, percursos e fotografias (hoje só do levantamento ativo). **Bloqueio:** aplicar a 0007 no Supabase (GUIA §0.6). |
-| E7 | 75 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. **Falta:** fotografias no relatório PDF, receção das fotografias dos colegas (só se envia), ligação a elementos (E9) e teste com a câmara de um telemóvel real (D2). **Bloqueio:** aplicar a 0008 no Supabase (GUIA §0.7). |
-| E9 | 60 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, edição de vértices de uma linha (hoje redesenha-se), receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). **Bloqueio:** aplicar a 0009 no Supabase (GUIA §0.8). |
+| E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. Migração 0006 aplicada pelo utilizador no Supabase (2026-12-16, §5.16). |
+| E8 | 85 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. **Falta:** o mesmo para medições, percursos e fotografias (hoje só do levantamento ativo). Migração 0007 aplicada no Supabase (2026-12-16). |
+| E7 | 85 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. **Falta:** fotografias no relatório PDF, receção das fotografias dos colegas (só se envia), e o teste com a câmara de um telemóvel real (D2). Ligação a elementos feita na E9. Migração 0008 aplicada; **teste manual do utilizador com uma fotografia real aprovado** (adicionar, data/hora, coordenadas, estrada, mapa, original e integridade, PK, eliminar; `.jpg` e `.json` confirmados no contentor privado — §5.16). |
+| E9 | 60 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, edição de vértices de uma linha (hoje redesenha-se), receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). Migração 0009 aplicada no Supabase (2026-12-16); falta o teste manual da sincronização de elementos (GUIA V14). |
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". **Falta:** a progressiva no relatório PDF/Excel (E13) e a verificação com dados reais no terreno (D2). |
 | Restantes (E11–E14) | 0 % | — |
 
@@ -688,3 +688,26 @@ Resultado: 390 testes, `tsc` sem erros, compilação OK. Painel verificado no na
 **Falta:**
 - a progressiva no relatório PDF/Excel (E13);
 - validação com dados reais (D2).
+
+### 5.16 Registo — migrações aplicadas e validação manual das fotografias (2026-12-16)
+
+O utilizador:
+
+- aplicou no Supabase, pela ordem indicada, as migrações **0006, 0007, 0008 e 0009**, todas com sucesso;
+- correu as consultas de verificação de `rm.measurements`, `rm.projects` e `rm.elements`, sem erros e com o resultado esperado;
+- confirmou que o contentor `fotografias` existe e é **privado**.
+
+**Teste manual com uma fotografia real:** aprovado em todos os pontos:
+- adicionar e mostrar a data, a hora e as coordenadas;
+- identificar a estrada e ver no mapa;
+- abrir o original e verificar a integridade;
+- associar o PK e eliminar.
+
+A fotografia foi sincronizada, e os ficheiros `.jpg` (cópia reduzida) e `.json` ficaram no contentor.
+
+**Consequências:**
+- deixam de existir os bloqueios das E5, E7, E8 e E9 por falta de migrações;
+- a E7 sobe para 85 %;
+- continua por confirmar:
+  - o aparelho em que o teste foi feito; o GPS e a câmara de um telemóvel real ficam em D2/E15;
+  - a sincronização de elementos entre colegas (GUIA V14).

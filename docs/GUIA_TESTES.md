@@ -52,7 +52,7 @@ Correr cada ficheiro **uma só vez**. Se preferir, posso fazê-lo consigo no nav
 - **Conta B** (ex.: um segundo e-mail seu ou de um colega) — será editor e depois leitor.
 
 
-### 0.5 Aplicar a migração 0006 no Supabase (E5, origem «pela estrada») — **por fazer**
+### 0.5 Aplicar a migração 0006 no Supabase (E5, origem «pela estrada») — **aplicada (2026-12-16)**
 A migração **não é destrutiva**:
 - aceita a origem `estrada` nas medições e acrescenta a coluna `route` (metadados do cálculo);
 - converte as medições antigas que foram calculadas pela estrada (nota começada por "Medição por 2 pontos ao longo do eixo da Rede Rodoviária Nacional"), com uma revisão nova e o motivo no histórico.
@@ -63,7 +63,7 @@ Pode ser aplicada mais de uma vez. Até ser aplicada, as medições novas "pela 
 2. Verificar: `select origin, count(*) from rm.measurements group by origin;` → aparece `estrada` se havia medições calculadas pela estrada.
 3. Na aplicação: **Sincronizar**. → sem recusas.
 
-### 0.6 Aplicar a migração 0007 no Supabase (E8, levantamentos) — **por fazer**, depois da 0006
+### 0.6 Aplicar a migração 0007 no Supabase (E8, levantamentos) — **aplicada (2026-12-16)**
 A migração **não é destrutiva**:
 - acrescenta a coluna `levantamento` aos projetos (vazia nos existentes);
 - atualiza `rm.my_projects`, `rm.entity_json` e `rm.apply_op` com o campo dos dados do levantamento;
@@ -75,7 +75,7 @@ Pode ser aplicada mais de uma vez.
 2. Verificar: `select nome, levantamento from rm.projects order by nome;` → todos os projetos, com `{}` na coluna nova.
 3. Na aplicação (como dono de um projeto partilhado): **Projetos → Dados** → preencher o estado e a estrada → **Guardar**. → "Guardado na base central…". Sem a 0007, o aviso diz que falta a migração e nada é alterado.
 
-### 0.7 Aplicar a migração 0008 no Supabase (E7, fotografias) — **por fazer**, depois da 0007
+### 0.7 Aplicar a migração 0008 no Supabase (E7, fotografias) — **aplicada (2026-12-16)**
 A migração **não é destrutiva**:
 - cria o contentor **privado** `fotografias` (máx. 3 MB por ficheiro, só JPEG e JSON);
 - as permissões são as dos projetos: os membros leem, o dono e os editores escrevem, e ninguém apaga.
@@ -86,7 +86,7 @@ Só vai para a nuvem a **cópia reduzida** (≤ 1600 px); o original fica no tel
 2. **Storage** → aparece o contentor `fotografias`, marcado como privado.
 3. Na aplicação: tirar uma fotografia num projeto partilhado → **Sincronizar**. → sem aviso de fotografias. Sem a 0008, o aviso diz que falta a migração e a fotografia fica no aparelho.
 
-### 0.8 Aplicar a migração 0009 no Supabase (E9, inventário de elementos) — **por fazer**, depois da 0008
+### 0.8 Aplicar a migração 0009 no Supabase (E9, inventário de elementos) — **aplicada (2026-12-16)**
 A migração **não é destrutiva**:
 - cria a tabela `rm.elements`, com as permissões dos projetos e o histórico automático, sem apagar;
 - acrescenta a entidade "elemento" a `rm.entity_json` e `rm.apply_op`.
