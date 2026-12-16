@@ -2,7 +2,7 @@
  * Caminho pela estrada para a medição por pontos (lado da interface).
  * O grafo vive num Web Worker (ver roadWorker.ts), criado só quando é preciso.
  */
-import type { LonLat, RoadPath, RoadPathFailure } from '@roadmeasure/geo';
+import type { LonLat, MatchPoint, MatchResult, RoadPath, RoadPathFailure } from '@roadmeasure/geo';
 import { RRN_URL } from '../../map/rrnLayer';
 import RoadWorker from './roadWorker?worker&inline';
 import type { RoadWorkerIn, RoadWorkerOut } from './roadWorker';
@@ -11,7 +11,8 @@ import { ROAD_SNAP_M } from './roadMeasure';
 let worker: Worker | null = null;
 let ready: Promise<void> | null = null;
 let nextId = 1;
-const pending = new Map<number, (r: RoadPath | RoadPathFailure) => void>();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const pending = new Map<number, (r: any) => void>();
 
 /** Começa (uma vez) a preparar a rede de estradas em segundo plano. */
 export function prepareRoadGraph(): Promise<void> {
@@ -45,5 +46,15 @@ export async function roadPath(a: LonLat, b: LonLat): Promise<RoadPath | RoadPat
   return new Promise((resolve) => {
     pending.set(id, resolve);
     worker!.postMessage({ type: 'route', id, a, b, snapTol: ROAD_SNAP_M } satisfies RoadWorkerIn);
+  });
+}
+
+/** E11: correspondência de um percurso com a rede nacional, em segundo plano (geometria derivada). */
+export async function matchOnRoads(points: MatchPoint[]): Promise<MatchResult> {
+  await prepareRoadGraph();
+  const id = nextId++;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    worker!.postMessage({ type: 'match', id, points } satisfies RoadWorkerIn);
   });
 }

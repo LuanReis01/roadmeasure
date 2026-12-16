@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MapMouseEvent } from 'maplibre-gl';
 import { CONFIDENCE_LABEL, FLAG_LABEL, MOTION_LABEL, NO_FIX_S, trackConfidence, type ConfidenceLevel, type TrackConfidence, REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, recordingState, rejectCounts, type RejectReason } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
-import { TRACK_POINT, setTrackData } from '../../map/trackLayer';
+import { TRACK_POINT, setMatchedData, setTrackData } from '../../map/trackLayer';
+import { matchKey, matchSummary, useMatchStore } from './trackMatch';
 import { useGpsStore, assessGps } from '../gps/gpsStore';
 import { SignalWarning } from '../gps/SignalWarning';
 import { GpsStoppedNotice } from '../gps/GpsStoppedNotice';
@@ -257,6 +258,7 @@ function Review() {
         <p className="text-[11px]">Toque num ponto para o selecionar. Laranja: usado · cinzento: rejeitado · roxo: movido · verde: acrescentado.</p>
       </div>
       <ConfidenceBlock conf={conf} />
+      <MatchBlock />
       {sel === null && edits.length > 0 && <EditHistory edits={edits} />}
       {sel && (
         <div className="space-y-1 border-t border-slate-700 px-3 py-1.5">
@@ -310,7 +312,10 @@ function Review() {
         <button
           className={`${btn} font-normal text-slate-300 hover:bg-slate-700`}
           title="GeoJSON com as posições recebidas, a trajetória só filtrada, a trajetória final, os pontos editados, a confiança e o histórico"
-          onClick={() => void downloadTrackLayers(track.id)}
+          onClick={() => {
+            const m = useMatchStore.getState();
+            void downloadTrackLayers(track.id, m.key === matchKey(track, points) ? m.result : null);
+          }}
         >
           Exportar camadas
         </button>
@@ -321,6 +326,45 @@ function Review() {
         </button>
       </div>
     </Shell>
+  );
+}
+
+/** E11: trajetória ajustada à rede (derivada), calculada a pedido. */
+function MatchBlock() {
+  const { track, points } = useTrackStore();
+  const { key, result, busy, error, run, clear } = useMatchStore();
+  const map = useMapStore((s) => s.map);
+  const styleReady = useMapStore((s) => s.styleReady);
+  const current = !!track && key === matchKey(track, points);
+  useEffect(() => {
+    if (map && styleReady) setMatchedData(map, current ? result : null);
+  }, [map, styleReady, current, result]);
+  useEffect(() => () => clear(), [track?.id, clear]);
+  if (!track) return null;
+  const sum = current && result ? matchSummary(result) : null;
+  return (
+    <div className="space-y-1 border-t border-slate-700 px-3 py-1.5 text-slate-400">
+      <div className="flex items-center gap-2">
+        <span className="text-slate-300">Ajuste à rede (derivado)</span>
+        <span className="flex-1" />
+        <button className={`${btn} bg-slate-700 text-slate-100 hover:bg-slate-600 disabled:opacity-50`} disabled={busy} onClick={() => void run(track, points)}>
+          {busy ? 'A ajustar…' : current ? 'Recalcular' : 'Ajustar à rede'}
+        </button>
+      </div>
+      {key && !current && !busy && <p className="text-amber-300">O percurso mudou desde o último ajuste: recalcule.</p>}
+      {error && <p className="text-amber-300">{error}</p>}
+      {sum && (
+        <>
+          <p className="text-sky-300">{sum.headline}</p>
+          {sum.details.map((d, i) => (
+            <p key={i} className="text-[11px]">
+              {d}
+            </p>
+          ))}
+        </>
+      )}
+      <p className="text-[11px]">Azul tracejado no mapa. É só uma geometria derivada para comparar e exportar: a medição continua a usar a trajetória medida, e as posições recebidas não são alteradas. Na dúvida, não ajusta.</p>
+    </div>
   );
 }
 

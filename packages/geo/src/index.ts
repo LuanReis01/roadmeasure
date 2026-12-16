@@ -13,3 +13,4 @@ export * from './signal';
 export * from './trackMetrics';
 export * from './trackConfidence';
 export * from './roadRoute';
+export * from './mapMatch';

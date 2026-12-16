@@ -335,9 +335,10 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E9 | 60 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, edição de vértices de uma linha (hoje redesenha-se), receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). Migração 0009 aplicada no Supabase (2026-12-16); falta o teste manual da sincronização de elementos (GUIA V14). |
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
 | E13 | 75 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. **Falta:** imagens das fotografias no PDF, histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
-| Restantes (E11, E14) | 0 % | — |
+| E11 | 75 % | Ajuste do percurso à rede (map matching, HMM/Viterbi) como geometria **derivada**: calculada a pedido na revisão do percurso, em segundo plano (Web Worker); azul tracejado no mapa; camada "ajustada" na exportação, ao lado das recebidas/filtrada/final; cada parte entre pausas/lacunas é ajustada à parte; na dúvida não ajusta (sem estrada por perto, sem caminho plausível, outra estrada quase tão provável, troço curto), com o motivo. Nunca altera as posições nem a medição. Verificado com a rede real (A34, EN270, ER225, IP8: 95–100 % ajustado, 3–6 m do eixo). **Falta:** ver o bloco com um percurso real gravado (D2) e afinar os limiares com percursos de referência (E15). |
+| Restantes (E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 58 % (≈ 11,5 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 65 % (≈ 13 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -758,3 +759,60 @@ Resultado: 399 testes, `tsc` sem erros, compilação OK. Painel verificado a 320
 - o histórico detalhado de alterações no relatório;
 - GeoPackage (só se for pedido);
 - validar o relatório com dados reais de um levantamento.
+
+### 5.18 Registo — E11, ajuste do percurso à rede (2026-12-16)
+
+**Auditoria:** já existiam:
+- o grafo da RRN (`RoadGraph`, E5) com o caminho mais curto entre posições encaixadas, num Web Worker;
+- as camadas recebidas, filtrada e final do percurso, com a exportação (E4).
+
+Não havia correspondência de percursos.
+
+**Implementado:**
+
+- **`packages/geo/src/mapMatch.ts`:** `matchTrack`, um modelo de Markov escondido com Viterbi (Newson & Krumm):
+  - candidatos até um raio que depende da precisão **declarada**;
+  - emissão gaussiana;
+  - transição que penaliza a diferença entre o caminho pela rede e a linha reta.
+- **Prudência — só ajusta quando é seguro.** Um troço não é ajustado, e o motivo fica registado, quando:
+  - não há estrada da rede por perto;
+  - não há caminho plausível desde o ponto anterior;
+  - outra estrada (com outra designação) é quase tão provável — fica "ambíguo";
+  - o troço é curto demais.
+
+  As duas faixas da mesma estrada não contam como ambiguidade.
+- **`SegmentIndex.nearestPerLine`:** dá um candidato por **passagem** de cada linha.
+  - **Problema encontrado com a rede real:** na A34, as duas faixas estão na mesma linha. Com um só candidato por linha, o algoritmo escolhia a outra faixa e cortava o percurso: só 86 % ficava ajustado, em vários bocados.
+  - **Correção:** um candidato por passagem passou o resultado para 95 %, com os pontos por ajustar concentrados num nó.
+- **Aplicação:**
+  - pedido `match` no worker da rede;
+  - `features/track/trackMatch.ts`: partes entre pausas e lacunas, junção, resumo, camada de exportação, e o resultado fica obsoleto quando o percurso muda;
+  - bloco "Ajuste à rede (derivado)" na revisão do percurso;
+  - camada azul tracejada no mapa;
+  - camada "ajustada" na exportação GeoJSON.
+- **O que nunca muda:**
+  - as posições recebidas, a trajetória filtrada e a final;
+  - a medição.
+
+  A geometria ajustada não é gravada: volta a calcular-se a pedido.
+
+**Testes:** +12:
+- 8 no pacote geo: candidatos por linha e por passagem, ajuste com ruído, pontos fora da rede, ambiguidade entre estradas paralelas, faixas da mesma estrada, cadeia cortada e troço curto, casos vazios;
+- 4 na aplicação: partes e precisão, junção sem ligar a pausa, exportação, obsolescência.
+
+Resultado: 411 testes, `tsc` sem erros (web e geo), compilação OK.
+
+**Verificação com a rede real** no navegador, com percursos sintéticos 6 m ao lado de estradas reais e sem gravar dados:
+
+| Estrada | Ajustado |
+|---|---|
+| A34 | 95 % (ambíguo num nó) |
+| EN270 | 100 % |
+| ER225 | 100 % |
+| IP8 | 100 % |
+
+A distância média ao eixo ficou entre 3 e 6 m, e o comprimento ajustado ficou igual ao do percurso. A primeira chamada demora cerca de 1,3 s, porque inclui a construção do grafo; as seguintes demoram cerca de 10 ms.
+
+**Falta:**
+- ver o bloco da revisão com um percurso gravado num telemóvel (não há percursos neste navegador, e não foram criados);
+- afinar os limiares com percursos de referência (E15).

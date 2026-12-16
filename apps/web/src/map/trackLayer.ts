@@ -4,11 +4,12 @@
  */
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
-import { isUsed, type TrackGeometry } from '@roadmeasure/geo';
+import { isUsed, type MatchResult, type TrackGeometry } from '@roadmeasure/geo';
 import type { TrackPointRow } from '../features/measure/db';
 
 export const TRACK_SRC = 'track';
 export const TRACK_POINT = 'track-point';
+const MATCH_SRC = 'track-matched';
 const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const COLOR = '#f97316';
 
@@ -22,6 +23,15 @@ export function addTrackLayers(map: MlMap) {
     filter: ['==', ['get', 'kind'], 'line'],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': COLOR, 'line-width': 4 },
+  });
+  // E11: trajetória ajustada à rede (derivada) — azul tracejado, por baixo dos pontos
+  map.addSource(MATCH_SRC, { type: 'geojson', data: empty });
+  map.addLayer({
+    id: 'track-matched',
+    type: 'line',
+    source: MATCH_SRC,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#0ea5e9', 'line-width': 3, 'line-dasharray': [2, 1.2] },
   });
   map.addLayer({
     id: 'track-break',
@@ -91,4 +101,15 @@ export function setTrackData(map: MlMap, points: TrackPointRow[] | null, geom: T
       });
   }
   src.setData({ type: 'FeatureCollection', features });
+}
+
+/** E11: só os troços ajustados (os outros já se veem na trajetória medida). */
+export function setMatchedData(map: MlMap, r: MatchResult | null) {
+  const src = map.getSource(MATCH_SRC) as GeoJSONSource | undefined;
+  if (!src) return;
+  if (!r) return src.setData(empty);
+  src.setData({
+    type: 'FeatureCollection',
+    features: r.segments.filter((x) => x.status === 'ajustado' && x.coords.length >= 2).map((x) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: x.coords } })),
+  });
 }

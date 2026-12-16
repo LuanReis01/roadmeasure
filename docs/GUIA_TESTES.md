@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.12.0 · integridade
 npm test
 ```
 
-→ **399 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10 e da E13.)*
+→ **411 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10, da E11 e da E13.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -234,6 +234,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V14** Inventário (E9; no telemóvel, ao lado de uma estrada nacional) | **Inventário → Novo elemento** → Sinalização vertical, "Sinal de perigo" → **A minha posição (GPS)** → Guardar. Depois **Novo elemento** → Marcas rodoviárias → **Desenhar no mapa** (3 toques → Concluir) → Guardar. Abrir o primeiro, mudar o estado para "Mau", ligar uma fotografia, **Arquivar** com um motivo e **Repor**. Em **Camadas → Inventário**, esconder "Marcas rodoviárias" | O sinal aparece no mapa (vermelho, contorno verde) com a estrada e o PK "(estimado)" e a posição "GPS ±X m"; a linha aparece branca. O histórico mostra Criado, Alterado (estado), Arquivado (com o motivo) e Reposto. Ao esconder a categoria, a linha desaparece do mapa. Com a 0009 aplicada, **Sincronizar** → sem recusas, e um colega membro do levantamento recebe os elementos |
 | **V15** Progressiva (E10; depois da V14, com medições "Entre PK" na mesma estrada) | **Medições → Progressiva (entre PK)** → escolher a estrada → PK de/até que incluam as medições e os elementos, e um troço sem nada → **Descarregar CSV** → **Ver no mapa** | A lista está ordenada pelo PK e cada PK tem a proveniência. A barra mostra a cobertura e um aviso "Sem medições entre PK …" para o troço vazio. O CSV abre no Excel com acentos. O mapa enquadra o troço |
 | **V16** Relatórios (E13) | **Medições → Relatório** → estrada e PK de/até → marcar **Inventário de elementos** (com um estado) e **Fotografias** → **Descarregar PDF**, **Descarregar Excel** e **CSV** | O PDF tem as secções Progressiva (com avisos), Inventário e Fotografias, e as notas de qualidade GPS. O Excel tem as folhas Resumo, Medições, Por estrada, Elementos, Fotografias e Progressiva, e abre sem avisos de reparação. O CSV abre no Excel com acentos e decimais com vírgula |
+| **V17** Ajuste à rede (E11; percurso de carro numa estrada nacional) | Gravar um percurso de 2–5 km → **Rever** → **Ajustar à rede** → **Exportar camadas** | Aparece "X % ajustado à rede" com as estradas e a distância média ao eixo. A linha azul tracejada segue o eixo; nos nós e nas ruas municipais fica por ajustar, com o motivo. A distância medida **não muda**. O GeoJSON tem a camada "ajustada" com o estado de cada troço |
 | **V9** De carro (passageiro, opcional) | Percurso **de carro** de ~2 km, com uma passagem por túnel ou parque subterrâneo, se houver | Como V3: "Sem posições" ao fim de ~10 s sem posições; acima de 15 s entre pontos usados o troço fica como lacuna; **nenhum ponto usado** no túnel. Dentro do túnel podem chegar posições aproximadas (rede móvel ou Wi-Fi): ficam gravadas como **rejeitadas** e, enquanto chegarem, o canto mantém "A gravar" (ver C-5) |
 
 **Durante V3/V4, anote o aviso que aparece no painel do percurso e no do GPS** (C-1, corrigido): "A localização do aparelho parece estar desligada… volta a ligar-se sozinha (nova tentativa dentro de X s)", "O serviço de localização não está disponível…" ou "A permissão de localização foi negada…". Nos dois primeiros casos a aplicação volta a ligar-se **sozinha** depois de religar a localização (tentativas a cada 5 s no 1.º minuto), **sem** pôr o percurso em pausa e **sem** pedir autorização. **Se não voltar** (o canto continua em "Sem posições" mais de 30 s depois de religar): anotar como **falha a reportar**, tocar em **Tentar agora / Tentar de novo** (no painel) e anotar se resultou. Também é **falha a reportar** se o telemóvel mostrar um **pedido** (de permissão ou "Ativar a localização?") a cada tentativa automática.
@@ -256,7 +257,7 @@ O vídeo do ecrã (preparação, ponto 5) é a prova: mostra se houve toques e a
 
 ### O que é testado automaticamente (não precisa de telemóvel)
 
-Correr `npm test` → **399 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
+Correr `npm test` → **411 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
 
 | Requisito | Teste automático | Precisa de telemóvel? |
 |---|---|---|
@@ -274,7 +275,7 @@ Correr `npm test` → **399 aprovados, 0 falhados**. Cobre, com posições simul
 
 A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
 
-1. `npm test`: **399/399** (ou mais) aprovados, 0 falhados.
+1. `npm test`: **411/411** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
 3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições, 1 lacuna não contada e **0 pausas**; nenhum pedido de autorização apareceu durante as tentativas automáticas (C-1).
 4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.

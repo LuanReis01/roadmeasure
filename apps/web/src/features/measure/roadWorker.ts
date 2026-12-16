@@ -3,26 +3,32 @@
  * Processo em segundo plano: carrega a Rede Rodoviária Nacional e constrói o grafo de estradas
  * (1–4 s num telemóvel) sem congelar a interface; depois responde aos pedidos de caminho.
  */
-import { RoadGraph, roadPathBetween, type LonLat, type RoadPath, type RoadPathFailure } from '@roadmeasure/geo';
+import { RoadGraph, matchTrack, roadPathBetween, type LonLat, type MatchPoint, type MatchResult, type RoadPath, type RoadPathFailure } from '@roadmeasure/geo';
 
 type Props = { ref: string; cls: string };
-export type RoadWorkerIn = { type: 'init'; url: string } | { type: 'route'; id: number; a: LonLat; b: LonLat; snapTol: number };
+export type RoadWorkerIn =
+  | { type: 'init'; url: string }
+  | { type: 'route'; id: number; a: LonLat; b: LonLat; snapTol: number }
+  /** E11: correspondência de um percurso com a rede (geometria derivada). */
+  | { type: 'match'; id: number; points: MatchPoint[] };
 export type RoadWorkerOut =
   | { type: 'ready'; ms: number }
   | { type: 'error'; message: string }
-  | { type: 'route'; id: number; result: RoadPath | RoadPathFailure };
+  | { type: 'route'; id: number; result: RoadPath | RoadPathFailure }
+  | { type: 'match'; id: number; result: MatchResult };
 
 let graph: RoadGraph<Props> | null = null;
-const queue: Extract<RoadWorkerIn, { type: 'route' }>[] = [];
+const queue: Extract<RoadWorkerIn, { type: 'route' | 'match' }>[] = [];
 const post = (m: RoadWorkerOut) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m);
 
-function answer(q: Extract<RoadWorkerIn, { type: 'route' }>) {
-  post({ type: 'route', id: q.id, result: roadPathBetween(graph!, q.a, q.b, q.snapTol) });
+function answer(q: Extract<RoadWorkerIn, { type: 'route' | 'match' }>) {
+  if (q.type === 'match') post({ type: 'match', id: q.id, result: matchTrack(graph!, q.points) });
+  else post({ type: 'route', id: q.id, result: roadPathBetween(graph!, q.a, q.b, q.snapTol) });
 }
 
 self.onmessage = async (e: MessageEvent<RoadWorkerIn>) => {
   const m = e.data;
-  if (m.type === 'route') {
+  if (m.type === 'route' || m.type === 'match') {
     if (graph) answer(m);
     else queue.push(m);
     return;

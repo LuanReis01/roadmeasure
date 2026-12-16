@@ -8,7 +8,8 @@
  * Inclui o indicador de confiança e o histórico das edições. Nada é inventado: a camada "final" é a
  * que a medição usa, e as outras permitem verificar de onde veio.
  */
-import { ADAPTIVE_VERSION, buildTrackGeometry, measure, trackConfidence, type LonLat, type TrackPoint } from '@roadmeasure/geo';
+import { ADAPTIVE_VERSION, buildTrackGeometry, measure, trackConfidence, type LonLat, type MatchResult, type TrackPoint } from '@roadmeasure/geo';
+import { matchedFeatures } from './trackMatch';
 import { measureDb, type TrackEditRow, type TrackPointRow, type TrackRow } from '../measure/db';
 import { download } from '../pk/refsExport';
 import { trackEdits, trackPoints } from './trackDb';
@@ -45,7 +46,7 @@ function line(layer: string, coords: LonLat[], breaks: number[], props: Record<s
 }
 
 /** Coleção GeoJSON com as camadas do percurso (função pura, testável sem descarga). */
-export function trackLayers(t: TrackRow, points: TrackPointRow[], edits: TrackEditRow[]) {
+export function trackLayers(t: TrackRow, points: TrackPointRow[], edits: TrackEditRow[], matched: MatchResult | null = null) {
   const gps = points.filter((p) => p.manual !== 'adicionado');
   // filtro puro: posições recebidas, decisões do filtro, sem decisões manuais
   const filtered = buildTrackGeometry(
@@ -88,6 +89,8 @@ export function trackLayers(t: TrackRow, points: TrackPointRow[], edits: TrackEd
           properties: { camada: 'editados', seq: p.seq, edicao: p.manual, posicao_recebida: p.manual === 'movido' ? p.orig : null, usado: p.excluded !== true },
         }),
       ),
+    // E11: só quando foi calculada (derivada; não substitui a final)
+    ...(matched ? matchedFeatures(matched) : []),
   ];
   return {
     type: 'FeatureCollection' as const,
@@ -104,10 +107,10 @@ export function trackLayers(t: TrackRow, points: TrackPointRow[], edits: TrackEd
   };
 }
 
-export async function downloadTrackLayers(trackId: string) {
+export async function downloadTrackLayers(trackId: string, matched: MatchResult | null = null) {
   const t = await measureDb.tracks.get(trackId);
   if (!t) return;
-  const fc = trackLayers(t, await trackPoints(trackId), await trackEdits(trackId));
+  const fc = trackLayers(t, await trackPoints(trackId), await trackEdits(trackId), matched);
   const safe = t.name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 60) || 'percurso';
   download(JSON.stringify(fc, null, 1), `${safe}_camadas.geojson`, 'application/geo+json');
 }

@@ -332,6 +332,11 @@ export class RoadGraph<P> {
     return coords;
   }
 
+  /** E11: designação da estrada de uma linha do grafo ('' se não tiver). */
+  refOfLine(i: number): string {
+    return this.refOf(this.lines[i].props);
+  }
+
   /** Designações das linhas por onde passa um caminho (amostragem pelos vértices). */
   refsAlong(coords: LonLat[]): string[] {
     const out: string[] = [];
