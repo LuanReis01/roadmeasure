@@ -15,7 +15,7 @@ import { loadRrnData } from '../pk/rrnData';
 import { PDF_PHOTO_LIMIT } from './photoLimits';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
 
-export const APP_VERSION = 'v0.13.0';
+export const APP_VERSION = 'v0.14.0';
 const KINDS: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
 function download(bytes: Uint8Array, name: string, type: string) {
