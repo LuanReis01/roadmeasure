@@ -18,6 +18,7 @@
 import { isUsed } from '@roadmeasure/geo';
 import { quantities, measureDb, LOCAL_PROJECT_ID, type ElementRow, type LocalProject, type Measurement, type MeasureHistoryEntry, type OutboxOp, type SurveyMeta, type TrackRow } from '../measure/db';
 import { applyElementChange, elementToServer, keepMineElement, useServerElement } from '../elements/elementSync';
+import { receivePhotos } from '../photos/photoReceive';
 import { diffMeasurement, enqueue } from '../measure/measureRepo';
 import { normalizeSurvey } from '../measure/projects';
 import { deviceId, userName } from '../pk/identity';
@@ -44,6 +45,10 @@ export interface SyncReport {
   /** E7: cópias reduzidas das fotografias enviadas / com falha */
   photosUploaded: number;
   photosFailed: number;
+  /** E7: fotografias recebidas dos colegas, falhas e as que ficaram para a próxima vez. */
+  photosReceived: number;
+  photosReceiveFailed: number;
+  photosReceiveLeft: number;
   photoError?: string;
   at: string;
 }
@@ -459,6 +464,7 @@ async function uploadPhotos(remote: Remote, report: SyncReport) {
   const projects = new Map((await measureDb.projects.toArray()).map((p) => [p.id, p]));
   for (const ph of await measureDb.photos.toArray()) {
     if (ph.uploadedAt) continue;
+    if (ph.received && !(await measureDb.photoFiles.get(`${ph.id}:reduzida`))) continue;
     const p = projects.get(ph.projectId);
     if (!p || !canWrite(p)) continue;
     const small = await measureDb.photoFiles.get(`${ph.id}:reduzida`);
@@ -467,7 +473,7 @@ async function uploadPhotos(remote: Remote, report: SyncReport) {
       const folder = await ensureRemoteProject(remote, p);
       const path = `${folder}/${ph.id}.jpg`;
       if (ph.remotePath !== path) await remote.files.put(PHOTO_BUCKET, path, small.bytes, 'image/jpeg');
-      const { uploadedAt: _u, uploadError: _e, remotePath: _r, uploadedFor: _f, ...meta } = ph;
+      const { uploadedAt: _u, uploadError: _e, remotePath: _r, uploadedFor: _f, received: _rc, remoteUpdatedAt: _ru, ...meta } = ph;
       const json = new TextEncoder().encode(JSON.stringify({ ...meta, projectId: folder, reduzida: { path, width: small.width, height: small.height, size: small.bytes.length } }));
       await remote.files.put(PHOTO_BUCKET, `${folder}/${ph.id}.json`, json, 'application/json');
       const cur = await measureDb.photos.get(ph.id);
@@ -656,6 +662,9 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
     rawFailed: 0,
     photosUploaded: 0,
     photosFailed: 0,
+    photosReceived: 0,
+    photosReceiveFailed: 0,
+    photosReceiveLeft: 0,
     at: new Date().toISOString(),
   };
 
@@ -683,6 +692,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
   await applyChanges(pulled.changes, report);
   localStorage.setItem(cursorKey(userId), pulled.cursor);
   await downloadRawTracks(remote, report);
+  if (remote.files) await receivePhotos(remote.files, PHOTO_BUCKET, await measureDb.projects.toArray(), report);
   return report;
 }
 

@@ -200,13 +200,22 @@ function PhotoDetail({ p, readOnly, onBack }: { p: PhotoRow; readOnly: boolean; 
             Retirar local
           </button>
         )}
-        <button className={btn} onClick={() => void downloadOriginal(p).catch((e: Error) => setCheck(e.message))}>
-          Original
-        </button>
-        <button className={btn} onClick={() => void verifyOriginal(p.id).then((ok) => setCheck(ok ? 'Original intacto (SHA-256 confere).' : 'ATENÇÃO: o original não confere com o SHA-256 registado.'))}>
-          Verificar original
-        </button>
+        {!p.received && (
+          <>
+            <button className={btn} onClick={() => void downloadOriginal(p).catch((e: Error) => setCheck(e.message))}>
+              Original
+            </button>
+            <button className={btn} onClick={() => void verifyOriginal(p.id).then((ok) => setCheck(ok ? 'Original intacto (SHA-256 confere).' : 'ATENÇÃO: o original não confere com o SHA-256 registado.'))}>
+              Verificar original
+            </button>
+          </>
+        )}
       </div>
+      {p.received && (
+        <p className="text-xs text-sky-300">
+          Recebida de {p.createdBy || 'um colega'}: aqui está só a cópia reduzida. O original (SHA-256 {p.sha256.slice(0, 12)}…) está no aparelho de quem a tirou.
+        </p>
+      )}
       {check && <p className="text-xs text-slate-300">{check}</p>}
       <fieldset disabled={readOnly || busy || !!p.deletedAt} className="space-y-1.5 border-t border-slate-700 pt-2 disabled:opacity-70">
         <label className="block text-xs text-slate-400">

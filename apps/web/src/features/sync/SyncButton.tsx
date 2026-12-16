@@ -83,7 +83,8 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
           Última sincronização às {time(s.last.at)}: {s.last.applied + s.last.refs.applied} enviadas, {s.last.received + s.last.refs.received} recebidas
           {s.last.conflicts + s.last.refs.conflicts ? `, ${s.last.conflicts + s.last.refs.conflicts} em conflito` : ''}
           {s.last.projectsAdded ? `, ${s.last.projectsAdded} projeto(s) partilhado(s) consigo` : ''}
-          {s.last.rawDownloaded ? `, ${s.last.rawDownloaded} percurso(s) de colegas` : ''}.
+          {s.last.rawDownloaded ? `, ${s.last.rawDownloaded} percurso(s) de colegas` : ''}
+          {s.last.photosReceived ? `, ${s.last.photosReceived} fotografia(s) de colegas` : ''}.
         </p>
       )}
       {s.last && s.last.rawFailed > 0 && (
@@ -94,6 +95,12 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
       {s.last && s.last.photosFailed > 0 && (
         <p className="rounded bg-amber-950 p-2 text-xs text-amber-200">
           {s.last.photosFailed} fotografia(s) não enviada(s) ({s.last.photoError}). Os originais ficam neste dispositivo; volta a tentar na próxima sincronização.
+        </p>
+      )}
+      {s.last && (s.last.photosReceiveLeft > 0 || s.last.photosReceiveFailed > 0) && (
+        <p className="rounded bg-slate-800 p-2 text-xs text-slate-300">
+          {s.last.photosReceiveLeft > 0 ? `Faltam receber ${s.last.photosReceiveLeft} fotografia(s) de colegas (no máximo 60 por sincronização, para poupar dados); chegam nas próximas. ` : ''}
+          {s.last.photosReceiveFailed > 0 ? `${s.last.photosReceiveFailed} fotografia(s) de colegas não recebida(s); volta a tentar na próxima sincronização.` : ''}
         </p>
       )}
       <ConflictList />

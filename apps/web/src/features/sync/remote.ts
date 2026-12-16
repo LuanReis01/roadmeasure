@@ -72,6 +72,8 @@ export interface FileStore {
   /** Cria ou substitui um ficheiro. */
   put(bucket: string, path: string, bytes: Uint8Array, contentType: string): Promise<void>;
   get(bucket: string, path: string): Promise<Uint8Array>;
+  /** Ficheiros de uma pasta (nomes relativos à pasta). Opcional: sem ele nada é recebido. */
+  list?(bucket: string, folder: string): Promise<{ name: string; updatedAt: string | null }[]>;
 }
 
 /** Gestão de membros (só o dono pode alterar; o servidor verifica). */
@@ -275,6 +277,23 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
         throw new RemoteError(`Ficheiro não recebido: ${b?.message ?? b?.error ?? res.status}`, res.status);
       }
       return new Uint8Array(await res.arrayBuffer());
+    },
+    list: async (bucket, folder) => {
+      const out: { name: string; updatedAt: string | null }[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const res = await fetch(`${this.cfg.url}/storage/v1/object/list/${bucket}`, {
+          method: 'POST',
+          headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prefix: folder, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }),
+        });
+        if (!res.ok) {
+          const b = await json(res);
+          throw new RemoteError(`Lista de ficheiros não recebida: ${b?.message ?? b?.error ?? res.status}`, res.status);
+        }
+        const page = (await res.json()) as { name: string; updated_at?: string | null }[];
+        for (const o of page) out.push({ name: o.name, updatedAt: o.updated_at ?? null });
+        if (page.length < 1000) return out;
+      }
     },
   };
 

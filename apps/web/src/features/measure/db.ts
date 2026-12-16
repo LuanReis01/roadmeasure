@@ -297,6 +297,10 @@ export interface PhotoRow {
   uploadedFor?: string | null;
   remotePath?: string | null;
   uploadError?: string | null;
+  /** E7: recebida de um colega (só a cópia reduzida; o original está no aparelho de quem a tirou). */
+  received?: boolean;
+  /** Data do ficheiro de dados na base central quando foi recebida (para receber só alterações). */
+  remoteUpdatedAt?: string | null;
 }
 
 /** Bytes da fotografia: o original (intacto) e a cópia reduzida (para a nuvem e as miniaturas). */
