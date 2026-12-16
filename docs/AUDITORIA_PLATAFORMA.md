@@ -1018,6 +1018,8 @@ Em **Camadas → Outros levantamentos** há a opção **Medições e fotografias
 
 **Testes:** +4 (`outros-levantamentos.test.ts`; total 453).
 
+**Acrescento (2026-12-16):** na E8, a camada passou a incluir os percursos ainda sem medição (a gravar, em pausa ou terminados sem medição) dos outros levantamentos. Entram só as posições aceites pelo filtro ou incluídas à mão, partidas nas lacunas de sinal. Os descartados ficam de fora. +2 testes (total 459).
+
 ### 5.26 Registo — histórico de alterações no relatório (E13, 2026-12-16)
 
 Em **Medições → Relatório** há a opção **Histórico de alterações**, desligada por omissão.
@@ -1039,5 +1041,3 @@ Em **Medições → Relatório** há a opção **Histórico de alterações**, d
 - leitura do histórico real criado pelas funções da aplicação, sem tocar na fila de envio;
 - secção do PDF e folha do Excel;
 - relatório sem a opção igual ao anterior.
-
-**Acrescento (2026-12-16):** a camada passou a incluir os percursos ainda sem medição (a gravar, em pausa ou terminados sem medição) dos outros levantamentos. Entram só as posições aceites pelo filtro ou incluídas à mão, partidas nas lacunas de sinal. Os descartados ficam de fora. +2 testes (total 459).

@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.14.1 · inventário e relatórios"** (versões anteriores: "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.14.2 · inventário e relatórios"** (versões anteriores: "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -241,7 +241,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 
 #### Preparação da V18 e da V19 (telemóvel; ≈ 10 min antes de sair)
 
-1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.14.1 · inventário e relatórios"**.
+1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.14.2 · inventário e relatórios"**.
 2. Instalar no ecrã principal: Android/Chrome → menu ⋮ → "Instalar aplicação"; iPhone/Safari → Partilhar → "Adicionar ao ecrã principal". Abrir a partir do ícone.
 3. **Camadas → Uso sem rede:** confirmar "Pronta: abre sem rede" e tocar em **Pedir proteção**, se aparecer.
 4. **Camadas → Detalhes técnicos → Copiar para o apoio:** colar o texto numa nota. Fica como registo do aparelho **antes** do teste (núcleos, memória, tempos do motor PK neste telemóvel).
@@ -252,7 +252,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | Registo | V18 | V19 |
 |---|---|---|
 | Data, telemóvel e navegador | | |
-| Versão no cabeçalho (v0.14.1) | sim / não | sim / não |
+| Versão no cabeçalho (v0.14.2) | sim / não | sim / não |
 | Duração / posições do percurso (V18) · mosaicos e MB da área (V19) | | |
 | O mapa continuou a responder (V18) · imagem sem rede em toda a área (V19) | sim / não | sim / não |
 | Motor PK: tempo no processo principal e em segundo plano | | |
