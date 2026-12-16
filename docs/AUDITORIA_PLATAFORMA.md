@@ -333,9 +333,10 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E8 | 85 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. **Falta:** o mesmo para medições, percursos e fotografias (hoje só do levantamento ativo). **Bloqueio:** aplicar a 0007 no Supabase (GUIA §0.6). |
 | E7 | 75 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. **Falta:** fotografias no relatório PDF, receção das fotografias dos colegas (só se envia), ligação a elementos (E9) e teste com a câmara de um telemóvel real (D2). **Bloqueio:** aplicar a 0008 no Supabase (GUIA §0.7). |
 | E9 | 60 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, edição de vértices de uma linha (hoje redesenha-se), receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). **Bloqueio:** aplicar a 0009 no Supabase (GUIA §0.8). |
-| Restantes (E10–E14) | 0 % | — |
+| E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". **Falta:** a progressiva no relatório PDF/Excel (E13) e a verificação com dados reais no terreno (D2). |
+| Restantes (E11–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 45 % (≈ 9 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 50 % (≈ 10 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -648,3 +649,42 @@ Resultado: 384 testes, `tsc` sem erros, compilação OK. Separador e formulário
 - teste no telemóvel real (D2).
 
 **Bloqueio (utilizador):** aplicar `db/migrations/0009_elementos.sql` no Supabase (GUIA §0.8), depois da 0008.
+
+### 5.15 Registo — E10, progressivas (2026-12-16)
+
+**Auditoria:** já existiam:
+- o PK inicial e final das medições, com a qualidade da fonte;
+- o PK dos elementos, com a proveniência (E9);
+- no motor PK, as rotas calibradas por estrada, com `pkMin`, `pkMax` e qualidade, e `slicePk`.
+
+Faltava juntar tudo por intervalo. Não foram precisos campos novos, base de dados nova nem migração.
+
+**Implementado:** `features/progressive/progressiveModel.ts` (funções puras) e `ProgressivePanel.tsx`, no separador Medições, ao lado do Relatório.
+- Escolhe-se a estrada e o PK de/até. Sem PK escritos, o intervalo é a extensão dos itens da estrada.
+- A lista ordenada pelo PK leva a designação, a quantidade e a proveniência do PK:
+  - "calculado (fonte oficial / referências observadas / dados não oficiais)";
+  - "estimado";
+  - "indicado pelo técnico".
+
+  Tocar num item abre a medição ou o elemento.
+- A barra mostra a cobertura por medições, as lacunas, os troços sem referência calibrada e a posição dos elementos.
+- **Avisos de descontinuidade:**
+  - lacunas sem medições ≥ 20 m;
+  - medições sobrepostas, com risco de contar duas vezes a mesma marca;
+  - itens só em parte no intervalo;
+  - troços sem referência calibrada (PK extrapolado ou inexistente);
+  - descontinuidade entre troços calibrados separados;
+  - ausência total de referências;
+  - itens da estrada sem PK, que ficam fora da tabela mas são contados.
+- **Honestidade:**
+  - uma medição só em parte no intervalo entra com a quantidade inteira e é assinalada; a quantidade não é repartida por PK, porque a geometria não tem PK oficiais;
+  - nenhum PK é apresentado como oficial sem a proveniência.
+- CSV (";", com BOM, os avisos no cabeçalho) e "Ver no mapa" (enquadra o troço pelo eixo calibrado).
+
+**Testes:** +6 (`progressivas.test.ts`): intervalos (união, complemento, sobreposições), filtro e ordem, itens sem PK, lacunas e sobreposições com a tolerância, troços não calibrados e descontinuidades, proveniência, e CSV.
+
+Resultado: 390 testes, `tsc` sem erros, compilação OK. Painel verificado no navegador a 320 px, só no estado vazio, porque não foram criados dados no navegador do utilizador.
+
+**Falta:**
+- a progressiva no relatório PDF/Excel (E13);
+- validação com dados reais (D2).

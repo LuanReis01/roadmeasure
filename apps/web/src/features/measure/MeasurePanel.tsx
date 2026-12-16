@@ -10,6 +10,7 @@ import { useTrackStore } from '../track/trackStore';
 import { BackupTools, DeletedList, HistoryList } from './MeasureExtras';
 import { downloadGeoJSON } from './exportGeoJSON';
 import ReportPanel from '../report/ReportPanel';
+import ProgressivePanel from '../progressive/ProgressivePanel';
 
 const KIND_LABEL = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS' } as const;
 const ORIGIN_LABEL = { desenho: 'desenhada no mapa', gps: 'pontos GPS', pk: 'entre PK (eixo)', estrada: 'pela estrada (eixo da RRN)' } as const;
@@ -41,6 +42,7 @@ export default function MeasurePanel() {
     <section className="space-y-4">
       <PkMeasureForm />
       <ReportPanel />
+      <ProgressivePanel />
       <div>
         <div className="mb-2 flex items-center">
           <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Medições ({list.length})</h3>
