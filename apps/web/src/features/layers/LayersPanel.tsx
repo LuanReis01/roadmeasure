@@ -5,6 +5,7 @@ import PkPanel from '../pk/PkPanel';
 import OfflinePanel from '../../pwa/OfflinePanel';
 import ElementLayersControl from '../elements/ElementLayersControl';
 import TechDetails from '../tech/TechDetails';
+import OfflineAreasPanel from '../offline/OfflineAreasPanel';
 
 const STATUS: Record<string, string> = { idle: '', loading: 'a carregar…', ready: '', error: 'erro ao carregar' };
 
@@ -76,6 +77,8 @@ export default function LayersPanel() {
       <PkPanel />
 
       <OfflinePanel />
+
+      <OfflineAreasPanel />
 
       <TechDetails />
     </section>

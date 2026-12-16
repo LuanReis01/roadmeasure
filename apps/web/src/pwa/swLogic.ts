@@ -8,6 +8,9 @@
  *  - mapa (OpenFreeMap) e imagem (DGT): guarda os mosaicos que o utilizador VIU, com limite de número
  *    e sem descarregamento em massa — os servidores públicos não são usados como serviço ilimitado.
  *    Um mosaico guardado só é pedido de novo depois de 7 dias;
+ *  - áreas guardadas (E12/D5): imagem DGT descarregada por decisão do utilizador, numa cache própria
+ *    ("roadmeasure-areas") consultada primeiro; os pedidos da própria descarga (marca #rm-area)
+ *    passam direto para não entrarem no mapa visto;
  *  - base central (Supabase) e tudo o resto: sempre pela rede, nunca guardado (sessões e dados).
  */
 
@@ -30,6 +33,9 @@ export const TILE_LIMITS: Record<'tiles-mapa' | 'tiles-imagem', TileLimits> = {
 };
 
 export const CACHE_PREFIX = 'roadmeasure-';
+/** Áreas guardadas para uso sem rede (E12). Nunca apagada ao mudar de versão nem com o mapa visto. */
+export const AREAS_CACHE = 'roadmeasure-areas';
+export const AREA_FETCH_MARK = '#rm-area';
 export const cacheName = (route: Exclude<Route, 'network'>, version: string) =>
   route === 'app' || route === 'data' ? `${CACHE_PREFIX}${route}-${version}` : `${CACHE_PREFIX}${route}`;
 
@@ -39,6 +45,7 @@ export const cacheName = (route: Exclude<Route, 'network'>, version: string) =>
  */
 export function routeOf(url: URL, selfOrigin: string, method: string, precache: ReadonlySet<string>, mode?: string, base = '/'): Route {
   if (method !== 'GET') return 'network';
+  if (url.hash === AREA_FETCH_MARK) return 'network';
   if (url.origin === selfOrigin) {
     if (!url.pathname.startsWith(base)) return 'network';
     const rel = '/' + url.pathname.slice(base.length);

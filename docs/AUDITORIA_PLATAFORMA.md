@@ -254,7 +254,7 @@ Revisão feita sobre o código depois das etapas E1 (`b36ea23`) e E2 (`9010ea4`)
 | **D4** | Decidido: categorias genéricas até haver o catálogo do cliente. | E9 com categorias configuráveis. |
 | **D6** | Decidido: projeto = levantamento. | E8 acrescenta metadados ao projeto, sem nova entidade. |
 | **D2** | **Já existe** na §3: teste em aparelho real. **Por confirmar.** | Sem ele, E1–E3 e as melhorias de segundo plano ficam "validadas por simulação", nunca "validadas em campo". Não bloqueia a implementação. |
-| **D5** | **Já existe** na §3: fontes de mapa para os pacotes sem rede. **Por confirmar.** | Só bloqueia a E12 (a última fase). |
+| **D5** | **Decidida (2026-12-16)**, conforme a recomendação da §3: áreas sem rede só com a imagem DGT, com limites; o mapa OpenFreeMap fica só com o que já foi visto. | Desbloqueou a E12 (§5.21). |
 
 **Sobre a "E15":** a etapa existe na §2: **E15 — Validação em campo** (protocolo escrito e execução pelo utilizador com telemóveis reais). O resumo recebido omitiu-a; não foi inventada. Mantém-se, salvo indicação em contrário.
 
@@ -336,10 +336,11 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
 | E13 | 75 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. **Falta:** imagens das fotografias no PDF, histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
 | E11 | 75 % | Ajuste do percurso à rede (map matching, HMM/Viterbi) como geometria **derivada**: calculada a pedido na revisão do percurso, em segundo plano (Web Worker); azul tracejado no mapa; camada "ajustada" na exportação, ao lado das recebidas/filtrada/final; cada parte entre pausas/lacunas é ajustada à parte; na dúvida não ajusta (sem estrada por perto, sem caminho plausível, outra estrada quase tão provável, troço curto), com o motivo. Nunca altera as posições nem a medição. Verificado com a rede real (A34, EN270, ER225, IP8: 95–100 % ajustado, 3–6 m do eixo). **Falta:** ver o bloco com um percurso real gravado (D2) e afinar os limiares com percursos de referência (E15). |
-| E14 | 75 % | Percursos longos: resumo do percurso (10 000 posições) de ≈ 35 ms para ≈ 8 ms por posição (resultado idêntico, testado). Listas grandes do inventário e da progressiva aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas). **Motor PK fora do processo principal:** a calibração dos marcos OSM (≈ 1,3 s num computador, mais num telemóvel) corre num Web Worker; o processo principal passou de ≈ 1,1 s para ≈ 0 s, com resultado idêntico (testado com a rede e os marcos reais). **Falta:** medições num telemóvel real (D2). |
+| E14 | 75 % | Percursos longos: resumo do percurso (10 000 posições) de ≈ 35 ms para ≈ 8 ms por posição (resultado idêntico, testado). Listas grandes do inventário e da progressiva aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas). **Motor PK fora do processo principal:** a calibração dos marcos OSM (≈ 1,3 s num computador, mais num telemóvel) corre num Web Worker; o processo principal passou de ≈ 1,1 s para ≈ 0 s, com resultado idêntico (testado com a rede e os marcos reais). **Falta:** teste V18 num telemóvel real (D2) — a E14 só fica a 100 % depois dele. |
+| E12 | 70 % | Áreas sem rede (D5): imagem DGT do corredor de uma estrada entre dois PK (50–300 m para cada lado) ou da zona visível, níveis 12 a 16–19; estimativa de mosaicos, MB e tempo antes de começar; limites (2 500 mosaicos por área, 600 MB no total, 300 MB sempre livres para os dados de campo); aviso de dados móveis; descarga lenta (2 pedidos de cada vez, com pausa), cancelável e retomável; verificar, apagar (mantém mosaicos partilhados) e aviso ao fim de um ano. Os dados próprios (medições, percursos, PK, elementos, fotografias, rede e marcos) já ficavam todos no aparelho. **Falta:** teste sem rede num telemóvel real (V19); pacote por levantamento (área a partir dos dados de um levantamento). |
 
-- **Plano de evolução:** ≈ 72 % (≈ 14,5 de ≈ 20 sessões, sem a E6; a E12 está à espera de D5 e a E15 depende do utilizador).
-- **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
+- **Plano de evolução:** ≈ 78 % (≈ 15,5 de ≈ 20 sessões, sem a E6). Falta sobretudo o que depende de testes físicos (V14–V19, E15) e o resto da E9/E12.
+- **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 50 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
 
@@ -883,3 +884,51 @@ O teste que comparava tempos foi retirado para não haver falhas intermitentes n
 - linhas de calibração.
 
 Os testes pesados (aqui e na E14) têm limite explícito de 30 s, porque com a bateria toda em paralelo passavam dos 5 s por omissão. Resultado: 422 testes (duas execuções completas), `tsc` sem erros (web e geo), compilação OK (worker com 177 kB, 63 kB comprimido, carregado só quando é preciso).
+
+### 5.21 Registo — D5 e E12, áreas sem rede (2026-12-16)
+
+**Auditoria da solução de mapas existente (antes de mexer):**
+
+| Peça | Como estava | Avaliação |
+|---|---|---|
+| Aplicação (HTML, JS, CSS, ícones) | Guardada na instalação do service worker, por versão | Abre sem rede (versão publicada). Mantém-se. |
+| Rede Rodoviária Nacional e marcos OSM | Guardados na instalação (`/data/`, ≈ 12 MB, uma só vez por versão dos dados) | O motor PK funciona sem rede. Mantém-se. |
+| Mapa OpenFreeMap (vetorial, estilo, letras) | Só o que foi visto, até 2 500 mosaicos (mais antigos saem primeiro), renovado ao fim de 7 dias | Correto para um servidor público: não é descarregado em massa. Mantém-se (D5). |
+| Imagem DGT (WMS, 512 px JPEG) | Igual, só o que foi visto (2 500 mosaicos) | **Lacuna:** sem rede só havia imagem onde se tinha passado com rede, e o limite de 2 500 rodava (uma área preparada podia ser substituída sem aviso). |
+| Dados de campo (Dexie) | Medições, percursos, PK, elementos, fotografias, fila de envio: sempre no aparelho; pedido de armazenamento persistente | Correto. As áreas não podem pôr isto em risco: daí a reserva de espaço. |
+| Consumo de dados | Medido: mosaicos DGT de 30–95 kB (≈ 60 kB), 0,2–1,9 s por pedido | Usado para as estimativas e para o ritmo da descarga. |
+| Compatibilidade | Cache API e service worker: Chrome/Edge/Firefox Android e Safari iOS 16.4+. Em iOS, sem instalar no ecrã principal, o Safari pode apagar os dados de um site não usado durante 7 dias; `persist()` só a partir do Safari 17 | Recomendação: instalar a aplicação. Indicado no V19. |
+
+**Decisão D5 (confirmada pelo utilizador em 2026-12-16):** áreas sem rede só com a **imagem DGT**, com limites; o mapa OpenFreeMap fica só com o que já foi visto.
+
+**Implementado:**
+- `features/offline/tiles.ts` (puro, testado):
+  - mosaicos de um retângulo e do corredor de uma estrada;
+  - URL **iguais carácter a carácter** aos que o MapLibre pede (mesma fórmula do `{bbox-epsg-3857}`; confirmado no navegador com 4 de 4 pedidos reais);
+  - `checkArea`, com estes limites: 2 500 mosaicos por área, 600 MB no total, **300 MB sempre livres** para GPS, medições e fotografias, retângulo até 15 km, corredor até 300 m e níveis 12–19. Avisa com ligação móvel e em poupança de dados.
+- `features/offline/areas.ts`:
+  - base própria `roadmeasure-offline`, que não toca nas bases existentes, e cache própria `roadmeasure-areas`;
+  - descarga com 2 pedidos de cada vez e uma pausa de 250 ms, que pára sem rede e pode ser cancelada;
+  - **retoma** sem pedir de novo o que já está guardado;
+  - só aceita respostas que sejam imagem (os erros WMS em XML não são guardados);
+  - verificar (conta o que está mesmo guardado), apagar (mantém os mosaicos partilhados com outras áreas) e aviso ao fim de um ano.
+- **Service worker:** os pedidos de imagem procuram primeiro a área guardada e são servidos daí sem pedir de novo. Os pedidos da própria descarga levam a marca `#rm-area` e passam direto, para não ocuparem o mapa visto. A cache das áreas nunca é apagada ao mudar de versão nem por "Apagar mapa guardado".
+- **Painel "Áreas sem rede"** (Camadas): estrada e PK (usa o motor PK: só onde há PK calculável) ou zona visível, largura, pormenor máximo, estimativa (mosaicos, MB, minutos), confirmação, progresso, cancelar, retomar, verificar e apagar.
+
+**Verificado no navegador:**
+- **Versão compilada, numa origem à parte; a área de teste foi apagada no fim:** uma área de 11 mosaicos ficou completa. Um pedido de mapa foi servido pelo service worker a partir da cache das áreas, sem entrar no mapa visto. Ao apagar, ficaram 0 mosaicos.
+- **Estimativa:** EN2 entre os PK 54 e 58, com 100 m para cada lado, dá 189 mosaicos (≈ 11 MB) no pormenor 18 e 556 (≈ 33 MB) no máximo.
+- **Ecrã pequeno:** o formulário cabe a 320 px, depois de corrigidas as larguras mínimas do `fieldset` e dos campos.
+
+**Testes:** +11 (`areas-offline.test.ts`; total 433, `tsc` sem erros em web e geo, compilação OK), cobrindo:
+- BBOX do MapLibre;
+- cobertura do corredor;
+- os limites e os avisos;
+- descarga, retoma, erros, falta de rede e cancelamento;
+- remoção com mosaicos partilhados;
+- regras do service worker.
+
+**Limitações:**
+- O modo "Mapa" e as legendas do modo "Híbrido" sem rede só existem onde já se passou com rede (D5).
+- Acima do pormenor guardado, a imagem pode aparecer desfocada ou em branco sem rede.
+- O comportamento sem rede num telemóvel real (modo de voo) só se confirma com o teste V19.

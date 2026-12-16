@@ -3,7 +3,7 @@
  * Service worker do RoadMeasure (compilado à parte para dist/sw.js pelo plugin em vite.config.ts,
  * que injeta a lista de ficheiros e as versões). Regras em swLogic.ts.
  */
-import { CACHED_AT_HEADER, TILE_LIMITS, cacheName, needsRefresh, obsoleteCaches, overLimit, routeOf, type Route } from './swLogic';
+import { AREAS_CACHE, CACHED_AT_HEADER, TILE_LIMITS, cacheName, needsRefresh, obsoleteCaches, overLimit, routeOf, type Route } from './swLogic';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __PRECACHE__: string[];
@@ -67,6 +67,11 @@ const puts: Record<string, number> = {};
 
 async function tile(route: Exclude<Route, 'app' | 'data' | 'network'>, e: FetchEvent): Promise<Response> {
   const limits = TILE_LIMITS[route];
+  if (route === 'tiles-imagem') {
+    // área guardada pelo utilizador (E12): servida sempre daqui, sem pedir de novo
+    const area = await (await caches.open(AREAS_CACHE)).match(e.request, { ignoreVary: true, ignoreSearch: false });
+    if (area) return area;
+  }
   const cache = await caches.open(cacheName(route, ''));
   const hit = await cache.match(e.request, { ignoreVary: true });
   const at = hit ? Number(hit.headers.get(CACHED_AT_HEADER)) || null : null;
