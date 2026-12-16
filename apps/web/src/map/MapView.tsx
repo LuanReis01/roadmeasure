@@ -8,6 +8,9 @@ import { PK_CLICKABLE, addPkLayers, setPkData, setPkDisplay } from './pkLayer';
 import { addGpsLayers } from './gpsLayer';
 import { SAVED_CLICKABLE, addMeasureLayers } from './measureLayer';
 import { addTrackLayers } from './trackLayer';
+import { PHOTO_LAYER, addPhotoLayers, setPhotoData } from './photoLayer';
+import { usePhotoStore } from '../features/photos/photoStore';
+import { useSyncStore } from '../features/sync/syncStore';
 import { useTrackStore } from '../features/track/trackStore';
 import { useMeasureStore } from '../features/measure/measureStore';
 import { useRefUi } from '../features/pk/refUiStore';
@@ -80,6 +83,9 @@ export default function MapView() {
   const showRrn = useMapStore((s) => s.showRrn);
   const styleReady = useMapStore((s) => s.styleReady);
   const map = useMapStore((s) => s.map);
+  const photos = usePhotoStore((s) => s.list);
+  const selectedPhoto = usePhotoStore((s) => s.selectedId);
+  const activeProject = useSyncStore((s) => s.activeProject);
 
   useEffect(() => {
     const m = new maplibregl.Map({
@@ -134,6 +140,7 @@ export default function MapView() {
       addPkLayers(m);
       addMeasureLayers(m);
       addTrackLayers(m);
+      addPhotoLayers(m);
       addGpsLayers(m);
       setStyleReady(true);
     });
@@ -169,6 +176,16 @@ export default function MapView() {
         return;
       }
       const box: [[number, number], [number, number]] = [[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]];
+      // E7: indicar o local de uma fotografia sem posição
+      if (usePhotoStore.getState().picking) {
+        void usePhotoStore.getState().pickAt([e.lngLat.lng, e.lngLat.lat]);
+        return;
+      }
+      const photo = m.getLayer(PHOTO_LAYER) ? m.queryRenderedFeatures(box, { layers: [PHOTO_LAYER] })[0] : undefined;
+      if (photo) {
+        usePhotoStore.getState().select(String(photo.properties.id));
+        return;
+      }
       const meas = m.getLayer(SAVED_CLICKABLE[0]) ? m.queryRenderedFeatures(box, { layers: SAVED_CLICKABLE })[0] : undefined;
       if (meas) {
         useMeasureStore.getState().select(String(meas.properties.id));
@@ -184,7 +201,7 @@ export default function MapView() {
       else if (hit?.layer.id === 'pk-marker') setPicked({ lngLat: at, maxDist, marker: hit.properties as Picked['marker'] });
       else setPicked({ lngLat: at, maxDist });
     });
-    for (const id of ['rrn-line', ...PK_CLICKABLE, ...SAVED_CLICKABLE]) {
+    for (const id of ['rrn-line', PHOTO_LAYER, ...PK_CLICKABLE, ...SAVED_CLICKABLE]) {
       m.on('mouseenter', id, () => !useMeasureStore.getState().draft && (m.getCanvas().style.cursor = 'pointer'));
       m.on('mouseleave', id, () => !useMeasureStore.getState().draft && (m.getCanvas().style.cursor = ''));
     }
@@ -205,6 +222,14 @@ export default function MapView() {
   useEffect(() => {
     if (map && styleReady) applyBaseMode(map, baseMode, imagery);
   }, [map, styleReady, baseMode, imagery]);
+
+  // E7: fotografias do projeto ativo
+  useEffect(() => {
+    void usePhotoStore.getState().load();
+  }, [activeProject]);
+  useEffect(() => {
+    if (map && styleReady) setPhotoData(map, photos, selectedPhoto);
+  }, [map, styleReady, photos, selectedPhoto]);
 
   // Dados de PK (reconstruídos sempre que os conjuntos mudam)
   useEffect(() => {

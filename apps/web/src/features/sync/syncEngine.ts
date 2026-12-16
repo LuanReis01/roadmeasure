@@ -40,6 +40,10 @@ export interface SyncReport {
   rawDownloaded: number;
   rawFailed: number;
   rawError?: string;
+  /** E7: cópias reduzidas das fotografias enviadas / com falha */
+  photosUploaded: number;
+  photosFailed: number;
+  photoError?: string;
   at: string;
 }
 
@@ -220,7 +224,7 @@ export async function publishProject(remote: Remote, localId: string): Promise<s
 export function refusalText(r: Pick<OpResult, 'error' | 'code'>): string {
   const msg = r.error ?? 'Recusada pelo servidor.';
   if (r.code === '23514' && /origin/.test(msg))
-    return 'A base central ainda não aceita medições com origem «pela estrada»: é preciso aplicar a migração 0006 na base central (GUIA_TESTES §0.4). A medição fica guardada neste dispositivo e é enviada sozinha depois disso.';
+    return 'A base central ainda não aceita medições com origem «pela estrada»: é preciso aplicar a migração 0006 na base central (GUIA_TESTES §0.5). A medição fica guardada neste dispositivo e é enviada sozinha depois disso.';
   return msg;
 }
 
@@ -338,7 +342,7 @@ export async function updateSurvey(remote: Remote | null, localId: string, input
     await measureDb.projects.update(p.id, { remoteRev: rev });
     const rp = (await remote.myProjects()).find((x) => x.id === p.remoteId);
     if (!rp || rp.survey === undefined)
-      throw new Error('A base central ainda não guarda os dados do levantamento: é preciso aplicar a migração 0007 (GUIA_TESTES §0.5). Os dados do levantamento não foram alterados.');
+      throw new Error('A base central ainda não guarda os dados do levantamento: é preciso aplicar a migração 0007 (GUIA_TESTES §0.6). Os dados do levantamento não foram alterados.');
     await measureDb.projects.update(p.id, { description: rp.description ?? description, survey: rp.survey ?? survey });
     return;
   }
@@ -415,6 +419,48 @@ async function pushOutbox(remote: Remote, report: SyncReport) {
     for (const c of chunk) {
       const r = results.find((x) => x.op_id === c.op.opId);
       if (r) await applyResult(c.op, r, report);
+    }
+  }
+}
+
+/** Contentor privado das cópias reduzidas das fotografias (migração 0008; decisão D3). */
+export const PHOTO_BUCKET = 'fotografias';
+
+/** Mensagem clara quando o contentor ainda não existe (migração 0008 por aplicar). */
+function photoUploadError(e: unknown): string {
+  const msg = (e as Error).message ?? String(e);
+  return /bucket not found|not found|404/i.test(msg) ? `${msg} — falta aplicar a migração 0008 (GUIA_TESTES §0.7); as fotografias continuam completas neste dispositivo.` : msg;
+}
+
+/**
+ * E7/D3: envia a cópia REDUZIDA de cada fotografia (e um ficheiro com os seus dados) para o
+ * contentor privado `fotografias`. O original fica só no dispositivo. Volta a enviar os dados
+ * quando a fotografia é alterada; uma falha não impede o resto da sincronização.
+ */
+async function uploadPhotos(remote: Remote, report: SyncReport) {
+  if (!remote.files) return;
+  const projects = new Map((await measureDb.projects.toArray()).map((p) => [p.id, p]));
+  for (const ph of await measureDb.photos.toArray()) {
+    if (ph.uploadedAt) continue;
+    const p = projects.get(ph.projectId);
+    if (!p || !canWrite(p)) continue;
+    const small = await measureDb.photoFiles.get(`${ph.id}:reduzida`);
+    if (!small) continue; // sem cópia reduzida (imagem que o navegador não leu): fica só no aparelho
+    try {
+      const folder = await ensureRemoteProject(remote, p);
+      const path = `${folder}/${ph.id}.jpg`;
+      if (ph.remotePath !== path) await remote.files.put(PHOTO_BUCKET, path, small.bytes, 'image/jpeg');
+      const { uploadedAt: _u, uploadError: _e, remotePath: _r, uploadedFor: _f, ...meta } = ph;
+      const json = new TextEncoder().encode(JSON.stringify({ ...meta, projectId: folder, reduzida: { path, width: small.width, height: small.height, size: small.bytes.length } }));
+      await remote.files.put(PHOTO_BUCKET, `${folder}/${ph.id}.json`, json, 'application/json');
+      const cur = await measureDb.photos.get(ph.id);
+      // só fica "enviada" se não mudou entretanto
+      await measureDb.photos.update(ph.id, { remotePath: path, uploadError: null, ...(cur?.updatedAt === ph.updatedAt ? { uploadedAt: new Date().toISOString() } : {}) });
+      report.photosUploaded++;
+    } catch (e) {
+      report.photosFailed++;
+      report.photoError = photoUploadError(e);
+      await measureDb.photos.update(ph.id, { uploadError: report.photoError });
     }
   }
 }
@@ -587,6 +633,8 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
     rawUploaded: 0,
     rawDownloaded: 0,
     rawFailed: 0,
+    photosUploaded: 0,
+    photosFailed: 0,
     at: new Date().toISOString(),
   };
 
@@ -596,6 +644,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
     if (!p.remoteId && p.id !== LOCAL_PROJECT_ID && canWrite(p)) await ensureRemoteProject(remote, p);
   }
   await uploadRawTracks(remote, report); // antes do resumo, que passa a indicar o ficheiro
+  await uploadPhotos(remote, report);
   await pushOutbox(remote, report);
   await pushRefs(remote, userId, report.refs);
 

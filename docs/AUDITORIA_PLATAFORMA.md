@@ -329,11 +329,12 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | R (ecrãs) | 100 % de implementação | Navegador interno em 6 tamanhos (emulação); falta o toque e o teclado num telemóvel real. |
 | E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
 | E4 | 90 % | Implementação completa; 7 testes da confiança e 7 na base real (histórico, reposição exata, camadas, cópias, migração v2 → v3). Falta ver o painel de revisão com um percurso real (não foram criados dados de teste no navegador do utilizador) e confirmar os limiares de confiança em campo. |
-| E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. **Bloqueio:** a migração 0006 tem de ser aplicada pelo utilizador no Supabase (GUIA §0.4); até lá as medições pela estrada ficam na fila deste dispositivo, sem perda. |
-| E8 | 75 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. **Falta:** camadas do mapa por levantamento (mostrar vários levantamentos ao mesmo tempo), feita junto com a E9, que traz as camadas por tipo de dado. **Bloqueio:** aplicar a 0007 no Supabase (GUIA §0.5). |
-| Restantes (E7, E9–E14) | 0 % | — |
+| E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. **Bloqueio:** a migração 0006 tem de ser aplicada pelo utilizador no Supabase (GUIA §0.5); até lá as medições pela estrada ficam na fila deste dispositivo, sem perda. |
+| E8 | 75 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. **Falta:** camadas do mapa por levantamento (mostrar vários levantamentos ao mesmo tempo), feita junto com a E9, que traz as camadas por tipo de dado. **Bloqueio:** aplicar a 0007 no Supabase (GUIA §0.6). |
+| E7 | 75 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. **Falta:** fotografias no relatório PDF, receção das fotografias dos colegas (só se envia), ligação a elementos (E9) e teste com a câmara de um telemóvel real (D2). **Bloqueio:** aplicar a 0008 no Supabase (GUIA §0.7). |
+| Restantes (E9–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 30 % (≈ 6 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 35 % (≈ 7 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -494,7 +495,7 @@ Problemas 3 (distância falsa parado) e 4 (curvas cortadas) da §5.2.
 
 Todos os testes da base central passaram a correr com a 0006 aplicada. No `track-e4` e no `measure-v2`, a versão da base passa a 4. Resultado: 346 testes, `tsc` sem erros, compilação OK.
 
-**Bloqueio (utilizador):** aplicar `db/migrations/0006_origem_estrada.sql` no Supabase (GUIA §0.4). Não foi aplicada pelo agente, porque o agente não usa credenciais da base.
+**Bloqueio (utilizador):** aplicar `db/migrations/0006_origem_estrada.sql` no Supabase (GUIA §0.5). Não foi aplicada pelo agente, porque o agente não usa credenciais da base.
 
 ### 5.12 Registo — E8, levantamentos (2026-12-15)
 
@@ -541,4 +542,49 @@ Resultado: 354 testes, `tsc` sem erros, compilação OK. Formulário verificado 
 
 **Falta (fica para a E9):** as camadas do mapa por levantamento, para mostrar mais do que o projeto ativo, e por tipo de dado. A E9 cria a entidade "elemento" e o painel de camadas tem de a incluir; fazê-las juntas evita refazer o painel.
 
-**Bloqueio (utilizador):** aplicar `db/migrations/0007_levantamentos.sql` no Supabase (GUIA §0.5), depois da 0006.
+**Bloqueio (utilizador):** aplicar `db/migrations/0007_levantamentos.sql` no Supabase (GUIA §0.6), depois da 0006.
+
+### 5.13 Registo — E7, fotografias georreferenciadas (2026-12-16)
+
+**Ordem:** a E7 vem depois da E8, porque as fotografias pertencem ao projeto (levantamento). A ligação a elementos fica para a E9, que cria os elementos.
+
+**Auditoria:** não havia nada de fotografias no cliente. No servidor, a tabela `rm.files` (0001) só tem ligação a medições e não guarda posição, por isso não foi usada. Seguiu-se o padrão dos ficheiros de posições GPS (0005): contentor privado no Storage e as mesmas permissões dos projetos.
+
+**Implementado:**
+
+- **Base local v5** (só tabelas novas: `photos` e `photoFiles`). O **original** é guardado exatamente como foi recebido, com o SHA-256. "Verificar original" confirma que não mudou. "Eliminar" só marca a fotografia; o original nunca é apagado automaticamente (D3).
+- **Posição, sem nada inventado:**
+  - fotografia tirada na aplicação: a posição GPS atual, se recebida há ≤ 30 s, com a precisão declarada;
+  - importada: a posição, a precisão (GPSHPositioningError) e a hora do EXIF;
+  - caso contrário, "sem localização". O técnico pode indicar o local no mapa depois ("localização posterior", sem precisão, noutra cor). Uma posição de GPS ou de EXIF nunca é substituída.
+- **Leitor de EXIF próprio** (`photos/exif.ts`, sem dependências; Intel e Motorola). Um EXIF partido não dá erro, e uma posição 0,0 é ignorada.
+- **Estrada e PK estimados** pelo motor próprio (até 60 m do eixo), sempre com a indicação "(estimado)". O sentido da marcha (crescente ou decrescente) só é indicado com rumo GPS e se não for perpendicular à estrada.
+- **Ligações** a medição, referência PK (até 1 km) e percurso, e uma nota.
+- **Mapa:** camada de pontos (rosa; violeta se a localização foi indicada depois). Tocar num ponto abre a fotografia. Para indicar o local, o painel fecha-se no telemóvel e aparece um aviso no mapa.
+- **Exportação ZIP:** originais intactos, `fotografias.csv` (também as que não têm localização), `fotografias.geojson` e um LEIA-ME que diz que estrada e PK são estimados. É também a cópia de segurança das fotografias.
+- **Cópia reduzida na base central (D3):** lado maior ≤ 1600 px, JPEG 80 %, feita no navegador. Na sincronização vão a cópia reduzida e um ficheiro com os dados para o contentor privado `fotografias`; o original **nunca** é enviado. Alterar os dados reenvia só o ficheiro dos dados. Sem a 0008, a falha é explicada, a fotografia fica no aparelho e o resto sincroniza. Uma imagem que o navegador não consiga ler (ex.: HEIC no computador) fica só no aparelho.
+- **Migração 0008** (não destrutiva, repetível): contentor privado com limite de 3 MB, só JPEG e JSON; membros leem, dono e editor escrevem; não há política de DELETE.
+
+**Testes:** +16 (`fotografias.test.ts`):
+- EXIF nos dois formatos, partido ou ausente;
+- escolha da posição (GPS antigo nunca é usado);
+- sentido da marcha e dimensões da cópia reduzida;
+- original intacto (bytes e SHA-256);
+- localização posterior e recusa de substituir a posição GPS;
+- ligações, eliminar e repor;
+- recusa de ficheiros que não são imagens e de projetos só de leitura;
+- ZIP com os originais idênticos;
+- migração Dexie v4 → v5;
+- base central sem e com a 0008, reenvio só dos dados, contentor privado com limites.
+
+Resultado: 370 testes, `tsc` sem erros, compilação OK. Separador verificado a 320 px, sem gravar fotografias.
+
+**Falta:**
+- fotografias no relatório PDF;
+- receber no aparelho as fotografias dos colegas (por agora só se enviam);
+- ligação a elementos (E9);
+- testar com a câmara de um telemóvel real (D2): o atributo `capture`, a orientação e o tempo da cópia reduzida em fotografias de 12 MP ou mais.
+
+**Bloqueio (utilizador):** aplicar `db/migrations/0008_fotografias.sql` no Supabase (GUIA §0.7), depois da 0007.
+
+**Correção da documentação:** os passos para aplicar as migrações 0006 (E5) e 0007 (E8) não tinham entrado no GUIA. As substituições de texto desses commits não encontraram o sítio e falharam sem aviso. Foram acrescentados agora como GUIA §0.5 (0006), §0.6 (0007) e §0.7 (0008), e as mensagens da aplicação e este documento passaram a apontar para esses números.

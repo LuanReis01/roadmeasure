@@ -79,7 +79,7 @@ describe('migração v1 → v2', () => {
       expect(m).toMatchObject({ projectId: 'local', rev: 1, deletedAt: null, calcVersion: 1, breaks: null, trackId: null });
       expect(quantities(m).main.value).toBeCloseTo(quantities(old as unknown as Measurement).main.value, 9);
     }
-    expect(measureDb.verno).toBe(4); // v1 → v2 (campos novos) → v3 (E4: tabela trackEdits) → v4 (E5: origem «estrada»)
+    expect(measureDb.verno).toBe(5); // v1 → v2 (campos novos) → v3 (E4: tabela trackEdits) → v4 (E5: origem «estrada») → v5 (E7: fotografias)
   });
   it('guarda uma cópia JSON integral antes de migrar', async () => {
     const b = await measureDb.backups.toArray();

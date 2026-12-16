@@ -91,6 +91,11 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
           {s.last.rawFailed} ficheiro(s) de posições GPS não transferido(s) ({s.last.rawError}). Os percursos ficam completos neste dispositivo; volta a tentar na próxima sincronização.
         </p>
       )}
+      {s.last && s.last.photosFailed > 0 && (
+        <p className="rounded bg-amber-950 p-2 text-xs text-amber-200">
+          {s.last.photosFailed} fotografia(s) não enviada(s) ({s.last.photoError}). Os originais ficam neste dispositivo; volta a tentar na próxima sincronização.
+        </p>
+      )}
       <ConflictList />
       {s.counts.refConflicts > 0 && (
         <p className="rounded border border-amber-800 p-2 text-xs text-amber-200">

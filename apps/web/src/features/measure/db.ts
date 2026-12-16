@@ -242,7 +242,75 @@ export interface TrackEditRow {
   note?: string;
 }
 
+// —— fotografias georreferenciadas (E7) ——
+
+/** Origem da posição de uma fotografia. `manual` = indicada depois no mapa ("localização posterior"). */
+export type PhotoPositionSource = 'gps' | 'exif' | 'manual';
+
+export interface PhotoPosition {
+  lon: number;
+  lat: number;
+  /** Precisão declarada (m): do GPS do aparelho ou do EXIF; null se desconhecida (nunca inventada). */
+  accuracy: number | null;
+  source: PhotoPositionSource;
+  /** Hora da posição (GPS/EXIF) ou da indicação no mapa. */
+  at: string;
+}
+
+/** Estrada e PK estimados no local da fotografia (motor próprio de PK — NÃO são valores oficiais). */
+export interface PhotoPlace {
+  road: string;
+  pk: number | null;
+  /** Sentido da marcha em relação à quilometragem (só com rumo GPS); null se desconhecido. */
+  sentido: 'crescente' | 'decrescente' | null;
+  quality: string | null;
+}
+
+export interface PhotoRow {
+  id: string;
+  projectId: string;
+  /** Hora da fotografia: EXIF (hora local do aparelho, sem fuso) ou a da captura nesta aplicação. */
+  takenAt: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  deviceId: string;
+  source: 'camara' | 'importada';
+  fileName: string;
+  mime: string;
+  size: number;
+  /** SHA-256 do original (para verificar que nunca foi alterado). */
+  sha256: string;
+  width: number | null;
+  height: number | null;
+  position: PhotoPosition | null;
+  place: PhotoPlace | null;
+  measurementId: string | null;
+  refId: string | null;
+  trackId: string | null;
+  note: string;
+  deletedAt: string | null;
+  /** Cópia reduzida enviada para a base central (D3): quando, para onde, e a última falha. */
+  uploadedAt?: string | null;
+  uploadedFor?: string | null;
+  remotePath?: string | null;
+  uploadError?: string | null;
+}
+
+/** Bytes da fotografia: o original (intacto) e a cópia reduzida (para a nuvem e as miniaturas). */
+export interface PhotoFileRow {
+  id: string;
+  photoId: string;
+  kind: 'original' | 'reduzida';
+  mime: string;
+  bytes: Uint8Array;
+  width: number | null;
+  height: number | null;
+}
+
 export class MeasureDb extends Dexie {
+  photos!: EntityTable<PhotoRow, 'id'>;
+  photoFiles!: EntityTable<PhotoFileRow, 'id'>;
   measurements!: EntityTable<Measurement, 'id'>;
   history!: EntityTable<MeasureHistoryEntry, 'id'>;
   outbox!: EntityTable<OutboxOp, 'seq'>;
@@ -312,6 +380,8 @@ export class MeasureDb extends Dexie {
           } satisfies MeasureHistoryEntry);
         }
       });
+    // v5 (E7): só tabelas novas (fotografias); as existentes ficam exatamente como estão
+    this.version(5).stores({ photos: 'id, projectId, takenAt, measurementId, refId, trackId', photoFiles: 'id, photoId' });
     this.on('populate', (tx) => {
       void tx.table('projects').add({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: new Date().toISOString() });
     });
