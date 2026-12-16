@@ -9,6 +9,7 @@ import { SENTIDO_LABEL, STATE_LABEL } from '../elements/catalog';
 import { placeText, positionText } from '../photos/photoModel';
 import type { Progressive } from '../progressive/progressiveModel';
 import type { ReportFilters, ReportRow } from './reportModel';
+import type { HistoryReportRow } from './reportHistory';
 
 /** Precisão declarada (m) acima da qual uma medição GPS é assinalada. */
 export const GPS_ACCURACY_LIMIT = 10;
@@ -66,6 +67,8 @@ export interface ReportExtras {
   photos?: PhotoReportRow[];
   progressive?: Progressive | null;
   gps?: GpsSummary;
+  /** Histórico de alterações das medições e elementos incluídos (opcional). */
+  history?: HistoryReportRow[];
 }
 
 const day = (iso: string) => iso.slice(0, 10);

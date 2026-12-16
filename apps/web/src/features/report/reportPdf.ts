@@ -328,6 +328,16 @@ function extraSections(w: Writer, rep: Report, images?: Map<string, Uint8Array>)
     );
     if (images && ex.photos.length) photoSheet(w, ex.photos, images);
   }
+  if (ex.history) {
+    w.heading(`Histórico de alterações (${ex.history.length})`);
+    bullets(w, ['Todas as alterações registadas neste aparelho para as medições e os elementos deste relatório (quem, quando, revisão, antes → depois e motivo). Geometrias resumidas ao número de pontos.'], GREY);
+    listTable(
+      w,
+      [{ h: 'Data', w: 82 }, { h: 'Item', w: 190 }, { h: 'Ação', w: 96 }, { h: 'Autor', w: W - 404 }, { h: 'Rev.', w: 36, align: 'right' }],
+      ex.history.map((h) => ({ vals: [fmtDate(h.at), h.item, h.action, h.user, String(h.rev)], detail: [h.changes, h.reason ? `Motivo: ${h.reason}` : null].filter(Boolean).join(' · ') })),
+      'Sem alterações registadas para a seleção indicada.',
+    );
+  }
 }
 
 /** Folha de fotografias: miniaturas (cópia reduzida) em 2 colunas, com nº, hora e local estimado. */

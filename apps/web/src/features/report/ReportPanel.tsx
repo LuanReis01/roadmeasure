@@ -67,6 +67,7 @@ export default function ReportPanel() {
   const [withElements, setWithElements] = useState(false);
   const [withPhotos, setWithPhotos] = useState(false);
   const [withImages, setWithImages] = useState(true);
+  const [withHistory, setWithHistory] = useState(false);
   const [cats, setCats] = useState<string[]>([]);
   const [states, setStates] = useState<ElementState[]>([]);
   const elements = useElementStore((s) => s.list);
@@ -123,6 +124,10 @@ export default function ReportPanel() {
         appVersion: APP_VERSION,
       };
       const rep = buildReport(list, meta, extrasFor(filters));
+      if (withHistory) {
+        const { loadReportHistory } = await import('./reportHistoryLoad');
+        rep.extras.history = await loadReportHistory(rep);
+      }
       if (fmt === 'xlsx') {
         const { buildXlsx } = await import('./xlsx');
         download(buildXlsx(rep), reportFileName(meta, 'xlsx'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -139,7 +144,7 @@ export default function ReportPanel() {
         }
         download(buildPdf(rep, { background, backgroundAttribution: 'Eixos: Rede Rodoviária Nacional © Infraestruturas de Portugal (CC-BY)', photoImages }), reportFileName(meta, 'pdf'), 'application/pdf');
       }
-      const more = [rep.extras.elements ? `${rep.extras.elements.length} elementos` : null, rep.extras.photos ? `${rep.extras.photos.length} fotografias${fmt === 'pdf' && withImages ? ' (com imagens)' : ''}` : null, rep.extras.progressive ? 'progressiva' : null].filter(Boolean);
+      const more = [rep.extras.elements ? `${rep.extras.elements.length} elementos` : null, rep.extras.photos ? `${rep.extras.photos.length} fotografias${fmt === 'pdf' && withImages ? ' (com imagens)' : ''}` : null, rep.extras.progressive ? 'progressiva' : null, rep.extras.history ? `${rep.extras.history.length} entradas de histórico` : null].filter(Boolean);
       setMsg(`Relatório ${fmt === 'pdf' ? 'PDF' : 'Excel'} gerado com ${rep.rows.length} medições${more.length ? ` + ${more.join(', ')}` : ''}.`);
     } catch (e) {
       setMsg(`Não foi possível gerar o relatório: ${e instanceof Error ? e.message : String(e)}`);
@@ -230,6 +235,9 @@ export default function ReportPanel() {
             )}
             <label className="flex items-center gap-1 text-slate-200">
               <input type="checkbox" className="accent-sky-500" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Fotografias
+            </label>
+            <label className="flex items-center gap-1 text-slate-200">
+              <input type="checkbox" className="accent-sky-500" checked={withHistory} onChange={(e) => setWithHistory(e.target.checked)} /> Histórico de alterações
             </label>
             {withPhotos && (
               <label className="ml-5 flex items-center gap-1 text-slate-300">

@@ -334,12 +334,12 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E7 | 88 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. Imagens das fotografias no relatório PDF (§5.23). **Falta:** receção das fotografias dos colegas (só se envia), e o teste com a câmara de um telemóvel real (D2). Ligação a elementos feita na E9. Migração 0008 aplicada; **teste manual do utilizador com uma fotografia real aprovado** (adicionar, data/hora, coordenadas, estrada, mapa, original e integridade, PK, eliminar; `.jpg` e `.json` confirmados no contentor privado — §5.16). |
 | E9 | 65 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. Edição dos pontos de uma linha sem a redesenhar (§5.24). **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). Migração 0009 aplicada no Supabase (2026-12-16); falta o teste manual da sincronização de elementos (GUIA V14). |
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
-| E13 | 80 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. Folha de fotografias com miniaturas no PDF (§5.23). **Falta:** histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
+| E13 | 90 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. Folha de fotografias com miniaturas no PDF (§5.23). Histórico detalhado de alterações no PDF e no Excel (§5.26). **Falta:** GeoPackage (só se pedido) e verificação com dados reais (V16). |
 | E11 | 75 % | Ajuste do percurso à rede (map matching, HMM/Viterbi) como geometria **derivada**: calculada a pedido na revisão do percurso, em segundo plano (Web Worker); azul tracejado no mapa; camada "ajustada" na exportação, ao lado das recebidas/filtrada/final; cada parte entre pausas/lacunas é ajustada à parte; na dúvida não ajusta (sem estrada por perto, sem caminho plausível, outra estrada quase tão provável, troço curto), com o motivo. Nunca altera as posições nem a medição. Verificado com a rede real (A34, EN270, ER225, IP8: 95–100 % ajustado, 3–6 m do eixo). **Falta:** ver o bloco com um percurso real gravado (D2) e afinar os limiares com percursos de referência (E15). |
 | E14 | 75 % | Percursos longos: resumo do percurso (10 000 posições) de ≈ 35 ms para ≈ 8 ms por posição (resultado idêntico, testado). Listas grandes do inventário e da progressiva aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas). **Motor PK fora do processo principal:** a calibração dos marcos OSM (≈ 1,3 s num computador, mais num telemóvel) corre num Web Worker; o processo principal passou de ≈ 1,1 s para ≈ 0 s, com resultado idêntico (testado com a rede e os marcos reais). **Falta:** teste V18 num telemóvel real (D2) — a E14 só fica a 100 % depois dele. |
 | E12 | 80 % | Áreas sem rede (D5): imagem DGT do corredor de uma estrada entre dois PK (50–300 m para cada lado), da zona visível ou dos **dados de um levantamento** (medições, percursos em curso, elementos e fotografias com posição; §5.22), níveis 12 a 16–19; estimativa de mosaicos, MB e tempo antes de começar; limites (2 500 mosaicos por área, 600 MB no total, 300 MB sempre livres para os dados de campo); aviso de dados móveis; descarga lenta (2 pedidos de cada vez, com pausa), cancelável e retomável; verificar, apagar (mantém mosaicos partilhados) e aviso ao fim de um ano. Os dados próprios (medições, percursos, PK, elementos, fotografias, rede e marcos) já ficavam todos no aparelho. **Falta:** teste sem rede num telemóvel real (V19). |
 
-- **Plano de evolução:** ≈ 81 % (≈ 16,2 de ≈ 20 sessões, sem a E6). Falta sobretudo o que depende de testes físicos (V14–V19, E15) e o resto da E9.
+- **Plano de evolução:** ≈ 82 % (≈ 16,4 de ≈ 20 sessões, sem a E6). Falta sobretudo o que depende de testes físicos (V14–V19, E15) e o resto da E9.
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 50 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -1017,3 +1017,25 @@ Em **Camadas → Outros levantamentos** há a opção **Medições e fotografias
 - Na versão compilada, numa origem à parte, com um levantamento e uma medição de teste apagados no fim: a linha aparece a cinzento tracejado e a janela mostra o levantamento, o nome, "Linha · 184,02 m · EN1" e a data.
 
 **Testes:** +4 (`outros-levantamentos.test.ts`; total 453).
+
+### 5.26 Registo — histórico de alterações no relatório (E13, 2026-12-16)
+
+Em **Medições → Relatório** há a opção **Histórico de alterações**, desligada por omissão.
+- **PDF:** secção "Histórico de alterações (N)".
+- **Excel:** folha **Histórico**, com filtro.
+
+**O que entra:** todas as entradas do histórico guardado neste aparelho, só das medições e dos elementos incluídos no relatório (com a numeração do relatório), por ordem de tempo. Cada entrada tem:
+- data, item, ação, autor e revisão;
+- o que mudou, como "campo: antes → depois" (PK no formato 12+350; geometrias resumidas ao número de pontos; textos longos cortados);
+- o motivo.
+
+**O que não faz:** só lê o histórico; nada é reconstruído nem inventado. Uma medição ou um elemento recebido de um colega só tem neste aparelho o histórico registado ao recebê-lo (ação "Recebida").
+
+**Verificação:** PDF gerado no navegador e aberto no visualizador do Chrome, com entradas de medição e de elemento, motivos e alterações legíveis.
+
+**Testes:** +4 (`relatorio-historico.test.ts`; total 457), cobrindo:
+- formatação dos valores;
+- seleção e ordem das entradas;
+- leitura do histórico real criado pelas funções da aplicação, sem tocar na fila de envio;
+- secção do PDF e folha do Excel;
+- relatório sem a opção igual ao anterior.

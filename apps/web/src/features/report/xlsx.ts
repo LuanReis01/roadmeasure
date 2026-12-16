@@ -206,6 +206,12 @@ export function buildXlsx(rep: Report): Uint8Array {
     for (const p of ex.photos) rows.push([num(p.n, S.int), str(p.fileName), { t: 'd', v: p.takenAt }, str(p.position), str(p.place), str(p.linkedTo), str(p.note), str(p.author), str(p.uploaded ? 'sim' : 'não'), str(p.sha256)]);
     extra.push({ name: 'Fotografias', rows, widths: [6, 26, 16, 44, 26, 30, 30, 16, 10, 66], freezeRow: 1 });
   }
+  if (ex.history) {
+    const h = ['Data', 'Item', 'Ação', 'Autor', 'Revisão', 'Alterações (antes → depois)', 'Motivo'];
+    const rows: (Cell | null)[][] = [h.map((x) => str(x, S.header))];
+    for (const r of ex.history) rows.push([{ t: 'd', v: r.at }, str(r.item), str(r.action), str(r.user), num(r.rev, S.int), str(r.changes), str(r.reason)]);
+    extra.push({ name: 'Histórico', rows, widths: [16, 34, 20, 18, 8, 70, 40], freezeRow: 1, filter: `A1:G${rows.length}` });
+  }
   if (ex.progressive) {
     const p = ex.progressive;
     const rows: (Cell | null)[][] = [
