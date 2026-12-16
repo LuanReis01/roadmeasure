@@ -4,6 +4,7 @@ import { useMapStore } from '../../store/mapStore';
 import PkPanel from '../pk/PkPanel';
 import OfflinePanel from '../../pwa/OfflinePanel';
 import ElementLayersControl from '../elements/ElementLayersControl';
+import OtherSurveysControl from '../surveys/OtherSurveysControl';
 import TechDetails from '../tech/TechDetails';
 import OfflineAreasPanel from '../offline/OfflineAreasPanel';
 
@@ -73,6 +74,8 @@ export default function LayersPanel() {
       </div>
 
       <ElementLayersControl />
+
+      <OtherSurveysControl />
 
       <PkPanel />
 

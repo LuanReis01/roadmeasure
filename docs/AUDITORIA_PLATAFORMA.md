@@ -330,7 +330,7 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
 | E4 | 90 % | Implementação completa; 7 testes da confiança e 7 na base real (histórico, reposição exata, camadas, cópias, migração v2 → v3). Falta ver o painel de revisão com um percurso real (não foram criados dados de teste no navegador do utilizador) e confirmar os limiares de confiança em campo. |
 | E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. Migração 0006 aplicada pelo utilizador no Supabase (2026-12-16, §5.16). |
-| E8 | 85 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. **Falta:** o mesmo para medições, percursos e fotografias (hoje só do levantamento ativo). Migração 0007 aplicada no Supabase (2026-12-16). |
+| E8 | 90 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. Medições (incluindo percursos terminados) e fotografias dos outros levantamentos no mapa, só para consulta (§5.25). **Falta:** percursos ainda sem medição dos outros levantamentos. Migração 0007 aplicada no Supabase (2026-12-16). |
 | E7 | 88 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. Imagens das fotografias no relatório PDF (§5.23). **Falta:** receção das fotografias dos colegas (só se envia), e o teste com a câmara de um telemóvel real (D2). Ligação a elementos feita na E9. Migração 0008 aplicada; **teste manual do utilizador com uma fotografia real aprovado** (adicionar, data/hora, coordenadas, estrada, mapa, original e integridade, PK, eliminar; `.jpg` e `.json` confirmados no contentor privado — §5.16). |
 | E9 | 65 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. Edição dos pontos de uma linha sem a redesenhar (§5.24). **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). Migração 0009 aplicada no Supabase (2026-12-16); falta o teste manual da sincronização de elementos (GUIA V14). |
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
@@ -339,7 +339,7 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E14 | 75 % | Percursos longos: resumo do percurso (10 000 posições) de ≈ 35 ms para ≈ 8 ms por posição (resultado idêntico, testado). Listas grandes do inventário e da progressiva aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas). **Motor PK fora do processo principal:** a calibração dos marcos OSM (≈ 1,3 s num computador, mais num telemóvel) corre num Web Worker; o processo principal passou de ≈ 1,1 s para ≈ 0 s, com resultado idêntico (testado com a rede e os marcos reais). **Falta:** teste V18 num telemóvel real (D2) — a E14 só fica a 100 % depois dele. |
 | E12 | 80 % | Áreas sem rede (D5): imagem DGT do corredor de uma estrada entre dois PK (50–300 m para cada lado), da zona visível ou dos **dados de um levantamento** (medições, percursos em curso, elementos e fotografias com posição; §5.22), níveis 12 a 16–19; estimativa de mosaicos, MB e tempo antes de começar; limites (2 500 mosaicos por área, 600 MB no total, 300 MB sempre livres para os dados de campo); aviso de dados móveis; descarga lenta (2 pedidos de cada vez, com pausa), cancelável e retomável; verificar, apagar (mantém mosaicos partilhados) e aviso ao fim de um ano. Os dados próprios (medições, percursos, PK, elementos, fotografias, rede e marcos) já ficavam todos no aparelho. **Falta:** teste sem rede num telemóvel real (V19). |
 
-- **Plano de evolução:** ≈ 80 % (≈ 16 de ≈ 20 sessões, sem a E6). Falta sobretudo o que depende de testes físicos (V14–V19, E15) e o resto da E9.
+- **Plano de evolução:** ≈ 81 % (≈ 16,2 de ≈ 20 sessões, sem a E6). Falta sobretudo o que depende de testes físicos (V14–V19, E15) e o resto da E9.
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 50 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -998,3 +998,22 @@ Na ficha de um elemento linear há agora **Editar pontos da linha**. O botão an
 - resultado: revisão 2, histórico com o motivo e estrada recalculada (EN1).
 
 **Testes:** +5 (`elementos-vertices.test.ts`; total 449).
+
+### 5.25 Registo — outros levantamentos no mapa (E8, 2026-12-16)
+
+Em **Camadas → Outros levantamentos** há a opção **Medições e fotografias dos outros levantamentos**, desligada por omissão.
+
+**O que mostra:** as medições não eliminadas (incluindo os percursos terminados, partidos nas pausas) e as fotografias com posição de todos os levantamentos deste aparelho que não estão eliminados, exceto o ativo.
+- Aparecem a cinzento tracejado, por baixo das camadas do levantamento ativo.
+- Tocar num deles abre uma pequena janela com o levantamento, o nome, o tipo, a quantidade, a estrada e a data, e o aviso de que é só para consulta. Para alterar, é preciso tornar esse levantamento o ativo.
+- O PK das fotografias aparece como "estimado".
+
+**Funcionamento:**
+- Só lê a base local: não escreve nem envia nada (testado: medições e fila de envio iguais antes e depois).
+- Recarrega ao mudar de levantamento ativo e no fim de cada sincronização.
+
+**Verificação:**
+- No navegador do utilizador: a opção mostra "não têm medições nem fotografias com posição" (só existe o "Projeto local").
+- Na versão compilada, numa origem à parte, com um levantamento e uma medição de teste apagados no fim: a linha aparece a cinzento tracejado e a janela mostra o levantamento, o nome, "Linha · 184,02 m · EN1" e a data.
+
+**Testes:** +4 (`outros-levantamentos.test.ts`; total 453).

@@ -17,6 +17,8 @@ import { useSyncStore } from '../features/sync/syncStore';
 import { useTrackStore } from '../features/track/trackStore';
 import { useMeasureStore } from '../features/measure/measureStore';
 import { useRefUi } from '../features/pk/refUiStore';
+import { OTHER_SURVEYS_CLICKABLE, addOtherSurveysLayers, setOtherSurveysData } from './otherSurveysLayer';
+import { useOtherSurveys } from '../features/surveys/otherSurveys';
 
 /** Portugal Continental */
 export const PORTUGAL_BOUNDS: [number, number, number, number] = [-9.6, 36.9, -6.1, 42.2];
@@ -146,6 +148,7 @@ export default function MapView() {
       applyBaseMode(m, s.baseMode, s.imagery);
       setRrnVisible(m, s.showRrn);
       addPkLayers(m);
+      addOtherSurveysLayers(m);
       addMeasureLayers(m);
       addTrackLayers(m);
       addElementLayers(m);
@@ -212,6 +215,24 @@ export default function MapView() {
         useMeasureStore.getState().select(String(meas.properties.id));
         return;
       }
+      // E8: outro levantamento (só leitura) — mostra de onde vem, sem selecionar nada
+      const other = m.getLayer(OTHER_SURVEYS_CLICKABLE[0]) ? m.queryRenderedFeatures(box, { layers: OTHER_SURVEYS_CLICKABLE })[0] : undefined;
+      if (other) {
+        const el = document.createElement('div');
+        el.className = 'text-xs text-slate-800';
+        const add = (t: string, cls: string) => {
+          const d = document.createElement('div');
+          d.className = cls;
+          d.textContent = t;
+          el.appendChild(d);
+        };
+        add(`Levantamento "${other.properties.survey}"`, 'font-semibold');
+        add(String(other.properties.title ?? ''), '');
+        add(String(other.properties.detail ?? ''), 'text-slate-600');
+        add('Só leitura: para alterar, torne este levantamento o ativo.', 'mt-1 text-slate-500');
+        new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setDOMContent(el).addTo(m);
+        return;
+      }
       const ll: [number, number] = [e.lngLat.lng, e.lngLat.lat];
       const maxDist = Math.min(500, Math.max(15, 12 * metersPerPixel(ll[1], m.getZoom())));
       // referência observada > marco importado > marca calculada (a ordem de PK_CLICKABLE)
@@ -222,7 +243,7 @@ export default function MapView() {
       else if (hit?.layer.id === 'pk-marker') setPicked({ lngLat: at, maxDist, marker: hit.properties as Picked['marker'] });
       else setPicked({ lngLat: at, maxDist });
     });
-    for (const id of ['rrn-line', PHOTO_LAYER, ...ELEMENT_CLICKABLE, ...PK_CLICKABLE, ...SAVED_CLICKABLE]) {
+    for (const id of ['rrn-line', PHOTO_LAYER, ...ELEMENT_CLICKABLE, ...PK_CLICKABLE, ...SAVED_CLICKABLE, ...OTHER_SURVEYS_CLICKABLE]) {
       m.on('mouseenter', id, () => !useMeasureStore.getState().draft && (m.getCanvas().style.cursor = 'pointer'));
       m.on('mouseleave', id, () => !useMeasureStore.getState().draft && (m.getCanvas().style.cursor = ''));
     }
@@ -248,7 +269,17 @@ export default function MapView() {
   useEffect(() => {
     void usePhotoStore.getState().load();
     void useElementStore.getState().load();
+    void useOtherSurveys.getState().load();
   }, [activeProject]);
+  // E8: outros levantamentos (recarregados no fim de cada sincronização)
+  const otherData = useOtherSurveys((s) => s.data);
+  const syncBusy = useSyncStore((s) => s.busy);
+  useEffect(() => {
+    if (!syncBusy) void useOtherSurveys.getState().load();
+  }, [syncBusy]);
+  useEffect(() => {
+    if (map && styleReady) setOtherSurveysData(map, otherData);
+  }, [map, styleReady, otherData]);
   useEffect(() => {
     if (map && styleReady) setPhotoData(map, photos, selectedPhoto);
   }, [map, styleReady, photos, selectedPhoto]);
