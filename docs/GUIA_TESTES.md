@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.14.2 · inventário e relatórios"** (versões anteriores: "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.14.3 · inventário e relatórios"** (versões anteriores: "v0.14.2 · inventário e relatórios", "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.14.2 · inventário
 npm test
 ```
 
-→ **459 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10, da E11, da E13 e da E14.)*
+→ **462 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10, da E11, da E13 e da E14.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -241,7 +241,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 
 #### Preparação da V18 e da V19 (telemóvel; ≈ 10 min antes de sair)
 
-1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.14.2 · inventário e relatórios"**.
+1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.14.3 · inventário e relatórios"**.
 2. Instalar no ecrã principal: Android/Chrome → menu ⋮ → "Instalar aplicação"; iPhone/Safari → Partilhar → "Adicionar ao ecrã principal". Abrir a partir do ícone.
 3. **Camadas → Uso sem rede:** confirmar "Pronta: abre sem rede" e tocar em **Pedir proteção**, se aparecer.
 4. **Camadas → Detalhes técnicos → Copiar para o apoio:** colar o texto numa nota. Fica como registo do aparelho **antes** do teste (núcleos, memória, tempos do motor PK neste telemóvel).
@@ -252,7 +252,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | Registo | V18 | V19 |
 |---|---|---|
 | Data, telemóvel e navegador | | |
-| Versão no cabeçalho (v0.14.2) | sim / não | sim / não |
+| Versão no cabeçalho (v0.14.3) | sim / não | sim / não |
 | Duração / posições do percurso (V18) · mosaicos e MB da área (V19) | | |
 | O mapa continuou a responder (V18) · imagem sem rede em toda a área (V19) | sim / não | sim / não |
 | Motor PK: tempo no processo principal e em segundo plano | | |
@@ -280,7 +280,7 @@ O vídeo do ecrã (preparação, ponto 5) é a prova: mostra se houve toques e a
 
 ### O que é testado automaticamente (não precisa de telemóvel)
 
-Correr `npm test` → **459 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
+Correr `npm test` → **462 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
 
 | Requisito | Teste automático | Precisa de telemóvel? |
 |---|---|---|
@@ -298,7 +298,7 @@ Correr `npm test` → **459 aprovados, 0 falhados**. Cobre, com posições simul
 
 A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
 
-1. `npm test`: **459/459** (ou mais) aprovados, 0 falhados.
+1. `npm test`: **462/462** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
 3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições, 1 lacuna não contada e **0 pausas**; nenhum pedido de autorização apareceu durante as tentativas automáticas (C-1).
 4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.

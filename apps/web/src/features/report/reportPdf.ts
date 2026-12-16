@@ -317,6 +317,7 @@ function extraSections(w: Writer, rep: Report, images?: Map<string, Uint8Array>)
   }
   if (ex.photos) {
     w.heading(`Fotografias (${ex.photos.length})`);
+    if (ex.photoNote) bullets(w, [ex.photoNote], [0.55, 0.3, 0.02]);
     listTable(
       w,
       [{ h: 'Nº', w: 24, align: 'right' }, { h: 'Ficheiro', w: 150 }, { h: 'Hora', w: 80 }, { h: 'Estrada / PK (estimado)', w: W - 254 }],

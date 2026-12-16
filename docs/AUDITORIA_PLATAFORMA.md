@@ -1041,3 +1041,17 @@ Em **Medições → Relatório** há a opção **Histórico de alterações**, d
 - leitura do histórico real criado pelas funções da aplicação, sem tocar na fila de envio;
 - secção do PDF e folha do Excel;
 - relatório sem a opção igual ao anterior.
+
+### 5.27 Correção — fotografias fora do relatório sem aviso (V16, 2026-12-16)
+
+**Resultado do teste do utilizador (V16):** as fotografias não apareceram no PDF. Os restantes pontos da V16 passaram.
+
+**Causa:** com estrada e intervalo de PK escolhidos, só entram as fotografias cuja estrada e cujo PK *estimados no local* estão dentro do intervalo. As fotografias tinham sido tiradas longe do PK da medição (confirmado pelo utilizador) e ficaram de fora sem qualquer aviso.
+
+**Correção (v0.14.3):**
+- **Aviso:** antes de gerar, o painel mostra quantas fotografias entram. As que ficam de fora são avisadas no painel e na secção "Fotografias" do PDF, com o motivo: sem estrada/PK estimado, noutra estrada, fora do intervalo de PK ou fora do período.
+- **Fotografias ligadas:** as ligadas a uma medição ou a um elemento incluídos no relatório entram sempre, mesmo fora do intervalo.
+- **Nome da estrada:** passou a ser comparado sem espaços ("EN 1" = "EN1").
+- **Miniaturas:** sem cópia reduzida legível, passam a ser feitas a partir do original (só lido, nunca alterado). A mensagem final indica quantas ficaram com imagem.
+
+**Testes:** +3 (`relatorio-fotos-selecao.test.ts`; total 462).

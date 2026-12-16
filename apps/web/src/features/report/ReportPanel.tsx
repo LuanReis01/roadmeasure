@@ -6,7 +6,7 @@ import { STATE_LABEL } from '../elements/catalog';
 import { usePhotoStore } from '../photos/photoStore';
 import { usePkStore } from '../pk/pkStore';
 import { buildProgressive } from '../progressive/progressiveModel';
-import { elementRows, elementTotals, measurementsCsv, photoRows, type ReportExtras } from './reportExtras';
+import { elementRows, elementTotals, filterElements, measurementsCsv, photoExclusionNote, photoExclusions, photoRows, photoSelected, type PhotoLinks, type ReportExtras } from './reportExtras';
 import { useMeasureStore } from '../measure/measureStore';
 import { activeProjectId, listProjects } from '../measure/projects';
 import { userName } from '../pk/identity';
@@ -15,7 +15,7 @@ import { loadRrnData } from '../pk/rrnData';
 import { PDF_PHOTO_LIMIT } from './photoLimits';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
 
-export const APP_VERSION = 'v0.14.2';
+export const APP_VERSION = 'v0.14.3';
 const KINDS: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
 function download(bytes: Uint8Array, name: string, type: string) {
@@ -86,6 +86,18 @@ export default function ReportPanel() {
     [list, elements],
   );
 
+  /** Medições e elementos do relatório (as fotografias ligadas a eles entram sempre). */
+  const photoLinksFor = (f: ReportFilters): PhotoLinks => ({
+    measurements: new Set(filterMeasurements(list, f).map((m) => m.id)),
+    elements: withElements ? new Set(filterElements(elements, f).map((e) => e.id)) : undefined,
+  });
+  const photoInfo = useMemo(() => {
+    if (!withPhotos) return null;
+    const ph = photos.filter((p) => !p.deletedAt);
+    const links = photoLinksFor(filters);
+    return { included: ph.filter((p) => photoSelected(p, filters, links)).length, note: photoExclusionNote(photoExclusions(ph, filters, links)) };
+  }, [withPhotos, withElements, photos, list, elements, kinds, road, from, to, pkA, pkB, cats, states]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** E13: inventário, fotografias e progressiva (só quando pedidos). */
   const extrasFor = (f: ReportFilters): ReportExtras => {
     const ex: ReportExtras = {};
@@ -94,7 +106,11 @@ export default function ReportPanel() {
       ex.elements = elementRows(elements, f, ph);
       ex.elementTotals = elementTotals(elements, f);
     }
-    if (withPhotos) ex.photos = photoRows(ph, f, { measurements: new Map(list.map((m) => [m.id, m.name])), elements: new Map(elements.map((e) => [e.id, e.type])) });
+    if (withPhotos) {
+      const links = photoLinksFor(f);
+      ex.photos = photoRows(ph, f, { measurements: new Map(list.map((m) => [m.id, m.name])), elements: new Map(elements.map((e) => [e.id, e.type])) }, links);
+      ex.photoNote = photoExclusionNote(photoExclusions(ph, f, links));
+    }
     if (f.road && f.pkFrom != null && f.pkTo != null) {
       const calibrated = engine ? engine.routes.filter((r) => r.road.toUpperCase() === f.road!.toUpperCase()).map((r) => ({ pkMin: r.pkMin, pkMax: r.pkMax, quality: r.quality })) : [];
       ex.progressive = buildProgressive({ road: f.road, from: f.pkFrom, to: f.pkTo }, list, withElements ? elements : [], calibrated);
@@ -124,6 +140,7 @@ export default function ReportPanel() {
         appVersion: APP_VERSION,
       };
       const rep = buildReport(list, meta, extrasFor(filters));
+      let imagesDone = 0;
       if (withHistory) {
         const { loadReportHistory } = await import('./reportHistoryLoad');
         rep.extras.history = await loadReportHistory(rep);
@@ -142,9 +159,10 @@ export default function ReportPanel() {
             (d, t) => setMsg(`A preparar as imagens das fotografias (${d} de ${t})…`),
           );
         }
+        imagesDone = photoImages?.size ?? 0;
         download(buildPdf(rep, { background, backgroundAttribution: 'Eixos: Rede Rodoviária Nacional © Infraestruturas de Portugal (CC-BY)', photoImages }), reportFileName(meta, 'pdf'), 'application/pdf');
       }
-      const more = [rep.extras.elements ? `${rep.extras.elements.length} elementos` : null, rep.extras.photos ? `${rep.extras.photos.length} fotografias${fmt === 'pdf' && withImages ? ' (com imagens)' : ''}` : null, rep.extras.progressive ? 'progressiva' : null, rep.extras.history ? `${rep.extras.history.length} entradas de histórico` : null].filter(Boolean);
+      const more = [rep.extras.elements ? `${rep.extras.elements.length} elementos` : null, rep.extras.photos ? `${rep.extras.photos.length} fotografias${fmt === 'pdf' && withImages ? ` (${imagesDone} com imagem)` : ''}` : null, rep.extras.progressive ? 'progressiva' : null, rep.extras.history ? `${rep.extras.history.length} entradas de histórico` : null].filter(Boolean);
       setMsg(`Relatório ${fmt === 'pdf' ? 'PDF' : 'Excel'} gerado com ${rep.rows.length} medições${more.length ? ` + ${more.join(', ')}` : ''}.`);
     } catch (e) {
       setMsg(`Não foi possível gerar o relatório: ${e instanceof Error ? e.message : String(e)}`);
@@ -245,7 +263,10 @@ export default function ReportPanel() {
               </label>
             )}
           </fieldset>
-          <p className="text-slate-400">{count} medições do projeto ativo incluídas.</p>
+          <p className="text-slate-400">
+            {count} medições do projeto ativo incluídas{photoInfo ? ` · ${photoInfo.included} fotografia(s)` : ''}.
+          </p>
+          {photoInfo?.note && <p className="text-amber-300">{photoInfo.note}</p>}
           <div className="flex flex-wrap gap-2">
             <button disabled={!!busy || pkInvalid || (count === 0 && !withElements && !withPhotos)} onClick={() => void generate('pdf')} className="rounded bg-sky-700 px-2.5 py-1 text-white hover:bg-sky-600 disabled:opacity-40">
               {busy === 'pdf' ? 'A gerar…' : 'Descarregar PDF'}
