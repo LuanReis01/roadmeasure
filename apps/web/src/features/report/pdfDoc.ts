@@ -1,7 +1,7 @@
 /**
  * Escritor de PDF mínimo (PDF 1.4) sem bibliotecas: texto em Helvetica / Helvetica-Bold
  * (fontes padrão de todos os leitores, codificação WinAnsi — cobre o português), linhas,
- * retângulos, polígonos e recorte. Coordenadas em pontos, origem no canto superior esquerdo
+ * retângulos, polígonos, recorte e imagens JPEG (inseridas tal como estão, filtro DCTDecode). Coordenadas em pontos, origem no canto superior esquerdo
  * (convertidas para o sistema do PDF ao escrever).
  */
 
@@ -89,6 +89,42 @@ export const hexUtf16 = (s: string) => {
 };
 const rgb = (c: RGB) => c.map((v) => n(v)).join(' ');
 
+/** Dimensões e componentes de cor de um JPEG (marcador SOF); null se não for um JPEG utilizável. */
+export function jpegInfo(b: Uint8Array): { width: number; height: number; components: number } | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null;
+    const m = b[i + 1];
+    if (m === 0xff) {
+      i++;
+      continue;
+    }
+    if (m === 0xd8 || (m >= 0xd0 && m <= 0xd7) || m === 0x01) {
+      i += 2;
+      continue;
+    }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    // SOF0–SOF15 exceto DHT (C4), JPG (C8) e DAC (CC)
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+      const height = (b[i + 5] << 8) | b[i + 6];
+      const width = (b[i + 7] << 8) | b[i + 8];
+      const components = b[i + 9];
+      return width > 0 && height > 0 && (components === 1 || components === 3) ? { width, height, components } : null;
+    }
+    if (m === 0xda || len < 2) return null; // início dos dados sem SOF
+    i += 2 + len;
+  }
+  return null;
+}
+
+interface PdfImage {
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+  components: number;
+}
+
 export interface TextOpts {
   size?: number;
   bold?: boolean;
@@ -98,6 +134,7 @@ export interface TextOpts {
 
 export class PdfDoc {
   readonly pages: string[][] = [];
+  readonly images: PdfImage[] = [];
   constructor(readonly size = A4) {}
 
   get page(): string[] {
@@ -139,6 +176,17 @@ export class PdfDoc {
     const op = o.fill && o.stroke ? 'b' : o.fill ? 'f' : 's';
     this.page.push(`q ${o.fill ? `${rgb(o.fill)} rg ` : ''}${o.stroke ? `${rgb(o.stroke)} RG ${n(o.width ?? 0.5)} w ` : ''}${d} ${op} Q`);
   }
+  /** Regista um JPEG; devolve o nome a usar em `image` (null se não for um JPEG RGB/cinzento válido). */
+  addJpeg(bytes: Uint8Array): { name: string; width: number; height: number } | null {
+    const info = jpegInfo(bytes);
+    if (!info) return null;
+    this.images.push({ bytes, ...info });
+    return { name: `Im${this.images.length}`, width: info.width, height: info.height };
+  }
+  /** Desenha uma imagem registada no retângulo (x, y = canto superior esquerdo). */
+  image(name: string, x: number, y: number, w: number, h: number) {
+    this.page.push(`q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(this.y(y + h))} cm /${name} Do Q`);
+  }
   /** Início/fim de uma zona recortada (só o que está dentro do retângulo é desenhado). */
   clipStart(x: number, y: number, w: number, h: number) {
     this.page.push(`q ${n(x)} ${n(this.y(y + h))} ${n(w)} ${n(h)} re W n`);
@@ -155,12 +203,22 @@ export class PdfDoc {
     const pagesObj = add('');
     const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const imgObjs = this.images.map((im) => {
+      // bytes do JPEG como texto latino-1 (1 carácter = 1 byte; ver a conversão no fim)
+      let raw = '';
+      for (let i = 0; i < im.bytes.length; i += 0x8000) raw += String.fromCharCode(...im.bytes.subarray(i, i + 0x8000));
+      return add(
+        `<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /${im.components === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n${raw}\nendstream`,
+      );
+    });
     const kids: number[] = [];
     for (const content of this.pages) {
       const body = content.join('\n');
       const c = add(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+      const used = [...new Set([...body.matchAll(/\/Im(\d+) Do/g)].map((m) => Number(m[1])))].filter((k) => k >= 1 && k <= imgObjs.length);
+      const xobj = used.length ? ` /XObject << ${used.map((k) => `/Im${k} ${imgObjs[k - 1]} 0 R`).join(' ')} >>` : '';
       kids.push(
-        add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${n(this.size.w)} ${n(this.size.h)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`),
+        add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${n(this.size.w)} ${n(this.size.h)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xobj} >> /Contents ${c} 0 R >>`),
       );
     }
     objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R /Lang (pt-PT) >>`;

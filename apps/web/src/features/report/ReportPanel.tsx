@@ -12,6 +12,7 @@ import { activeProjectId, listProjects } from '../measure/projects';
 import { userName } from '../pk/identity';
 import { useSyncStore } from '../sync/syncStore';
 import { loadRrnData } from '../pk/rrnData';
+import { PDF_PHOTO_LIMIT } from './photoLimits';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
 
 export const APP_VERSION = 'v0.13.0';
@@ -65,6 +66,7 @@ export default function ReportPanel() {
   const [pkTo, setPkTo] = useState('');
   const [withElements, setWithElements] = useState(false);
   const [withPhotos, setWithPhotos] = useState(false);
+  const [withImages, setWithImages] = useState(true);
   const [cats, setCats] = useState<string[]>([]);
   const [states, setStates] = useState<ElementState[]>([]);
   const elements = useElementStore((s) => s.list);
@@ -127,9 +129,17 @@ export default function ReportPanel() {
       } else {
         const { buildPdf } = await import('./reportPdf');
         const background = await backgroundFor(rep.rows.flatMap((r) => r.coords));
-        download(buildPdf(rep, { background, backgroundAttribution: 'Eixos: Rede Rodoviária Nacional © Infraestruturas de Portugal (CC-BY)' }), reportFileName(meta, 'pdf'), 'application/pdf');
+        let photoImages: Map<string, Uint8Array> | undefined;
+        if (rep.extras.photos?.length && withImages) {
+          const { pdfPhotoThumbs } = await import('./photoThumbs');
+          photoImages = await pdfPhotoThumbs(
+            rep.extras.photos.map((p) => p.id),
+            (d, t) => setMsg(`A preparar as imagens das fotografias (${d} de ${t})…`),
+          );
+        }
+        download(buildPdf(rep, { background, backgroundAttribution: 'Eixos: Rede Rodoviária Nacional © Infraestruturas de Portugal (CC-BY)', photoImages }), reportFileName(meta, 'pdf'), 'application/pdf');
       }
-      const more = [rep.extras.elements ? `${rep.extras.elements.length} elementos` : null, rep.extras.photos ? `${rep.extras.photos.length} fotografias` : null, rep.extras.progressive ? 'progressiva' : null].filter(Boolean);
+      const more = [rep.extras.elements ? `${rep.extras.elements.length} elementos` : null, rep.extras.photos ? `${rep.extras.photos.length} fotografias${fmt === 'pdf' && withImages ? ' (com imagens)' : ''}` : null, rep.extras.progressive ? 'progressiva' : null].filter(Boolean);
       setMsg(`Relatório ${fmt === 'pdf' ? 'PDF' : 'Excel'} gerado com ${rep.rows.length} medições${more.length ? ` + ${more.join(', ')}` : ''}.`);
     } catch (e) {
       setMsg(`Não foi possível gerar o relatório: ${e instanceof Error ? e.message : String(e)}`);
@@ -219,8 +229,13 @@ export default function ReportPanel() {
               </div>
             )}
             <label className="flex items-center gap-1 text-slate-200">
-              <input type="checkbox" className="accent-sky-500" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Fotografias (lista, sem imagens)
+              <input type="checkbox" className="accent-sky-500" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Fotografias
             </label>
+            {withPhotos && (
+              <label className="ml-5 flex items-center gap-1 text-slate-300">
+                <input type="checkbox" className="accent-sky-500" checked={withImages} onChange={(e) => setWithImages(e.target.checked)} /> Imagens no PDF (miniaturas, até {PDF_PHOTO_LIMIT})
+              </label>
+            )}
           </fieldset>
           <p className="text-slate-400">{count} medições do projeto ativo incluídas.</p>
           <div className="flex flex-wrap gap-2">

@@ -29,6 +29,8 @@ export interface PdfExtras {
   /** Eixos de estradas para fundo do mapa (opcional, ex.: Rede Rodoviária Nacional). */
   background?: LonLat[][];
   backgroundAttribution?: string;
+  /** Miniaturas JPEG das fotografias (id → bytes), para a folha de fotografias (opcional). */
+  photoImages?: Map<string, Uint8Array>;
 }
 
 class Writer {
@@ -284,7 +286,7 @@ function bullets(w: Writer, items: string[], color: RGB = [0.2, 0.22, 0.26]) {
 }
 
 /** Secções E13: progressiva, inventário e fotografias (só quando pedidas). */
-function extraSections(w: Writer, rep: Report) {
+function extraSections(w: Writer, rep: Report, images?: Map<string, Uint8Array>) {
   const ex = rep.extras;
   if (ex.progressive) {
     const p = ex.progressive;
@@ -324,6 +326,38 @@ function extraSections(w: Writer, rep: Report) {
       })),
       'Sem fotografias para a seleção indicada.',
     );
+    if (images && ex.photos.length) photoSheet(w, ex.photos, images);
+  }
+}
+
+/** Folha de fotografias: miniaturas (cópia reduzida) em 2 colunas, com nº, hora e local estimado. */
+function photoSheet(w: Writer, photos: NonNullable<Report['extras']['photos']>, images: Map<string, Uint8Array>) {
+  const withImg = photos.filter((p) => images.has(p.id));
+  w.heading(`Folha de fotografias (${withImg.length} de ${photos.length})`);
+  bullets(w, ['Imagens a partir da cópia reduzida, em tamanho de miniatura; o original fica intacto no aparelho (SHA-256 na lista acima).'], GREY);
+  if (withImg.length < photos.length) bullets(w, [`${photos.length - withImg.length} fotografia(s) sem imagem no relatório (sem cópia reduzida legível neste aparelho, ou acima do limite de imagens).`], GREY);
+  const GAP = 12;
+  const CW = (W - GAP) / 2;
+  const BOX = 175;
+  const CELL = BOX + 34;
+  for (let i = 0; i < withImg.length; i += 2) {
+    w.ensure(CELL);
+    for (let k = 0; k < 2 && i + k < withImg.length; k++) {
+      const p = withImg[i + k];
+      const x = M + k * (CW + GAP);
+      const y = w.y;
+      w.doc.rect(x, y, CW, BOX, { fill: [0.96, 0.97, 0.98] });
+      const im = w.doc.addJpeg(images.get(p.id)!);
+      if (im) {
+        const s = Math.min(CW / im.width, BOX / im.height);
+        const iw = im.width * s;
+        const ih = im.height * s;
+        w.doc.image(im.name, x + (CW - iw) / 2, y + (BOX - ih) / 2, iw, ih);
+      } else w.doc.text(x + CW / 2, y + BOX / 2, 'Imagem não legível', { size: 8, color: GREY, align: 'center' });
+      w.doc.text(x, y + BOX + 11, fit(`${p.n}. ${fmtDate(p.takenAt)} · ${p.place || 'sem estrada/PK'}`, CW, 8, true), { size: 8, bold: true, color: DARK });
+      w.doc.text(x, y + BOX + 22, fit([p.position, p.linkedTo ? `ligada a ${p.linkedTo}` : null].filter(Boolean).join(' · ') || p.fileName, CW, 7), { size: 7, color: GREY });
+    }
+    w.y += CELL + 6;
   }
 }
 
@@ -361,7 +395,7 @@ export function buildPdf(rep: Report, extras: PdfExtras = {}): Uint8Array {
   }
   w.heading(`Medições (${rep.rows.length})`);
   measureTable(w, rep.rows, rep.totals);
-  extraSections(w, rep);
+  extraSections(w, rep, extras.photoImages);
   w.heading('Notas');
   for (const t of rep.notes) {
     for (const [i, l] of wrap(t, W - 12, 8).entries()) {
