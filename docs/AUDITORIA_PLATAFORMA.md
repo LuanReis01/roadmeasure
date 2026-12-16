@@ -330,11 +330,12 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E3 | 85 % | Implementação completa; 16 trajetórias sintéticas × 10 sementes e testes na gravação real (Dexie). Falta comparar com percursos reais de referência (E15): os limiares foram afinados em simulação. |
 | E4 | 90 % | Implementação completa; 7 testes da confiança e 7 na base real (histórico, reposição exata, camadas, cópias, migração v2 → v3). Falta ver o painel de revisão com um percurso real (não foram criados dados de teste no navegador do utilizador) e confirmar os limiares de confiança em campo. |
 | E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. **Bloqueio:** a migração 0006 tem de ser aplicada pelo utilizador no Supabase (GUIA §0.5); até lá as medições pela estrada ficam na fila deste dispositivo, sem perda. |
-| E8 | 75 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. **Falta:** camadas do mapa por levantamento (mostrar vários levantamentos ao mesmo tempo), feita junto com a E9, que traz as camadas por tipo de dado. **Bloqueio:** aplicar a 0007 no Supabase (GUIA §0.6). |
+| E8 | 85 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. **Falta:** o mesmo para medições, percursos e fotografias (hoje só do levantamento ativo). **Bloqueio:** aplicar a 0007 no Supabase (GUIA §0.6). |
 | E7 | 75 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. **Falta:** fotografias no relatório PDF, receção das fotografias dos colegas (só se envia), ligação a elementos (E9) e teste com a câmara de um telemóvel real (D2). **Bloqueio:** aplicar a 0008 no Supabase (GUIA §0.7). |
-| Restantes (E9–E14) | 0 % | — |
+| E9 | 60 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, edição de vértices de uma linha (hoje redesenha-se), receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). **Bloqueio:** aplicar a 0009 no Supabase (GUIA §0.8). |
+| Restantes (E10–E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 35 % (≈ 7 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 45 % (≈ 9 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -590,3 +591,60 @@ Resultado: 370 testes, `tsc` sem erros, compilação OK. Separador verificado a 
 **Correção da documentação:** os passos para aplicar as migrações 0006 (E5) e 0007 (E8) não tinham entrado no GUIA. As substituições de texto desses commits não encontraram o sítio e falharam sem aviso. Foram acrescentados agora como GUIA §0.5 (0006), §0.6 (0007) e §0.7 (0008), e as mensagens da aplicação e este documento passaram a apontar para esses números.
 
 **Correção (teste intermitente da E4):** a publicação do commit da E8 falhou nos testes automáticos do GitHub, e o site ficou na versão anterior até à E7. Na E4, duas edições de pontos feitas no mesmo milissegundo ficavam com a mesma hora, e a ordem do histórico dependia do identificador aleatório. O defeito era real e não só do teste: num telemóvel rápido, o histórico podia aparecer fora de ordem. As edições passaram a ter uma hora estritamente crescente neste aparelho (`editTime`), com um teste novo (371 testes).
+
+### 5.14 Registo — E9, inventário de elementos (2026-12-16)
+
+**Auditoria:** não havia entidade de elementos. O servidor tem gatilhos genéricos de guarda (revisão), histórico, registo de alterações e "não apagar" (0003). Por isso, o elemento entrou como mais uma entidade do `apply_op`, pelo mesmo caminho das medições e dos percursos, sem mecanismos novos.
+
+**Decisões:**
+
+- **Catálogo (D4):** categorias genéricas: sinalização vertical, marcas rodoviárias, equipamento de segurança, iluminação, drenagem e outros, cada uma com tipos sugeridos. O técnico pode acrescentar tipos e categorias **neste aparelho**. O elemento guarda o texto da categoria e do tipo, por isso mudar o catálogo nunca altera dados recolhidos. O catálogo oficial do cliente substitui as sugestões quando for fornecido.
+- **"Apagar" = arquivar:** o elemento sai das listas e do mapa, mas fica com o histórico e pode ser reposto. O servidor regista a ação "arquivado" com o motivo, e o DELETE é impossível.
+- **PK com proveniência:**
+  - "calculado": estimado pelo motor próprio no ponto, ou no início e no fim da linha; é recalculado ao mover o elemento;
+  - "indicado": escrito pelo técnico; nunca é recalculado sozinho, e pode voltar ao cálculo com "Estimar".
+  - Os textos dizem sempre "(estimado)" ou "(indicado)".
+- **Posição:** GPS (só para pontos, com posição de no máximo 30 s e a precisão declarada) ou indicada no mapa (sem precisão). Uma linha desenha-se por toques, com Desfazer e Concluir.
+- **Vários levantamentos sem duplicar:** o elemento pertence a um levantamento (permissões e sincronização) e tem a lista `surveys` de outros levantamentos onde também aparece. **Limitação:** no servidor só os membros do levantamento dono o veem.
+
+**Implementado:**
+
+- Base local v6 (só tabelas novas e um índice nas fotografias).
+- Repositório com validação, histórico antes → depois, revisão e fila de envio.
+- Sincronização:
+  - envio com a ação e o motivo;
+  - receção sem sobrepor alterações locais;
+  - conflitos com "manter a minha" e "aceitar a do servidor", com o elemento identificado na lista de conflitos;
+  - sem a 0009, a recusa é explicada e o elemento é reenviado sozinho depois.
+- **Migração 0009** (não destrutiva, repetível):
+  - tabela `rm.elements` com regras de validação (geometria, estado, sentido, proveniência);
+  - RLS pelas regras dos projetos e gatilhos guard, audit e no_delete;
+  - `entity_json` e `apply_op` gerados a partir do texto da 0007.
+- **Interface:**
+  - separador "Inventário" com procura e filtros por categoria, estado e arquivados;
+  - formulário de novo elemento;
+  - detalhe com edição, PK indicado ou estimado, levantamentos ligados, fotografias ligadas e histórico;
+  - arquivar com motivo, e repor.
+- **Mapa:** cor pela categoria e contorno pelo estado; tocar num elemento abre-o; aviso durante o desenho; no telemóvel o painel fecha-se enquanto se desenha.
+- **Camadas:** "Inventário" no painel de camadas: mostrar ou esconder, por categoria (com contagem), e "Todos os levantamentos deste aparelho". Isto fecha a parte das camadas que ficou da E8, para os elementos.
+- **Fotografias:** podem ser ligadas a um elemento. O CSV e o GeoJSON das fotografias têm a coluna `elemento`.
+
+**Testes:** +13 (`elementos.test.ts`):
+- validação;
+- PK calculado e indicado (ao mover, só o calculado muda), incluindo uma linha com PK no início e no fim;
+- histórico, arquivar e repor;
+- ligação a outro levantamento sem cópia;
+- projeto só de leitura recusado;
+- catálogo;
+- migração Dexie v5 → v6;
+- base central sem e com a 0009 (repetível): recusa explicada e reenvio, ação "arquivado" no histórico, DELETE impossível, um leitor recebe mas não altera, quem está fora não vê, validação no servidor, conflito sem sobreposição e resolução.
+
+Resultado: 384 testes, `tsc` sem erros, compilação OK. Separador e formulário verificados no navegador a 320 px, com os cinco separadores sem cortes. As camadas existem no mapa, e nenhum elemento foi gravado no navegador.
+
+**Falta:**
+- relatório e exportação do inventário (E13);
+- símbolos próprios por tipo;
+- editar os vértices de uma linha (hoje volta-se a desenhá-la);
+- teste no telemóvel real (D2).
+
+**Bloqueio (utilizador):** aplicar `db/migrations/0009_elementos.sql` no Supabase (GUIA §0.8), depois da 0008.

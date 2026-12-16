@@ -3,6 +3,7 @@ import { RRN_CLASS_COLORS } from '../../map/rrnLayer';
 import { useMapStore } from '../../store/mapStore';
 import PkPanel from '../pk/PkPanel';
 import OfflinePanel from '../../pwa/OfflinePanel';
+import ElementLayersControl from '../elements/ElementLayersControl';
 
 const STATUS: Record<string, string> = { idle: '', loading: 'a carregar…', ready: '', error: 'erro ao carregar' };
 
@@ -68,6 +69,8 @@ export default function LayersPanel() {
           </ul>
         )}
       </div>
+
+      <ElementLayersControl />
 
       <PkPanel />
 

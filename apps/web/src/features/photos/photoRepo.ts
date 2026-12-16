@@ -136,7 +136,7 @@ export function clearManualLocation(id: string): Promise<PhotoRow> {
   });
 }
 
-export function updatePhotoInfo(id: string, info: Partial<Pick<PhotoRow, 'measurementId' | 'refId' | 'trackId' | 'note'>>): Promise<PhotoRow> {
+export function updatePhotoInfo(id: string, info: Partial<Pick<PhotoRow, 'measurementId' | 'refId' | 'trackId' | 'elementId' | 'note'>>): Promise<PhotoRow> {
   if (info.note !== undefined && info.note.length > 2000) throw new Error('Nota demasiado longa (máx. 2000 caracteres).');
   return editPhoto(id, () => info);
 }

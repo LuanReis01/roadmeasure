@@ -16,7 +16,8 @@
  *    num ficheiro gzip para o Storage privado `gps-percursos` (uploadRawTracks/downloadRawTracks).
  */
 import { isUsed } from '@roadmeasure/geo';
-import { quantities, measureDb, LOCAL_PROJECT_ID, type LocalProject, type Measurement, type MeasureHistoryEntry, type OutboxOp, type SurveyMeta, type TrackRow } from '../measure/db';
+import { quantities, measureDb, LOCAL_PROJECT_ID, type ElementRow, type LocalProject, type Measurement, type MeasureHistoryEntry, type OutboxOp, type SurveyMeta, type TrackRow } from '../measure/db';
+import { applyElementChange, elementToServer, keepMineElement, useServerElement } from '../elements/elementSync';
 import { diffMeasurement, enqueue } from '../measure/measureRepo';
 import { normalizeSurvey } from '../measure/projects';
 import { deviceId, userName } from '../pk/identity';
@@ -225,16 +226,19 @@ export function refusalText(r: Pick<OpResult, 'error' | 'code'>): string {
   const msg = r.error ?? 'Recusada pelo servidor.';
   if (r.code === '23514' && /origin/.test(msg))
     return 'A base central ainda não aceita medições com origem «pela estrada»: é preciso aplicar a migração 0006 na base central (GUIA_TESTES §0.5). A medição fica guardada neste dispositivo e é enviada sozinha depois disso.';
+  if (r.code === 'RM400' && /Entidade desconhecida: element/.test(msg))
+    return 'A base central ainda não guarda o inventário de elementos: é preciso aplicar a migração 0009 (GUIA_TESTES §0.8). O elemento fica guardado neste dispositivo e é enviado sozinho depois disso.';
   return msg;
 }
 
 async function applyResult(op: OutboxOp, r: OpResult, report: SyncReport) {
-  await measureDb.transaction('rw', measureDb.measurements, measureDb.tracks, measureDb.outbox, async () => {
+  await measureDb.transaction('rw', [measureDb.measurements, measureDb.tracks, measureDb.elements, measureDb.outbox], async () => {
     const cur = await measureDb.outbox.get(op.seq!);
     const now = new Date().toISOString();
     if (r.status === 'aplicada') {
       report.applied++;
       if (op.entity === 'track') await measureDb.tracks.update(op.entityId, { syncRev: r.rev ?? null });
+      else if (op.entity === 'element') await measureDb.elements.update(op.entityId, { syncRev: r.rev ?? null });
       else await measureDb.measurements.update(op.entityId, { syncRev: r.rev ?? null });
       // só sai da fila se não houve outra alteração local entretanto (essa terá outro opId)
       if (cur && cur.opId === op.opId) await measureDb.outbox.delete(op.seq!);
@@ -254,7 +258,7 @@ const canWrite = (p: LocalProject) => !p.revoked && !p.deletedAt && p.role !== '
 async function projectOps(localId: string): Promise<OutboxOp[]> {
   const out: OutboxOp[] = [];
   for (const op of await measureDb.outbox.toArray()) {
-    const row = op.entity === 'track' ? await measureDb.tracks.get(op.entityId) : await measureDb.measurements.get(op.entityId);
+    const row = op.entity === 'track' ? await measureDb.tracks.get(op.entityId) : op.entity === 'element' ? await measureDb.elements.get(op.entityId) : await measureDb.measurements.get(op.entityId);
     if (row?.projectId === localId) out.push(op);
   }
   return out;
@@ -410,6 +414,19 @@ async function pushOutbox(remote: Remote, report: SyncReport) {
       }
       const rp = await ensureRemoteProject(remote, p);
       ready.push({ op, server: { op_id: op.opId, entity: 'track', id: t.id, base_rev: t.syncRev ?? null, data: await trackToServer(t, rp) } });
+    } else if (op.entity === 'element') {
+      const e = await measureDb.elements.get(op.entityId);
+      if (!e) continue;
+      const p = await projectOf(e.projectId, e.createdAt);
+      if (!canWrite(p)) {
+        report.skipped++;
+        continue;
+      }
+      const rp = await ensureRemoteProject(remote, p);
+      // a ação e o motivo da última alteração ficam no histórico do servidor (ex.: "arquivado")
+      const last = (await measureDb.elementHistory.where('elementId').equals(e.id).toArray()).filter((h) => h.rev === e.rev).at(-1);
+      const action = last && ['arquivado', 'reposto', 'conflito'].includes(last.action) ? last.action : undefined;
+      ready.push({ op, server: { op_id: op.opId, entity: 'element', id: e.id, base_rev: e.syncRev ?? null, data: elementToServer(e, rp, projects), ...(action ? { action } : {}), ...(last?.reason ? { reason: last.reason } : {}) } });
     }
   }
   for (let i = 0; i < ready.length; i += BATCH) {
@@ -614,6 +631,10 @@ async function applyChanges(changes: PullResult['changes'], report: SyncReport) 
         });
         report.received++;
       });
+    } else if (ch.entity === 'element') {
+      const lp = await localProject(String(d.projectId));
+      const localOf = (r: string) => (r === String(d.projectId) ? lp.id : (byRemote.get(r)?.id ?? r));
+      if (await applyElementChange(ch.id, ch.rev, d, localOf)) report.received++;
     }
   }
   await applyRefChanges(changes, report.refs);
@@ -667,15 +688,38 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
 
 // —— conflitos (medições e percursos; as referências PK resolvem-se no seu detalhe) ——
 
-export async function conflicts(): Promise<(OutboxOp & { measurement: Measurement | undefined; track: TrackRow | undefined })[]> {
+export async function conflicts(): Promise<(OutboxOp & { measurement: Measurement | undefined; track: TrackRow | undefined; element: ElementRow | undefined })[]> {
   const ops = (await measureDb.outbox.toArray()).filter((o) => o.conflict);
   return Promise.all(
     ops.map(async (o) => ({
       ...o,
       measurement: o.entity === 'measurement' ? await measureDb.measurements.get(o.entityId) : undefined,
       track: o.entity === 'track' ? await measureDb.tracks.get(o.entityId) : undefined,
+      element: o.entity === 'element' ? await measureDb.elements.get(o.entityId) : undefined,
     })),
   );
+}
+
+/** Ids de projeto do servidor → ids locais (elementos). */
+async function remoteToLocal(): Promise<(r: string) => string> {
+  const byRemote = new Map((await measureDb.projects.toArray()).filter((p) => p.remoteId).map((p) => [p.remoteId!, p.id]));
+  return (r) => byRemote.get(r) ?? r;
+}
+
+/** Conflitos de elementos (E9): mesma regra das medições — nada é sobreposto sem decisão. */
+async function resolveElement(seq: number, keepMine: boolean) {
+  const localOf = await remoteToLocal();
+  await measureDb.transaction('rw', [measureDb.elements, measureDb.elementHistory, measureDb.outbox], async () => {
+    const op = await measureDb.outbox.get(seq);
+    if (!op?.conflict) return;
+    if (keepMine) {
+      const rev = await keepMineElement(op.entityId, op.conflict.serverRev, op.conflict.server, localOf);
+      if (rev != null) await enqueue('element', op.entityId, rev);
+    } else {
+      await useServerElement(op.entityId, op.conflict.serverRev, op.conflict.server, localOf);
+      await measureDb.outbox.delete(seq);
+    }
+  });
 }
 
 /**
@@ -683,6 +727,7 @@ export async function conflicts(): Promise<(OutboxOp & { measurement: Measuremen
  * a substituição no histórico; a versão do servidor fica no histórico local).
  */
 export async function resolveKeepMine(seq: number) {
+  if ((await measureDb.outbox.get(seq))?.entity === 'element') return resolveElement(seq, true);
   await measureDb.transaction('rw', [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.tracks], async () => {
     const op = await measureDb.outbox.get(seq);
     if (!op?.conflict) return;
@@ -705,6 +750,7 @@ export async function resolveKeepMine(seq: number) {
 
 /** Aceita a versão do servidor (a versão local fica registada no histórico). */
 export async function resolveUseServer(seq: number) {
+  if ((await measureDb.outbox.get(seq))?.entity === 'element') return resolveElement(seq, false);
   await measureDb.transaction('rw', [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.tracks], async () => {
     const op = await measureDb.outbox.get(seq);
     if (!op?.conflict) return;

@@ -11,6 +11,8 @@ import MeasureTool from './features/measure/MeasureTool';
 import TrackPanel from './features/track/TrackPanel';
 import MeasurePanel from './features/measure/MeasurePanel';
 import PhotosPanel, { PhotoPickBanner } from './features/photos/PhotosPanel';
+import ElementsPanel, { ElementPickBanner } from './features/elements/ElementsPanel';
+import { useElementStore } from './features/elements/elementStore';
 import { usePhotoStore } from './features/photos/photoStore';
 import { useMeasureStore } from './features/measure/measureStore';
 import PkRefsPanel from './features/pk/PkRefsPanel';
@@ -22,8 +24,8 @@ import PwaBanner from './pwa/PwaBanner';
 import ProjectMenu from './features/sync/ProjectMenu';
 import { APP_VERSION } from './features/report/ReportPanel';
 
-type Tab = 'camadas' | 'pk' | 'medicoes' | 'fotos';
-const TAB_LABEL: Record<Tab, string> = { camadas: 'Camadas', pk: 'PK', medicoes: 'Medições', fotos: 'Fotos' };
+type Tab = 'camadas' | 'pk' | 'medicoes' | 'inventario' | 'fotos';
+const TAB_LABEL: Record<Tab, string> = { camadas: 'Camadas', pk: 'PK', medicoes: 'Medições', inventario: 'Inventário', fotos: 'Fotos' };
 
 export default function App() {
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
@@ -31,6 +33,15 @@ export default function App() {
   const selectedMeasure = useMeasureStore((s) => s.selectedId);
   const selectedRef = useRefUi((s) => s.selectedRefId);
   const selectedPhoto = usePhotoStore((s) => s.selectedId);
+  const selectedElement = useElementStore((s) => s.selectedId);
+
+  // E9: selecionar um elemento (no mapa) mostra o separador Inventário
+  useEffect(() => {
+    if (selectedElement) {
+      setTab('inventario');
+      if (window.matchMedia('(min-width: 768px)').matches) setPanelOpen(true);
+    }
+  }, [selectedElement]);
 
   // E7: selecionar uma fotografia (no mapa) mostra o separador Fotos
   useEffect(() => {
@@ -40,7 +51,9 @@ export default function App() {
     }
   }, [selectedPhoto]);
   // no telemóvel o painel tapa o mapa: fecha-se enquanto se indica o local da fotografia
-  const photoPicking = usePhotoStore((s) => s.picking);
+  const photoPick = usePhotoStore((s) => s.picking);
+  const elementPick = useElementStore((s) => s.pick);
+  const photoPicking = !!photoPick || elementPick !== null;
   const wasPicking = useRef(false);
   useEffect(() => {
     const narrow = !window.matchMedia('(min-width: 768px)').matches;
@@ -96,19 +109,19 @@ export default function App() {
           // R1: no telemóvel o painel não chega à barra flutuante da direita (4,5 rem), que tapava o separador "Medições"
           <aside className="absolute inset-y-0 left-0 z-30 flex w-[min(18rem,calc(100%-4.5rem))] flex-col md:w-72 border-r border-slate-700 bg-slate-900 shadow-xl md:static md:z-20 md:shadow-none">
             <div className="flex shrink-0 border-b border-slate-700" role="tablist">
-              {(['camadas', 'pk', 'medicoes', 'fotos'] as Tab[]).map((t) => (
+              {(['camadas', 'pk', 'medicoes', 'inventario', 'fotos'] as Tab[]).map((t) => (
                 <button
                   key={t}
                   role="tab"
                   aria-selected={tab === t}
+                  className={`flex-1 whitespace-nowrap px-0.5 py-2 text-[10px] font-semibold uppercase tracking-normal sm:text-xs sm:tracking-wider ${tab === t ? 'border-b-2 border-sky-500 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
                   onClick={() => setTab(t)}
-                  className={`flex-1 py-2 text-xs font-semibold uppercase tracking-wider ${tab === t ? 'border-b-2 border-sky-500 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
                 >
                   {TAB_LABEL[t]}
                 </button>
               ))}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">{tab === 'camadas' ? <LayersPanel /> : tab === 'pk' ? <PkRefsPanel /> : tab === 'fotos' ? <PhotosPanel /> : <MeasurePanel />}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">{tab === 'camadas' ? <LayersPanel /> : tab === 'pk' ? <PkRefsPanel /> : tab === 'fotos' ? <PhotosPanel /> : tab === 'inventario' ? <ElementsPanel /> : <MeasurePanel />}</div>
             {/* versão sempre visível (no telemóvel o cabeçalho não tem espaço): confirma se a atualização foi aplicada */}
             <div className="shrink-0 border-t border-slate-700 px-3 py-1 text-[10px] text-slate-500">RoadMeasure {APP_VERSION}</div>
           </aside>
@@ -122,6 +135,7 @@ export default function App() {
           <MapRail />
           <RegisterRefDialog />
           <PhotoPickBanner />
+          <ElementPickBanner />
         </main>
       </div>
 

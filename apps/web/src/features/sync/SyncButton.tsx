@@ -154,11 +154,11 @@ function ConflictList() {
         return (
           <div key={c.seq} className="rounded border border-amber-800 p-2 text-xs">
             <p className="font-medium">
-              {c.entity === 'track' ? 'Percurso ' : ''}
-              {c.measurement?.name ?? c.track?.name ?? c.entityId}
+              {c.entity === 'track' ? 'Percurso ' : c.entity === 'element' ? 'Elemento ' : ''}
+              {c.measurement?.name ?? c.track?.name ?? (c.element ? `${c.element.type}${c.element.road ? ` · ${c.element.road}` : ''}` : c.entityId)}
             </p>
             <p className="text-slate-400">
-              Foi alterado noutro dispositivo ({srv.name !== (c.measurement?.name ?? c.track?.name) ? `nome no servidor: “${srv.name}”, ` : ''}
+              Foi alterado noutro dispositivo ({srv.name && srv.name !== (c.measurement?.name ?? c.track?.name) ? `nome no servidor: “${srv.name}”, ` : ''}
               {srv.updatedAt ? `às ${time(srv.updatedAt)}` : `revisão ${c.conflict!.serverRev}`}) depois da última sincronização. Escolha a versão a manter — a outra fica registada no histórico.
             </p>
             <div className="mt-1.5 flex gap-1.5">

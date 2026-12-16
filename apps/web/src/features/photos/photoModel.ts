@@ -89,6 +89,7 @@ export function photosGeoJSON(list: PhotoRow[]): FeatureCollection<Point> {
           pk_estimado_m: p.place?.pk ?? null,
           sentido: p.place?.sentido ?? null,
           medicao: p.measurementId,
+          elemento: p.elementId ?? null,
           referencia_pk: p.refId,
           percurso: p.trackId,
           nota: p.note,
@@ -105,11 +106,11 @@ const csvCell = (v: unknown) => {
 
 /** Lista (CSV com ";", para o Excel em pt-PT), incluindo as fotografias sem localização. */
 export function photosCsv(list: PhotoRow[], fileFor: (p: PhotoRow) => string): string {
-  const head = ['ficheiro', 'hora', 'origem', 'latitude', 'longitude', 'precisao_m', 'origem_posicao', 'estrada', 'pk_estimado_m', 'sentido', 'medicao', 'referencia_pk', 'percurso', 'nota', 'sha256'];
+  const head = ['ficheiro', 'hora', 'origem', 'latitude', 'longitude', 'precisao_m', 'origem_posicao', 'estrada', 'pk_estimado_m', 'sentido', 'medicao', 'elemento', 'referencia_pk', 'percurso', 'nota', 'sha256'];
   const rows = list
     .filter((p) => !p.deletedAt)
     .map((p) =>
-      [fileFor(p), p.takenAt, p.source, p.position?.lat ?? '', p.position?.lon ?? '', p.position?.accuracy ?? '', p.position?.source ?? 'sem localização', p.place?.road ?? '', p.place?.pk ?? '', p.place?.sentido ?? '', p.measurementId ?? '', p.refId ?? '', p.trackId ?? '', p.note, p.sha256]
+      [fileFor(p), p.takenAt, p.source, p.position?.lat ?? '', p.position?.lon ?? '', p.position?.accuracy ?? '', p.position?.source ?? 'sem localização', p.place?.road ?? '', p.place?.pk ?? '', p.place?.sentido ?? '', p.measurementId ?? '', p.elementId ?? '', p.refId ?? '', p.trackId ?? '', p.note, p.sha256]
         .map(csvCell)
         .join(';'),
     );

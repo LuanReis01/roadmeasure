@@ -126,7 +126,7 @@ export interface OutboxOp {
   seq?: number;
   /** Identificador da operação (idempotência no servidor). */
   opId: string;
-  entity: 'measurement' | 'track';
+  entity: 'measurement' | 'track' | 'element';
   entityId: string;
   op: 'upsert';
   rev: number;
@@ -286,6 +286,8 @@ export interface PhotoRow {
   position: PhotoPosition | null;
   place: PhotoPlace | null;
   measurementId: string | null;
+  /** E9: elemento do inventário fotografado (ausente nas fotografias anteriores à E9). */
+  elementId?: string | null;
   refId: string | null;
   trackId: string | null;
   note: string;
@@ -308,9 +310,65 @@ export interface PhotoFileRow {
   height: number | null;
 }
 
+
+// —— inventário de elementos (E9) ——
+
+export type ElementState = 'bom' | 'razoavel' | 'mau' | 'em-falta' | 'a-verificar';
+export type ElementSentido = 'crescente' | 'decrescente' | 'ambos';
+
+/** Elemento do inventário (sinal, marca, equipamento…): ponto ou linha, num levantamento. */
+export interface ElementRow {
+  id: string;
+  /** Levantamento a que pertence (permissões e sincronização). */
+  projectId: string;
+  category: string;
+  type: string;
+  geomKind: 'ponto' | 'linha';
+  coords: LonLat[];
+  road: string;
+  sentido: ElementSentido | null;
+  /** PK (m) no ponto ou no início da linha; `pkEnd` no fim da linha. */
+  pk: number | null;
+  pkEnd: number | null;
+  /** Proveniência do PK: calculado pelo motor próprio (estimado) ou indicado pelo técnico. */
+  pkSource: 'calculado' | 'manual' | null;
+  pkQuality: string | null;
+  state: ElementState;
+  notes: string;
+  /** Precisão declarada do GPS (m) quando a posição veio do GPS; null se indicada no mapa. */
+  accuracy: number | null;
+  origin: 'gps' | 'mapa';
+  /** Outros levantamentos onde o elemento também aparece (ligação, sem duplicar). */
+  surveys: string[];
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  deviceId: string;
+  rev: number;
+  syncRev?: number | null;
+  /** Arquivado (nunca apagado): sai das listas e do mapa, mas pode ser reposto. */
+  archivedAt: string | null;
+}
+
+export type ElementAction = 'criado' | 'editado' | 'arquivado' | 'reposto' | 'recebido' | 'conflito';
+
+export interface ElementHistoryRow {
+  id: string;
+  elementId: string;
+  at: string;
+  user: string;
+  deviceId: string;
+  action: ElementAction;
+  rev: number;
+  changes: Record<string, { from: unknown; to: unknown }>;
+  reason: string;
+}
 export class MeasureDb extends Dexie {
   photos!: EntityTable<PhotoRow, 'id'>;
   photoFiles!: EntityTable<PhotoFileRow, 'id'>;
+  elements!: EntityTable<ElementRow, 'id'>;
+  elementHistory!: EntityTable<ElementHistoryRow, 'id'>;
   measurements!: EntityTable<Measurement, 'id'>;
   history!: EntityTable<MeasureHistoryEntry, 'id'>;
   outbox!: EntityTable<OutboxOp, 'seq'>;
@@ -382,6 +440,8 @@ export class MeasureDb extends Dexie {
       });
     // v5 (E7): só tabelas novas (fotografias); as existentes ficam exatamente como estão
     this.version(5).stores({ photos: 'id, projectId, takenAt, measurementId, refId, trackId', photoFiles: 'id, photoId' });
+    // v6 (E9): inventário de elementos (tabelas novas) e índice das fotografias por elemento
+    this.version(6).stores({ elements: 'id, projectId, category, updatedAt', elementHistory: 'id, elementId, at', photos: 'id, projectId, takenAt, measurementId, refId, trackId, elementId' });
     this.on('populate', (tx) => {
       void tx.table('projects').add({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: new Date().toISOString() });
     });

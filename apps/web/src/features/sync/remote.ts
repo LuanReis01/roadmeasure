@@ -9,7 +9,7 @@ import type { SurveyMeta } from '../measure/db';
 
 export interface ServerOp {
   op_id: string;
-  entity: 'measurement' | 'project' | 'pk_ref' | 'track';
+  entity: 'measurement' | 'project' | 'pk_ref' | 'track' | 'element';
   id: string;
   base_rev: number | null;
   data: Record<string, unknown>;

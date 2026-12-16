@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { measureDb, type LocalProject, type SurveyMeta } from '../measure/db';
 import { useMeasureStore } from '../measure/measureStore';
+import { useElementStore } from '../elements/elementStore';
 import { activeProjectId, createProject, listProjects, setActiveProjectId } from '../measure/projects';
 import { pkDb } from '../pk/db';
 import { setUserName, userName } from '../pk/identity';
@@ -137,7 +138,10 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     try {
       const last = await syncOnce(remote, user.id);
       set({ last, lastError: null });
-      if (last.received || last.conflicts || last.projectsAdded) await useMeasureStore.getState().load();
+      if (last.received || last.conflicts || last.projectsAdded) {
+        await useMeasureStore.getState().load();
+        await useElementStore.getState().load();
+      }
       if (last.refs.received || last.refs.conflicts || last.refs.applied) await usePkStore.getState().refresh();
     } catch (e) {
       const msg = (e as Error).message;
@@ -151,6 +155,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   async keepMine(seq) {
     await resolveKeepMine(seq);
+    await useElementStore.getState().load();
     await useMeasureStore.getState().load();
     await get().syncNow();
     await get().refreshCounts();
@@ -158,6 +163,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   async useServer(seq) {
     await resolveUseServer(seq);
+    await useElementStore.getState().load();
     await useMeasureStore.getState().load();
     await get().refreshCounts();
   },
