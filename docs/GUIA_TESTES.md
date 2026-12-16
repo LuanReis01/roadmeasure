@@ -239,6 +239,8 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V19** Áreas sem rede (E12/D5; telemóvel, **com Wi-Fi** para descarregar) | Instalar a aplicação no ecrã principal. **Camadas → Áreas sem rede** → Estrada entre PK (uma estrada próxima, 2–4 km com PK calculável) → Pormenor 18 → ver a estimativa → **Guardar** → esperar "completa". Ativar o **modo de voo** → fechar e abrir a aplicação → ir à área com a imagem DGT ligada → fazer uma medição e uma fotografia → registar 2 min de percurso GPS (o GPS funciona em modo de voo) → desligar o modo de voo → **Sincronizar**. No fim, **Apagar** a área. *Variante:* num levantamento que já tenha medições ou fotografias, escolher **Dados de um levantamento** em vez de "Estrada entre PK" | A estimativa aparece antes de começar, com aviso se estiver em dados móveis. Em modo de voo, a imagem aparece em toda a área, até ao pormenor escolhido (fora da área só aparece o que já foi visto). A medição, a fotografia e o percurso ficam guardados e são enviados depois, sem perdas. Apagar liberta o espaço indicado e não toca nos dados de campo |
 | **V20** Outros levantamentos no mapa (E8; telemóvel ou computador, depois de haver 2 levantamentos com dados) | Com o levantamento A ativo, ir a **Camadas → Outros levantamentos** → ligar **Medições, percursos e fotografias dos outros levantamentos** → tocar numa linha cinzenta tracejada. Mudar o levantamento ativo para B e repetir | As medições, percursos e fotografias do outro levantamento aparecem a cinzento tracejado; a janela diz de que levantamento são e que são só para consulta. As do levantamento ativo continuam com as cores normais e editáveis. Desligar a opção esconde-as |
 
+**Resultado (2026-12-16):** V10–V20 validados pelo utilizador no telemóvel. A V16 foi validada depois da correção das fotografias (v0.14.4).
+
 #### Preparação da V18 e da V19 (telemóvel; ≈ 10 min antes de sair)
 
 1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.14.4 · inventário e relatórios"**.
@@ -424,6 +426,6 @@ Outras divergências documentadas (sem alteração de código):
 | 5 Sem rede (computador) | | |
 | 6 Telemóvel | | 1.ª ronda (2026-12-12): faltava "Entrar" no telemóvel, ponto da posição/aproximar e eliminar projeto — corrigidos na v0.9.0 |
 | 6B Validação E1/E1b | | Ver o registo próprio na Parte 6B |
-| 7 Relatórios | | |
+| 7 Relatórios | OK | V16 validada no telemóvel (2026-12-16, v0.14.4) |
 
 Depois dos testes, para limpar: apagar o projeto de teste não é possível pela aplicação (nada é apagado fisicamente — de propósito). Pode ficar arquivado; ou, se quiser mesmo removê-lo, posso preparar o SQL para correr consigo no SQL Editor.
