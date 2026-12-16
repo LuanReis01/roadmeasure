@@ -30,6 +30,8 @@ export interface OfflineArea extends AreaGeometry {
   road?: string;
   pkFrom?: number;
   pkTo?: number;
+  /** levantamento de origem (pacote por levantamento), só para mostrar */
+  projectId?: string;
   tiles: number;
   stored: number;
   failed: number;

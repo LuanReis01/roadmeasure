@@ -1,6 +1,7 @@
 /**
  * E12 / D5 — "Áreas sem rede" (separador Camadas): guardar a imagem DGT de uma zona ou do
- * corredor de uma estrada entre dois PK, com estimativa e limites; ver, verificar e apagar.
+ * corredor de uma estrada entre dois PK ou dos dados de um levantamento, com estimativa e limites;
+ * ver, verificar e apagar.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { formatPk, parsePkValue, type LonLat } from '@roadmeasure/geo';
@@ -9,6 +10,9 @@ import { useMapStore } from '../../store/mapStore';
 import { usePkStore } from '../pk/pkStore';
 import { OFFLINE_LIMITS, avgTileBytes, isStale, totalBytes, useOfflineAreas, type OfflineArea } from './areas';
 import { checkArea, type AreaGeometry, type BBox } from './tiles';
+import { loadSurveyGeometry, type SurveyGeom } from './surveyArea';
+import { activeProjectId, listProjects } from '../measure/projects';
+import type { LocalProject } from '../measure/db';
 
 const mb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 
@@ -28,7 +32,10 @@ export default function OfflineAreasPanel() {
   const imagery = useMapStore((st) => st.imagery);
   const engine = usePkStore((st) => st.engine);
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<'retangulo' | 'estrada'>('estrada');
+  const [kind, setKind] = useState<'retangulo' | 'estrada' | 'levantamento'>('estrada');
+  const [projects, setProjects] = useState<LocalProject[]>([]);
+  const [projectId, setProjectId] = useState(activeProjectId);
+  const [survey, setSurvey] = useState<{ key: string; geom: SurveyGeom | null; error?: string } | null>(null);
   const [road, setRoad] = useState('');
   const [fromIn, setFromIn] = useState('');
   const [toIn, setToIn] = useState('');
@@ -50,6 +57,25 @@ export default function OfflineAreasPanel() {
     return () => void map.off('moveend', f);
   }, [open, map, s.areas.length]);
 
+  useEffect(() => {
+    if (!open || kind !== 'levantamento') return;
+    void listProjects().then((ps) => setProjects(ps.filter((p) => !p.deletedAt)));
+  }, [open, kind]);
+  const surveyKey = `${projectId}|${buffer}`;
+  useEffect(() => {
+    if (!open || kind !== 'levantamento') return;
+    let alive = true;
+    setSurvey(null);
+    loadSurveyGeometry(projectId, buffer / 4).then(
+      (geom) => alive && setSurvey({ key: surveyKey, geom }),
+      (e: unknown) => alive && setSurvey({ key: surveyKey, geom: null, error: e instanceof Error ? e.message : String(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [open, kind, surveyKey, s.areas.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const projectName = projects.find((p) => p.id === projectId)?.name ?? 'Levantamento';
+
   // geometria pedida
   const pkFrom = parsePkValue(fromIn);
   const pkTo = parsePkValue(toIn);
@@ -61,6 +87,12 @@ export default function OfflineAreasPanel() {
       const b = map.getBounds();
       geom = { kind, bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as BBox, minZoom: OFFLINE_LIMITS.minZoom, maxZoom };
     } else geomError = 'Mapa ainda não disponível.';
+  } else if (kind === 'levantamento') {
+    if (!survey || survey.key !== surveyKey) geomError = 'A ler os dados do levantamento…';
+    else if (!survey.geom) geomError = `Não foi possível ler o levantamento: ${survey.error}`;
+    else if (!survey.geom.lines.length)
+      geomError = 'Este levantamento ainda não tem medições, percursos, elementos ou fotografias com posição. Use "Estrada entre PK" para preparar uma zona antes do trabalho.';
+    else geom = { kind, lines: survey.geom.lines, bufferM: buffer, minZoom: OFFLINE_LIMITS.minZoom, maxZoom };
   } else if (!engine) geomError = 'O motor PK ainda está a ser preparado.';
   else if (!road.trim() || pkFrom == null || pkTo == null) geomError = 'Indicar a estrada e os PK inicial e final (ex.: EN2, 10+000 e 15+500).';
   else if (!slice) geomError = `Sem PK calculável para ${road.trim().toUpperCase()} entre ${formatPk(pkFrom)} e ${formatPk(pkTo)} (sem referências que cubram o troço).`;
@@ -77,9 +109,15 @@ export default function OfflineAreasPanel() {
 
   const start = async () => {
     if (!geom || !check || check.errors.length) return;
-    const label = name.trim() || (kind === 'estrada' ? `${road.trim().toUpperCase()} ${formatPk(pkFrom!)}–${formatPk(pkTo!)}` : `Zona ${new Date().toLocaleDateString('pt-PT')}`);
+    const label =
+      name.trim() ||
+      (kind === 'estrada'
+        ? `${road.trim().toUpperCase()} ${formatPk(pkFrom!)}–${formatPk(pkTo!)}`
+        : kind === 'levantamento'
+          ? `${projectName} (${new Date().toLocaleDateString('pt-PT')})`
+          : `Zona ${new Date().toLocaleDateString('pt-PT')}`);
     if (!confirm(`Guardar "${label}" para uso sem rede?\n\n${check.tiles} mosaicos de ${def.label}, ≈ ${mb(check.estBytes)}.\nA descarga é lenta de propósito (para não sobrecarregar o servidor público) e pode ser cancelada.`)) return;
-    const area = await s.create({ ...geom, name: label, imagery: def.id, road: kind === 'estrada' ? road.trim().toUpperCase() : undefined, pkFrom: kind === 'estrada' ? pkFrom! : undefined, pkTo: kind === 'estrada' ? pkTo! : undefined });
+    const area = await s.create({ ...geom, name: label, imagery: def.id, road: kind === 'estrada' ? road.trim().toUpperCase() : undefined, pkFrom: kind === 'estrada' ? pkFrom! : undefined, pkTo: kind === 'estrada' ? pkTo! : undefined, projectId: kind === 'levantamento' ? projectId : undefined });
     setName('');
     void s.download(area.id);
   };
@@ -156,22 +194,45 @@ export default function OfflineAreasPanel() {
               <label className="flex items-center gap-1">
                 <input type="radio" checked={kind === 'retangulo'} onChange={() => setKind('retangulo')} /> Zona visível no mapa
               </label>
+              <label className="flex items-center gap-1">
+                <input type="radio" checked={kind === 'levantamento'} onChange={() => setKind('levantamento')} /> Dados de um levantamento
+              </label>
             </div>
+            {kind === 'levantamento' && (
+              <div className="space-y-1">
+                <select className="w-full rounded bg-slate-800 px-1 py-0.5 text-slate-200" value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Levantamento">
+                  {!projects.some((p) => p.id === projectId) && <option value={projectId}>{projectName}</option>}
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                {survey?.key === surveyKey && survey.geom && survey.geom.lines.length > 0 && (
+                  <p className="text-slate-400">
+                    Cobre {survey.geom.counts.medicoes} medições, {survey.geom.counts.percursos} percursos em curso, {survey.geom.counts.elementos} elementos e {survey.geom.counts.fotografias}{' '}
+                    fotografias com posição. Para dados novos, crie outra área mais tarde.
+                  </p>
+                )}
+              </div>
+            )}
+            {kind !== 'retangulo' && (
+              <label className="flex flex-wrap items-center gap-1.5 text-slate-400">
+                {kind === 'estrada' ? 'Largura para cada lado do eixo' : 'Largura à volta dos dados'}
+                <select className="rounded bg-slate-800 px-1 py-0.5 text-slate-200" value={buffer} onChange={(e) => setBuffer(Number(e.target.value))}>
+                  {[50, 100, 200, 300].map((b) => (
+                    <option key={b} value={b}>
+                      {b} m
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {kind === 'estrada' && (
               <div className="grid grid-cols-3 gap-1.5">
                 <input className="min-w-0 rounded bg-slate-800 px-1.5 py-1" placeholder="Estrada" value={road} onChange={(e) => setRoad(e.target.value)} aria-label="Estrada" />
                 <input className="min-w-0 rounded bg-slate-800 px-1.5 py-1" placeholder="PK inicial" value={fromIn} onChange={(e) => setFromIn(e.target.value)} aria-label="PK inicial" />
                 <input className="min-w-0 rounded bg-slate-800 px-1.5 py-1" placeholder="PK final" value={toIn} onChange={(e) => setToIn(e.target.value)} aria-label="PK final" />
-                <label className="col-span-3 flex flex-wrap items-center gap-1.5 text-slate-400">
-                  Largura para cada lado do eixo
-                  <select className="rounded bg-slate-800 px-1 py-0.5 text-slate-200" value={buffer} onChange={(e) => setBuffer(Number(e.target.value))}>
-                    {[50, 100, 200, 300].map((b) => (
-                      <option key={b} value={b}>
-                        {b} m
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
             )}
             <label className="flex flex-wrap items-center gap-1.5 text-slate-400">

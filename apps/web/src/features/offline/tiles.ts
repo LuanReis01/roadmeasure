@@ -67,8 +67,7 @@ export function tilesForBBox([w, s, e, n]: BBox, z: number): TileXYZ[] {
 }
 
 /** Mosaicos a menos de `bufferM` do eixo (amostragem do eixo e da envolvente de cada amostra). */
-export function tilesForCorridor(coords: LonLat[], bufferM: number, z: number): TileXYZ[] {
-  const seen = new Set<string>();
+export function tilesForCorridor(coords: LonLat[], bufferM: number, z: number, seen = new Set<string>()): TileXYZ[] {
   const out: TileXYZ[] = [];
   const add = (t: TileXYZ) => {
     const k = `${t.x}/${t.y}`;
@@ -97,13 +96,21 @@ export function tilesForCorridor(coords: LonLat[], bufferM: number, z: number): 
   return out;
 }
 
+/** Corredores de várias linhas (e pontos) sem mosaicos repetidos. */
+export function tilesForLines(lines: LonLat[][], bufferM: number, z: number): TileXYZ[] {
+  const seen = new Set<string>();
+  return lines.flatMap((l) => tilesForCorridor(l, bufferM, z, seen));
+}
+
 export interface AreaGeometry {
-  kind: 'retangulo' | 'estrada';
+  kind: 'retangulo' | 'estrada' | 'levantamento';
   /** retângulo */
   bbox?: BBox;
   /** corredor: eixo e distância ao eixo */
   coords?: LonLat[];
   bufferM?: number;
+  /** levantamento: linhas e pontos (linhas de um vértice) dos dados guardados */
+  lines?: LonLat[][];
   minZoom: number;
   maxZoom: number;
 }
@@ -114,6 +121,7 @@ export function areaTiles(g: AreaGeometry): TileXYZ[] {
   for (let z = g.minZoom; z <= g.maxZoom; z++) {
     if (g.kind === 'retangulo' && g.bbox) out.push(...tilesForBBox(g.bbox, z));
     else if (g.kind === 'estrada' && g.coords?.length) out.push(...tilesForCorridor(g.coords, g.bufferM ?? 100, z));
+    else if (g.kind === 'levantamento' && g.lines?.length) out.push(...tilesForLines(g.lines, g.bufferM ?? 100, z));
   }
   return out;
 }
@@ -141,7 +149,7 @@ export function checkArea(
   const warnings: string[] = [];
   if (g.minZoom < L.minZoom || g.maxZoom > L.maxZoom || g.minZoom > g.maxZoom) errors.push(`Níveis de pormenor fora do permitido (${L.minZoom}–${L.maxZoom}).`);
   if (g.kind === 'retangulo' && g.bbox && bboxWidthKm(g.bbox) > L.maxRectKm) errors.push(`Área demasiado grande (máx. ${L.maxRectKm} km de lado): aproximar o mapa ou usar o corredor de uma estrada.`);
-  if (g.kind === 'estrada' && (g.bufferM ?? 0) > L.maxBufferM) errors.push(`Distância ao eixo demasiado grande (máx. ${L.maxBufferM} m).`);
+  if (g.kind !== 'retangulo' && (g.bufferM ?? 0) > L.maxBufferM) errors.push(`Distância ao eixo demasiado grande (máx. ${L.maxBufferM} m).`);
   const tiles = errors.length ? 0 : areaTiles(g).length;
   const per = ctx.avgTileBytes && ctx.avgTileBytes > 0 ? ctx.avgTileBytes : L.estTileBytes;
   const estBytes = tiles * per;

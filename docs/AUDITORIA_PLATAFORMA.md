@@ -337,9 +337,9 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E13 | 75 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. **Falta:** imagens das fotografias no PDF, histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
 | E11 | 75 % | Ajuste do percurso à rede (map matching, HMM/Viterbi) como geometria **derivada**: calculada a pedido na revisão do percurso, em segundo plano (Web Worker); azul tracejado no mapa; camada "ajustada" na exportação, ao lado das recebidas/filtrada/final; cada parte entre pausas/lacunas é ajustada à parte; na dúvida não ajusta (sem estrada por perto, sem caminho plausível, outra estrada quase tão provável, troço curto), com o motivo. Nunca altera as posições nem a medição. Verificado com a rede real (A34, EN270, ER225, IP8: 95–100 % ajustado, 3–6 m do eixo). **Falta:** ver o bloco com um percurso real gravado (D2) e afinar os limiares com percursos de referência (E15). |
 | E14 | 75 % | Percursos longos: resumo do percurso (10 000 posições) de ≈ 35 ms para ≈ 8 ms por posição (resultado idêntico, testado). Listas grandes do inventário e da progressiva aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas). **Motor PK fora do processo principal:** a calibração dos marcos OSM (≈ 1,3 s num computador, mais num telemóvel) corre num Web Worker; o processo principal passou de ≈ 1,1 s para ≈ 0 s, com resultado idêntico (testado com a rede e os marcos reais). **Falta:** teste V18 num telemóvel real (D2) — a E14 só fica a 100 % depois dele. |
-| E12 | 70 % | Áreas sem rede (D5): imagem DGT do corredor de uma estrada entre dois PK (50–300 m para cada lado) ou da zona visível, níveis 12 a 16–19; estimativa de mosaicos, MB e tempo antes de começar; limites (2 500 mosaicos por área, 600 MB no total, 300 MB sempre livres para os dados de campo); aviso de dados móveis; descarga lenta (2 pedidos de cada vez, com pausa), cancelável e retomável; verificar, apagar (mantém mosaicos partilhados) e aviso ao fim de um ano. Os dados próprios (medições, percursos, PK, elementos, fotografias, rede e marcos) já ficavam todos no aparelho. **Falta:** teste sem rede num telemóvel real (V19); pacote por levantamento (área a partir dos dados de um levantamento). |
+| E12 | 80 % | Áreas sem rede (D5): imagem DGT do corredor de uma estrada entre dois PK (50–300 m para cada lado), da zona visível ou dos **dados de um levantamento** (medições, percursos em curso, elementos e fotografias com posição; §5.22), níveis 12 a 16–19; estimativa de mosaicos, MB e tempo antes de começar; limites (2 500 mosaicos por área, 600 MB no total, 300 MB sempre livres para os dados de campo); aviso de dados móveis; descarga lenta (2 pedidos de cada vez, com pausa), cancelável e retomável; verificar, apagar (mantém mosaicos partilhados) e aviso ao fim de um ano. Os dados próprios (medições, percursos, PK, elementos, fotografias, rede e marcos) já ficavam todos no aparelho. **Falta:** teste sem rede num telemóvel real (V19). |
 
-- **Plano de evolução:** ≈ 78 % (≈ 15,5 de ≈ 20 sessões, sem a E6). Falta sobretudo o que depende de testes físicos (V14–V19, E15) e o resto da E9/E12.
+- **Plano de evolução:** ≈ 79 % (≈ 15,8 de ≈ 20 sessões, sem a E6). Falta sobretudo o que depende de testes físicos (V14–V19, E15) e o resto da E9.
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 50 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -932,3 +932,27 @@ Os testes pesados (aqui e na E14) têm limite explícito de 30 s, porque com a b
 - O modo "Mapa" e as legendas do modo "Híbrido" sem rede só existem onde já se passou com rede (D5).
 - Acima do pormenor guardado, a imagem pode aparecer desfocada ou em branco sem rede.
 - O comportamento sem rede num telemóvel real (modo de voo) só se confirma com o teste V19.
+
+### 5.22 Registo — E12, pacote por levantamento (2026-12-16)
+
+Terceira forma de escolher uma área sem rede: **Dados de um levantamento** (Camadas → Áreas sem rede).
+
+- **O que entra:** as posições já guardadas no aparelho para esse levantamento:
+  - medições não eliminadas;
+  - percursos ainda sem medição (a gravar, pausados ou terminados sem medição), só com as posições aceites pelo filtro ou incluídas à mão, e partidos nas lacunas de sinal (a linha reta de uma lacuna não é coberta);
+  - elementos do inventário não arquivados (também os ligados ao levantamento a partir de outro);
+  - fotografias com posição.
+- **Corredor:** 50–300 m à volta dos dados, com os mesmos níveis, estimativa, limites, avisos, descarga lenta e gestão das outras áreas. As linhas são simplificadas (vértices a menos de ¼ da largura) e os mosaicos comuns contam uma só vez.
+- **Só leitura:** a base de medições não é alterada (testado: contagens de medições, fila de envio e histórico iguais antes e depois). Nada é inventado: só posições guardadas.
+- **Sem dados:** a aplicação explica que o levantamento ainda não tem posições e sugere "Estrada entre PK" para preparar o trabalho.
+- **Dados novos:** a área fica com o que existia quando foi criada; para os dados novos, cria-se outra área (os mosaicos já guardados não são pedidos de novo).
+
+**Verificação no navegador** (versão compilada, numa origem à parte, com uma medição de teste de ≈ 2 km apagada no fim): a estimativa mostrou 1 medição, 111 mosaicos e ≈ 7 MB (100 m, pormenor 18). O painel cabe a 320 px.
+
+**Testes:** +6 (`areas-levantamento.test.ts`; total 439, `tsc` sem erros, compilação OK), cobrindo:
+- simplificação dos percursos;
+- o que entra e o que não entra (eliminados, arquivados, descartados, excluídos, rejeitados);
+- divisão nas lacunas;
+- união dos corredores sem mosaicos repetidos;
+- limites;
+- leitura da base local sem alterações.

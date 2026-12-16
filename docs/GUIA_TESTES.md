@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.13.0 · campo e sem
 npm test
 ```
 
-→ **433 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10, da E11, da E13 e da E14.)*
+→ **439 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10, da E11, da E13 e da E14.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -236,7 +236,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V16** Relatórios (E13) | **Medições → Relatório** → estrada e PK de/até → marcar **Inventário de elementos** (com um estado) e **Fotografias** → **Descarregar PDF**, **Descarregar Excel** e **CSV** | O PDF tem as secções Progressiva (com avisos), Inventário e Fotografias, e as notas de qualidade GPS. O Excel tem as folhas Resumo, Medições, Por estrada, Elementos, Fotografias e Progressiva, e abre sem avisos de reparação. O CSV abre no Excel com acentos e decimais com vírgula |
 | **V17** Ajuste à rede (E11; percurso de carro numa estrada nacional) | Gravar um percurso de 2–5 km → **Rever** → **Ajustar à rede** → **Exportar camadas** | Aparece "X % ajustado à rede" com as estradas e a distância média ao eixo. A linha azul tracejada segue o eixo; nos nós e nas ruas municipais fica por ajustar, com o motivo. A distância medida **não muda**. O GeoJSON tem a camada "ajustada" com o estado de cada troço |
 | **V18** Desempenho e detalhes técnicos (E14; telemóvel) | Gravar um percurso longo (> 1 h de carro) com o ecrã ligado → observar a fluidez do mapa e do painel. Depois **Camadas → Detalhes técnicos** → **Copiar para o apoio** | A gravação não fica mais lenta com o tempo (o mapa continua a responder). Ao abrir a aplicação, o mapa responde enquanto o motor PK é preparado. Os detalhes mostram o número de posições, os tempos do motor PK neste telemóvel (processo principal e segundo plano) e a precisão **declarada** do GPS. O texto copiado tem as mesmas linhas |
-| **V19** Áreas sem rede (E12/D5; telemóvel, **com Wi-Fi** para descarregar) | Instalar a aplicação no ecrã principal. **Camadas → Áreas sem rede** → Estrada entre PK (uma estrada próxima, 2–4 km com PK calculável) → Pormenor 18 → ver a estimativa → **Guardar** → esperar "completa". Ativar o **modo de voo** → fechar e abrir a aplicação → ir à área com a imagem DGT ligada → fazer uma medição e uma fotografia → registar 2 min de percurso GPS (o GPS funciona em modo de voo) → desligar o modo de voo → **Sincronizar**. No fim, **Apagar** a área | A estimativa aparece antes de começar, com aviso se estiver em dados móveis. Em modo de voo, a imagem aparece em toda a área, até ao pormenor escolhido (fora da área só aparece o que já foi visto). A medição, a fotografia e o percurso ficam guardados e são enviados depois, sem perdas. Apagar liberta o espaço indicado e não toca nos dados de campo |
+| **V19** Áreas sem rede (E12/D5; telemóvel, **com Wi-Fi** para descarregar) | Instalar a aplicação no ecrã principal. **Camadas → Áreas sem rede** → Estrada entre PK (uma estrada próxima, 2–4 km com PK calculável) → Pormenor 18 → ver a estimativa → **Guardar** → esperar "completa". Ativar o **modo de voo** → fechar e abrir a aplicação → ir à área com a imagem DGT ligada → fazer uma medição e uma fotografia → registar 2 min de percurso GPS (o GPS funciona em modo de voo) → desligar o modo de voo → **Sincronizar**. No fim, **Apagar** a área. *Variante:* num levantamento que já tenha medições ou fotografias, escolher **Dados de um levantamento** em vez de "Estrada entre PK" | A estimativa aparece antes de começar, com aviso se estiver em dados móveis. Em modo de voo, a imagem aparece em toda a área, até ao pormenor escolhido (fora da área só aparece o que já foi visto). A medição, a fotografia e o percurso ficam guardados e são enviados depois, sem perdas. Apagar liberta o espaço indicado e não toca nos dados de campo |
 
 #### Preparação da V18 e da V19 (telemóvel; ≈ 10 min antes de sair)
 
@@ -279,7 +279,7 @@ O vídeo do ecrã (preparação, ponto 5) é a prova: mostra se houve toques e a
 
 ### O que é testado automaticamente (não precisa de telemóvel)
 
-Correr `npm test` → **433 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
+Correr `npm test` → **439 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
 
 | Requisito | Teste automático | Precisa de telemóvel? |
 |---|---|---|
@@ -297,7 +297,7 @@ Correr `npm test` → **433 aprovados, 0 falhados**. Cobre, com posições simul
 
 A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
 
-1. `npm test`: **433/433** (ou mais) aprovados, 0 falhados.
+1. `npm test`: **439/439** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
 3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições, 1 lacuna não contada e **0 pausas**; nenhum pedido de autorização apareceu durante as tentativas automáticas (C-1).
 4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.
