@@ -15,7 +15,7 @@ import { loadRrnData } from '../pk/rrnData';
 import { PDF_PHOTO_LIMIT } from './photoLimits';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
 
-export const APP_VERSION = 'v0.14.3';
+export const APP_VERSION = 'v0.14.4';
 const KINDS: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
 function download(bytes: Uint8Array, name: string, type: string) {
@@ -95,7 +95,7 @@ export default function ReportPanel() {
     if (!withPhotos) return null;
     const ph = photos.filter((p) => !p.deletedAt);
     const links = photoLinksFor(filters);
-    return { included: ph.filter((p) => photoSelected(p, filters, links)).length, note: photoExclusionNote(photoExclusions(ph, filters, links)) };
+    return { included: ph.filter((p) => photoSelected(p, filters)).length, note: photoExclusionNote(photoExclusions(ph, filters, links)) };
   }, [withPhotos, withElements, photos, list, elements, kinds, road, from, to, pkA, pkB, cats, states]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** E13: inventário, fotografias e progressiva (só quando pedidos). */

@@ -1055,3 +1055,8 @@ Em **Medições → Relatório** há a opção **Histórico de alterações**, d
 - **Miniaturas:** sem cópia reduzida legível, passam a ser feitas a partir do original (só lido, nunca alterado). A mensagem final indica quantas ficaram com imagem.
 
 **Testes:** +3 (`relatorio-fotos-selecao.test.ts`; total 462).
+
+**Decisão do utilizador (2026-12-16, v0.14.4):** as fotografias do levantamento entram **sempre** no relatório, mesmo longe da estrada/PK escolhidos. O filtro de estrada/PK deixou de as excluir:
+- as que estão fora ficam assinaladas, com o motivo: "Fora da estrada/PK escolhidos (sem estrada/PK estimado no local | noutra estrada | fora do intervalo de PK)". A indicação aparece na lista e na folha de fotografias do PDF, e numa coluna própria no Excel;
+- só o filtro de período (datas), quando indicado, exclui fotografias, e isso é avisado;
+- o teste antigo que esperava a exclusão por estrada/PK foi ajustado a esta decisão: passa a verificar que a fotografia entra e fica assinalada.

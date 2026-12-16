@@ -323,7 +323,7 @@ function extraSections(w: Writer, rep: Report, images?: Map<string, Uint8Array>)
       [{ h: 'Nº', w: 24, align: 'right' }, { h: 'Ficheiro', w: 150 }, { h: 'Hora', w: 80 }, { h: 'Estrada / PK (estimado)', w: W - 254 }],
       ex.photos.map((p) => ({
         vals: [String(p.n), p.fileName, fmtDate(p.takenAt), p.place || '—'],
-        detail: [p.position, p.linkedTo ? `ligada a ${p.linkedTo}` : null, p.note ? `Nota: ${p.note}` : null, `SHA-256 ${p.sha256.slice(0, 16)}…`].filter(Boolean).join(' · '),
+        detail: [p.outside ? `Fora da estrada/PK escolhidos (${p.outside})` : null, p.position, p.linkedTo ? `ligada a ${p.linkedTo}` : null, p.note ? `Nota: ${p.note}` : null, `SHA-256 ${p.sha256.slice(0, 16)}…`].filter(Boolean).join(' · '),
       })),
       'Sem fotografias para a seleção indicada.',
     );
@@ -366,7 +366,7 @@ function photoSheet(w: Writer, photos: NonNullable<Report['extras']['photos']>, 
         w.doc.image(im.name, x + (CW - iw) / 2, y + (BOX - ih) / 2, iw, ih);
       } else w.doc.text(x + CW / 2, y + BOX / 2, 'Imagem não legível', { size: 8, color: GREY, align: 'center' });
       w.doc.text(x, y + BOX + 11, fit(`${p.n}. ${fmtDate(p.takenAt)} · ${p.place || 'sem estrada/PK'}`, CW, 8, true), { size: 8, bold: true, color: DARK });
-      w.doc.text(x, y + BOX + 22, fit([p.position, p.linkedTo ? `ligada a ${p.linkedTo}` : null].filter(Boolean).join(' · ') || p.fileName, CW, 7), { size: 7, color: GREY });
+      w.doc.text(x, y + BOX + 22, fit([p.outside ? `fora da estrada/PK (${p.outside})` : null, p.position, p.linkedTo ? `ligada a ${p.linkedTo}` : null].filter(Boolean).join(' · ') || p.fileName, CW, 7), { size: 7, color: GREY });
     }
     w.y += CELL + 6;
   }

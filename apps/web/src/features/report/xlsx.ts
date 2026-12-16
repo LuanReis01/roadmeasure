@@ -201,10 +201,10 @@ export function buildXlsx(rep: Report): Uint8Array {
     extra.push({ name: 'Elementos', rows, widths: [6, 22, 24, 14, 10, 16, 26, 14, 12, 24, 10, 16, 16, 16, 8, 40], freezeRow: 1 });
   }
   if (ex.photos) {
-    const h = ['Nº', 'Ficheiro', 'Hora', 'Posição', 'Estrada / PK (estimado)', 'Ligada a', 'Nota', 'Autor', 'Na base central', 'SHA-256 do original'];
+    const h = ['Nº', 'Ficheiro', 'Hora', 'Posição', 'Estrada / PK (estimado)', 'Ligada a', 'Nota', 'Autor', 'Na base central', 'SHA-256 do original', 'Fora da estrada/PK escolhidos'];
     const rows: (Cell | null)[][] = [h.map((x) => str(x, S.header))];
-    for (const p of ex.photos) rows.push([num(p.n, S.int), str(p.fileName), { t: 'd', v: p.takenAt }, str(p.position), str(p.place), str(p.linkedTo), str(p.note), str(p.author), str(p.uploaded ? 'sim' : 'não'), str(p.sha256)]);
-    extra.push({ name: 'Fotografias', rows, widths: [6, 26, 16, 44, 26, 30, 30, 16, 10, 66], freezeRow: 1 });
+    for (const p of ex.photos) rows.push([num(p.n, S.int), str(p.fileName), { t: 'd', v: p.takenAt }, str(p.position), str(p.place), str(p.linkedTo), str(p.note), str(p.author), str(p.uploaded ? 'sim' : 'não'), str(p.sha256), str(p.outside ?? '')]);
+    extra.push({ name: 'Fotografias', rows, widths: [6, 26, 16, 44, 26, 30, 30, 16, 10, 66, 30], freezeRow: 1 });
   }
   if (ex.history) {
     const h = ['Data', 'Item', 'Ação', 'Autor', 'Revisão', 'Alterações (antes → depois)', 'Motivo'];

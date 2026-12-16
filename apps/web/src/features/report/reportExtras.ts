@@ -46,6 +46,8 @@ export interface PhotoReportRow {
   author: string;
   sha256: string;
   uploaded: boolean;
+  /** Fora da estrada/PK escolhidos (motivo); null = dentro ou sem filtro de estrada. */
+  outside?: string | null;
 }
 
 export interface GpsSummary {
@@ -181,46 +183,48 @@ const linkedTo = (p: PhotoRow, l?: PhotoLinks) => !!l && ((!!p.measurementId && 
 const inPeriod = (p: PhotoRow, f: ReportFilters) => (!f.from || day(p.takenAt) >= f.from) && (!f.to || day(p.takenAt) <= f.to);
 
 /**
- * Fotografia dentro da seleção: no período e, havendo estrada escolhida, com estrada/PK estimados
- * dentro do intervalo — ou ligada a uma medição/elemento do relatório (entra sempre).
+ * Fotografias no relatório (decisão do utilizador, 2026-12-16): entram TODAS as do levantamento,
+ * mesmo longe da estrada/PK escolhidos; só o período (datas), se indicado, as limita.
  */
-export function photoSelected(p: PhotoRow, f: ReportFilters, links?: PhotoLinks): boolean {
-  if (p.deletedAt || !inPeriod(p, f)) return false;
-  const road = norm(f.road) || null;
-  if (!road) return true;
-  return (norm(p.place?.road).replace(/\s+/g, '') === road.replace(/\s+/g, '') && inPkInterval(f, p.place?.pk ?? null, null)) || linkedTo(p, links);
+export function photoSelected(p: PhotoRow, f: ReportFilters): boolean {
+  return !p.deletedAt && inPeriod(p, f);
 }
 
-/** Fotografias do levantamento que ficaram fora da seleção (para avisar, nunca em silêncio). */
-export function photoExclusions(list: PhotoRow[], f: ReportFilters, links?: PhotoLinks): { excluded: number; noPlace: number; otherRoad: number; outsidePk: number; outsidePeriod: number } {
+/**
+ * Com estrada escolhida: porque é que a fotografia está fora da estrada/PK do relatório (null se
+ * está dentro, ou se está ligada a uma medição/elemento do relatório). Só para assinalar.
+ */
+export function photoOutsideReason(p: PhotoRow, f: ReportFilters, links?: PhotoLinks): string | null {
   const road = norm(f.road).replace(/\s+/g, '');
-  const out = { excluded: 0, noPlace: 0, otherRoad: 0, outsidePk: 0, outsidePeriod: 0 };
+  if (!road || linkedTo(p, links)) return null;
+  if (!p.place?.road || (p.place.pk == null && (f.pkFrom != null || f.pkTo != null))) return 'sem estrada/PK estimado no local';
+  if (norm(p.place.road).replace(/\s+/g, '') !== road) return 'noutra estrada';
+  return inPkInterval(f, p.place.pk ?? null, null) ? null : 'fora do intervalo de PK';
+}
+
+/** Contagens para o aviso: fora do período (não entram) e fora da estrada/PK (entram, assinaladas). */
+export function photoExclusions(list: PhotoRow[], f: ReportFilters, links?: PhotoLinks): { outsidePeriod: number; outsideSelection: number } {
+  const out = { outsidePeriod: 0, outsideSelection: 0 };
   for (const p of list) {
-    if (p.deletedAt || photoSelected(p, f, links)) continue;
-    out.excluded++;
+    if (p.deletedAt) continue;
     if (!inPeriod(p, f)) out.outsidePeriod++;
-    else if (!p.place?.road || (p.place.pk == null && (f.pkFrom != null || f.pkTo != null))) out.noPlace++;
-    else if (norm(p.place.road).replace(/\s+/g, '') !== road) out.otherRoad++;
-    else out.outsidePk++;
+    else if (photoOutsideReason(p, f, links)) out.outsideSelection++;
   }
   return out;
 }
 
-/** Aviso legível sobre as fotografias que ficaram fora (null se nenhuma). */
+/** Aviso legível (null se nada a dizer). */
 export function photoExclusionNote(x: ReturnType<typeof photoExclusions>): string | null {
-  if (!x.excluded) return null;
   const parts = [
-    x.noPlace ? `${x.noPlace} sem estrada/PK estimado no local` : null,
-    x.otherRoad ? `${x.otherRoad} noutra estrada` : null,
-    x.outsidePk ? `${x.outsidePk} fora do intervalo de PK` : null,
-    x.outsidePeriod ? `${x.outsidePeriod} fora do período` : null,
+    x.outsideSelection ? `${x.outsideSelection} fotografia(s) estão fora da estrada/PK escolhidos e entram por pertencerem ao levantamento (assinaladas na lista).` : null,
+    x.outsidePeriod ? `${x.outsidePeriod} fotografia(s) ficaram fora por serem de outras datas (filtro de período).` : null,
   ].filter(Boolean);
-  return `${x.excluded} fotografia(s) do levantamento ficaram fora desta seleção (${parts.join(', ')}). Para as incluir, retire o filtro de estrada/PK ou ligue-as a uma medição ou elemento do relatório.`;
+  return parts.length ? parts.join(' ') : null;
 }
 
 export function photoRows(list: PhotoRow[], f: ReportFilters, names: { measurements?: Map<string, string>; elements?: Map<string, string> } = {}, links?: PhotoLinks): PhotoReportRow[] {
   return list
-    .filter((p) => photoSelected(p, f, links))
+    .filter((p) => photoSelected(p, f))
     .sort((a, b) => a.takenAt.localeCompare(b.takenAt))
     .map((p, i) => ({
       n: i + 1,
@@ -241,6 +245,7 @@ export function photoRows(list: PhotoRow[], f: ReportFilters, names: { measureme
       author: p.createdBy,
       sha256: p.sha256,
       uploaded: !!p.uploadedAt,
+      outside: photoOutsideReason(p, f, links),
     }));
 }
 

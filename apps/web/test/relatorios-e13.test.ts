@@ -147,9 +147,12 @@ describe('E13: filtros por intervalo de PK, categoria e estado', () => {
     ]);
   });
 
-  it('fotografias: apagadas fora; estrada e PK do local; ligação ao elemento pelo nome', () => {
+  it('fotografias: apagadas fora; todas as do levantamento entram (as fora da estrada/PK assinaladas); ligação ao elemento pelo nome', () => {
+    // decisão do utilizador (2026-12-16, V16): o filtro de estrada/PK já não exclui fotografias
     const rows = photoRows(PS, { road: 'EN1', pkFrom: 12000, pkTo: 13000 }, { elements: new Map([['e1', 'Sinal de perigo']]) });
-    expect(rows.map((r) => r.id)).toEqual(['p1']);
+    expect(rows.map((r) => r.id)).toEqual(['p1', 'p2']);
+    expect(rows[0].outside).toBeNull();
+    expect(rows[1].outside).toBe('fora do intervalo de PK');
     expect(rows[0].linkedTo).toBe('elemento Sinal de perigo');
     expect(rows[0].place).toContain('PK 12+100 (estimado)');
     expect(photoRows(PS, {}).length).toBe(2);
