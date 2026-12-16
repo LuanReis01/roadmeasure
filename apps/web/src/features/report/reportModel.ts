@@ -4,7 +4,9 @@
  * test/report.test.ts). Os totais somam os valores exatos; só a apresentação arredonda.
  */
 import { formatPk, type LonLat, type MeasureKind, type PkQuality } from '@roadmeasure/geo';
-import { quantities, type Measurement, type MeasureOrigin } from '../measure/db';
+import { quantities, type ElementState, type Measurement, type MeasureOrigin } from '../measure/db';
+import { STATE_LABEL } from '../elements/catalog';
+import { gpsNotes, gpsSummary, inPkInterval, type GpsSummary, type ReportExtras } from './reportExtras';
 
 export const KIND_LABEL: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS' };
 export const ORIGIN_LABEL: Record<MeasureOrigin, string> = { desenho: 'Desenhada no mapa', gps: 'Pontos GPS', pk: 'Entre PK (eixo)', estrada: 'Pela estrada (eixo da RRN)' };
@@ -25,6 +27,12 @@ export interface ReportFilters {
   /** Datas de criação (AAAA-MM-DD, inclusive). */
   from?: string | null;
   to?: string | null;
+  /** E13: intervalo de PK (m) na estrada escolhida; itens sem PK ficam de fora (e são contados). */
+  pkFrom?: number | null;
+  pkTo?: number | null;
+  /** E13: inventário — categorias e estados (vazio = todos). */
+  categories?: string[];
+  states?: ElementState[];
 }
 
 export interface ReportMeta {
@@ -95,6 +103,10 @@ export interface Report {
   byKind: GroupTotal[];
   byRoad: GroupTotal[];
   notes: string[];
+  /** E13: qualidade do GPS e interrupções (sempre calculada). */
+  gps: GpsSummary;
+  /** E13: elementos, fotografias e progressiva (só quando pedidos). */
+  extras: ReportExtras;
 }
 
 const emptyTotals = (): Totals => ({ lengthM: 0, areaM2: 0, paintedM2: 0, units: 0, count: 0 });
@@ -116,6 +128,7 @@ export function filterMeasurements(list: Measurement[], f: ReportFilters): Measu
       !m.deletedAt &&
       (!f.kinds?.length || f.kinds.includes(m.kind)) &&
       (!road || (m.road ?? '').toUpperCase() === road) &&
+      (!road || inPkInterval(f, m.pkStart, m.pkEnd)) &&
       (!f.from || day(m.createdAt) >= f.from) &&
       (!f.to || day(m.createdAt) <= f.to),
   );
@@ -170,7 +183,7 @@ function group(rows: ReportRow[], keyOf: (r: ReportRow) => string, labelOf: (k: 
 
 const KIND_ORDER: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
-export function buildReport(list: Measurement[], meta: ReportMeta): Report {
+export function buildReport(list: Measurement[], meta: ReportMeta, extras: ReportExtras = {}): Report {
   // por estrada; dentro da estrada por PK (as sem PK no fim); depois por data
   const pkKey = (m: Measurement) => (m.pkStart === null ? Number.MAX_SAFE_INTEGER : Math.min(m.pkStart, m.pkEnd ?? m.pkStart));
   const sorted = filterMeasurements(list, meta.filters).sort(
@@ -188,7 +201,16 @@ export function buildReport(list: Measurement[], meta: ReportMeta): Report {
   ];
   if (rows.some((r) => r.excluded)) notes.push('Percursos GPS: as pausas e lacunas de sinal não são contabilizadas.');
   if (rows.some((r) => r.kind === 'distancia')) notes.push('Distância (2 pontos): linha reta geodésica, não é a distância ao longo da estrada.');
-  return { meta, rows, totals, byKind, byRoad, notes };
+  const gps = gpsSummary(rows, list);
+  notes.push(...gpsNotes(gps));
+  const f = meta.filters;
+  if (f.road && (f.pkFrom != null || f.pkTo != null)) {
+    const noPk = list.filter((m) => !m.deletedAt && (m.road ?? '').toUpperCase() === f.road!.trim().toUpperCase() && (m.pkStart === null || m.pkEnd === null)).length;
+    if (noPk) notes.push(`${noPk} medição(ões) de ${f.road.trim().toUpperCase()} sem PK não entram no intervalo de PK escolhido.`);
+  }
+  if (extras.elements?.length) notes.push('Elementos: o PK é estimado pelo motor próprio ou indicado pelo técnico (assinalado); a precisão GPS é a declarada pelo aparelho.');
+  if (extras.photos?.length) notes.push('Fotografias: o original fica intacto no aparelho (SHA-256 indicado); estrada e PK do local são estimados.');
+  return { meta, rows, totals, byKind, byRoad, notes, gps, extras };
 }
 
 // —— formatação comum (pt-PT) ——
@@ -204,6 +226,9 @@ export function describeFilters(f: ReportFilters): string {
   const parts: string[] = [];
   if (f.kinds?.length) parts.push(`tipos: ${f.kinds.map((k) => KIND_LABEL[k]).join(', ')}`);
   if (f.road?.trim()) parts.push(`estrada ${f.road.trim().toUpperCase()}`);
+  if (f.road?.trim() && (f.pkFrom != null || f.pkTo != null)) parts.push(`PK ${f.pkFrom != null ? formatPk(Math.min(f.pkFrom, f.pkTo ?? f.pkFrom)) : '…'} a ${f.pkTo != null ? formatPk(Math.max(f.pkTo, f.pkFrom ?? f.pkTo)) : '…'}`);
+  if (f.categories?.length) parts.push(`categorias: ${f.categories.join(', ')}`);
+  if (f.states?.length) parts.push(`estados: ${f.states.map((s) => STATE_LABEL[s]).join(', ')}`);
   if (f.from || f.to) parts.push(`criadas ${f.from ? `de ${f.from.split('-').reverse().join('/')}` : ''}${f.from && f.to ? ' ' : ''}${f.to ? `até ${f.to.split('-').reverse().join('/')}` : ''}`);
   return parts.length ? parts.join(' · ') : 'todas as medições do projeto';
 }

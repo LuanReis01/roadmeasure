@@ -333,10 +333,11 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E8 | 85 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. **Falta:** o mesmo para medições, percursos e fotografias (hoje só do levantamento ativo). Migração 0007 aplicada no Supabase (2026-12-16). |
 | E7 | 85 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. **Falta:** fotografias no relatório PDF, receção das fotografias dos colegas (só se envia), e o teste com a câmara de um telemóvel real (D2). Ligação a elementos feita na E9. Migração 0008 aplicada; **teste manual do utilizador com uma fotografia real aprovado** (adicionar, data/hora, coordenadas, estrada, mapa, original e integridade, PK, eliminar; `.jpg` e `.json` confirmados no contentor privado — §5.16). |
 | E9 | 60 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, edição de vértices de uma linha (hoje redesenha-se), receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). Migração 0009 aplicada no Supabase (2026-12-16); falta o teste manual da sincronização de elementos (GUIA V14). |
-| E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". **Falta:** a progressiva no relatório PDF/Excel (E13) e a verificação com dados reais no terreno (D2). |
-| Restantes (E11–E14) | 0 % | — |
+| E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
+| E13 | 75 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. **Falta:** imagens das fotografias no PDF, histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
+| Restantes (E11, E14) | 0 % | — |
 
-- **Plano de evolução:** ≈ 50 % (≈ 10 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 58 % (≈ 11,5 de ≈ 20 sessões, sem a E6).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -711,3 +712,49 @@ A fotografia foi sincronizada, e os ficheiros `.jpg` (cópia reduzida) e `.json`
 - continua por confirmar:
   - o aparelho em que o teste foi feito; o GPS e a câmara de um telemóvel real ficam em D2/E15;
   - a sincronização de elementos entre colegas (GUIA V14).
+
+### 5.17 Registo — E13, relatórios profissionais (2026-12-16)
+
+**Auditoria:**
+
+- **Já existia:** PDF e Excel das medições, com totais por tipo e por estrada, mapa, notas de método e filtros por tipo, estrada e data. A precisão GPS e os metros "não contados" estavam por medição.
+- **Faltava:**
+  - o inventário, as fotografias e o intervalo de PK;
+  - o resumo da qualidade GPS e das interrupções;
+  - o CSV das medições;
+  - os filtros por categoria e por estado.
+
+**Implementado** (`report/reportExtras.ts`, ligado a `reportModel`, `xlsx`, `reportPdf` e `ReportPanel`):
+
+- **Filtros novos:**
+  - PK de/até, quando há estrada escolhida; as medições sem PK ficam de fora e ficam contadas numa nota;
+  - categorias e estados dos elementos.
+- **Qualidade GPS:**
+  - número de medições com GPS e as que têm precisão **declarada** pior do que 10 m (com o pior valor);
+  - as que não têm precisão declarada;
+  - as interrupções (pausas e lacunas) e os metros não contabilizados.
+
+  Vai para as notas, para o Resumo do Excel e para a nova coluna "Interrupções", acrescentada no fim, sem mexer nas fórmulas existentes.
+- **Inventário:** folha "Elementos" e secção no PDF, com os totais por categoria e estado, a proveniência do PK (estimado ou indicado), a posição (GPS declarada ou indicada no mapa) e o número de fotografias.
+- **Fotografias:** folha e secção com a lista: hora, posição, estrada e PK **estimados**, ligações, se está na base central, e SHA-256 do original. As imagens não vão no PDF, o que fica para depois.
+- **Progressiva:** quando há estrada e intervalo de PK, entra a progressiva da E10 (folha "Progressiva" e secção no PDF, com os avisos).
+- **CSV das medições:** ";", decimais com vírgula e BOM, com a coluna de interrupções e a precisão declarada.
+
+Sem extras, o relatório fica idêntico ao anterior: os testes antigos passam sem alterações.
+
+**Testes:** +9 (`relatorios-e13.test.ts`):
+- intervalo de PK;
+- filtros de elementos e fotografias;
+- totais;
+- resumo GPS e as notas;
+- CSV;
+- Excel com 6 folhas válidas (XML equilibrado, tipos de conteúdo);
+- PDF com secções extra e várias páginas.
+
+Resultado: 399 testes, `tsc` sem erros, compilação OK. Painel verificado a 320 px: o botão CSV saía da largura e passou a quebrar a linha.
+
+**Falta:**
+- as imagens das fotografias no PDF;
+- o histórico detalhado de alterações no relatório;
+- GeoPackage (só se for pedido);
+- validar o relatório com dados reais de um levantamento.

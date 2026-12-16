@@ -6,6 +6,12 @@
  */
 import { zipStore } from './zip';
 import { describeFilters, type Report, type Totals } from './reportModel';
+import { formatPk } from '@roadmeasure/geo';
+import type { ElementState } from '../measure/db';
+import { STATE_LABEL } from '../elements/catalog';
+import { GPS_ACCURACY_LIMIT, interruptionsOf } from './reportExtras';
+
+const STATES = Object.keys(STATE_LABEL) as ElementState[];
 
 type Cell =
   | { t: 's'; v: string; s?: number }
@@ -106,7 +112,7 @@ const num = (v: number | null, s: number = S.num2): Cell => ({ t: 'n', v, s });
 /** Colunas da folha Medições (a ordem é usada pelas fórmulas do resumo). */
 export const MEASURE_COLUMNS = [
   'Nº', 'Nome', 'Tipo', 'Estrada', 'PK início', 'PK fim', 'Comprimento (m)', 'Área (m²)', 'Largura da marca (m)', 'Multiplicador',
-  'Quantidade', 'Unidade', 'Área pintada (m²)', 'Não contado (m)', 'Origem', 'Precisão GPS (m)', 'Nota sobre o PK', 'Autor', 'Criada', 'Alterada', 'Revisão', 'Observações',
+  'Quantidade', 'Unidade', 'Área pintada (m²)', 'Não contado (m)', 'Origem', 'Precisão GPS (m)', 'Nota sobre o PK', 'Autor', 'Criada', 'Alterada', 'Revisão', 'Observações', 'Interrupções',
 ] as const;
 const COL = (name: (typeof MEASURE_COLUMNS)[number]) => colName(MEASURE_COLUMNS.indexOf(name));
 
@@ -126,7 +132,7 @@ export function buildXlsx(rep: Report): Uint8Array {
     measureRows.push([
       num(r.n, S.int), str(r.name), str(r.kindLabel), str(r.road), str(r.pkStart), str(r.pkEnd), num(r.length), num(r.area), num(r.width), num(r.multiplier, S.int),
       num(r.quantity, r.unit === 'un' ? S.int : S.num2), str(r.unit), num(r.painted), num(r.excluded), str(r.origin), num(r.gpsAccuracy, S.num2), str(r.pkNote), str(r.author),
-      { t: 'd', v: r.createdAt }, { t: 'd', v: r.updatedAt }, num(r.rev, S.int), str(r.notes),
+      { t: 'd', v: r.createdAt }, { t: 'd', v: r.updatedAt }, num(r.rev, S.int), str(r.notes), num(interruptionsOf(r), S.int),
     ]);
   }
 
@@ -165,6 +171,17 @@ export function buildXlsx(rep: Report): Uint8Array {
     head,
     ...rep.byKind.map((g) => totalsRow(g.label, g, q(g.label), tipo)),
     [],
+    [str('Qualidade GPS e interrupções', S.bold)],
+    [str('Medições com GPS'), num(rep.gps.gpsMeasurements, S.int)],
+    [str(`Precisão declarada > ${GPS_ACCURACY_LIMIT} m`), num(rep.gps.worseThanLimit, S.int)],
+    [str('Pior precisão declarada (m)'), num(rep.gps.worstAccuracy, S.num2)],
+    [str('Sem precisão declarada'), num(rep.gps.withoutAccuracy, S.int)],
+    [str('Interrupções (pausas/lacunas)'), num(rep.gps.interruptions, S.int)],
+    [str('Não contabilizado (m)'), num(rep.gps.excludedM, S.num2)],
+    ...(rep.extras.elementTotals?.length
+      ? [[], [str('Inventário de elementos', S.bold)], ['Categoria', 'Elementos', ...STATES.map((k) => STATE_LABEL[k])].map((h) => str(h, S.header)), ...rep.extras.elementTotals.map((t) => [str(t.category), num(t.count, S.int), ...STATES.map((k) => num(t.byState[k] ?? 0, S.int))])]
+      : []),
+    [],
     [str('Notas', S.bold)],
     ...rep.notes.map((t) => [str(`• ${t}`)]),
   ];
@@ -175,10 +192,38 @@ export function buildXlsx(rep: Report): Uint8Array {
     ...rep.byRoad.map((g) => (g.key.startsWith('Sem ') ? totalsRow(g.label, g, `""`, estrada) : totalsRow(g.label, g, q(g.key), estrada))),
   ];
 
+  const extra: Sheet[] = [];
+  const ex = rep.extras;
+  if (ex.elements) {
+    const h = ['Nº', 'Categoria', 'Tipo', 'Geometria', 'Estrada', 'PK', 'Nota sobre o PK', 'Sentido', 'Estado', 'Posição', 'Fotografias', 'Autor', 'Criado', 'Alterado', 'Revisão', 'Notas'];
+    const rows: (Cell | null)[][] = [h.map((x) => str(x, S.header))];
+    for (const e of ex.elements) rows.push([num(e.n, S.int), str(e.category), str(e.type), str(e.geom), str(e.road), str(e.pk), str(e.pkNote), str(e.sentido), str(e.state), str(e.position), num(e.photos, S.int), str(e.author), { t: 'd', v: e.createdAt }, { t: 'd', v: e.updatedAt }, num(e.rev, S.int), str(e.notes)]);
+    extra.push({ name: 'Elementos', rows, widths: [6, 22, 24, 14, 10, 16, 26, 14, 12, 24, 10, 16, 16, 16, 8, 40], freezeRow: 1 });
+  }
+  if (ex.photos) {
+    const h = ['Nº', 'Ficheiro', 'Hora', 'Posição', 'Estrada / PK (estimado)', 'Ligada a', 'Nota', 'Autor', 'Na base central', 'SHA-256 do original'];
+    const rows: (Cell | null)[][] = [h.map((x) => str(x, S.header))];
+    for (const p of ex.photos) rows.push([num(p.n, S.int), str(p.fileName), { t: 'd', v: p.takenAt }, str(p.position), str(p.place), str(p.linkedTo), str(p.note), str(p.author), str(p.uploaded ? 'sim' : 'não'), str(p.sha256)]);
+    extra.push({ name: 'Fotografias', rows, widths: [6, 26, 16, 44, 26, 30, 30, 16, 10, 66], freezeRow: 1 });
+  }
+  if (ex.progressive) {
+    const p = ex.progressive;
+    const rows: (Cell | null)[][] = [
+      [str(`Progressiva ${p.road} — PK ${formatPk(p.from)} a ${formatPk(p.to)}`, S.title)],
+      [str('Cobertura por medições', S.bold), str(`${Math.round(p.coverage * 100)} %`)],
+      ...p.warnings.map((w) => [str('Aviso', S.bold), str(w)]),
+      [],
+      ['PK início', 'PK fim', 'Tipo', 'Designação', 'Detalhe', 'Quantidade', 'Proveniência do PK', 'Fração no intervalo', 'Avisos'].map((x) => str(x, S.header)),
+      ...p.items.map((i) => [str(formatPk(i.pkA)), str(formatPk(i.pkB)), str(i.kind === 'medicao' ? 'Medição' : 'Elemento'), str(i.label), str(i.detail), str(i.quantity), str(i.pkNote), num(i.inside, S.num2), str(i.warnings.join(' '))]),
+    ];
+    extra.push({ name: 'Progressiva', rows, widths: [12, 12, 10, 28, 28, 14, 30, 10, 50] });
+  }
+
   const sheets: Sheet[] = [
     { name: 'Resumo', rows: summary, widths: [22, 14, 18, 14, 18, 14] },
-    { name: 'Medições', rows: measureRows, widths: [6, 30, 16, 10, 10, 10, 14, 12, 12, 8, 14, 8, 14, 12, 18, 10, 40, 16, 16, 16, 8, 40], freezeRow: 1, filter: `A1:${colName(MEASURE_COLUMNS.length - 1)}${Math.max(1, last)}` },
+    { name: 'Medições', rows: measureRows, widths: [6, 30, 16, 10, 10, 10, 14, 12, 12, 8, 14, 8, 14, 12, 18, 10, 40, 16, 16, 16, 8, 40, 12], freezeRow: 1, filter: `A1:${colName(MEASURE_COLUMNS.length - 1)}${Math.max(1, last)}` },
     { name: 'Por estrada', rows: roads, widths: [26, 12, 18, 14, 18, 14], freezeRow: 1 },
+    ...extra,
   ];
 
   const enc = new TextEncoder();

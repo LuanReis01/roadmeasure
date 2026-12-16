@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { LonLat, MeasureKind } from '@roadmeasure/geo';
+import { formatPk, parsePkValue, type LonLat, type MeasureKind } from '@roadmeasure/geo';
+import type { ElementState } from '../measure/db';
+import { useElementStore } from '../elements/elementStore';
+import { STATE_LABEL } from '../elements/catalog';
+import { usePhotoStore } from '../photos/photoStore';
+import { usePkStore } from '../pk/pkStore';
+import { buildProgressive } from '../progressive/progressiveModel';
+import { elementRows, elementTotals, measurementsCsv, photoRows, type ReportExtras } from './reportExtras';
 import { useMeasureStore } from '../measure/measureStore';
 import { activeProjectId, listProjects } from '../measure/projects';
 import { userName } from '../pk/identity';
@@ -53,12 +60,51 @@ export default function ReportPanel() {
   const [road, setRoad] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [busy, setBusy] = useState<null | 'pdf' | 'xlsx'>(null);
+  const [busy, setBusy] = useState<null | 'pdf' | 'xlsx' | 'csv'>(null);
+  const [pkFrom, setPkFrom] = useState('');
+  const [pkTo, setPkTo] = useState('');
+  const [withElements, setWithElements] = useState(false);
+  const [withPhotos, setWithPhotos] = useState(false);
+  const [cats, setCats] = useState<string[]>([]);
+  const [states, setStates] = useState<ElementState[]>([]);
+  const elements = useElementStore((s) => s.list);
+  const photos = usePhotoStore((s) => s.list);
+  const engine = usePkStore((s) => s.engine);
+  const pkA = road ? parsePkValue(pkFrom) : null;
+  const pkB = road ? parsePkValue(pkTo) : null;
+  const pkInvalid = !!road && ((!!pkFrom.trim() && pkA == null) || (!!pkTo.trim() && pkB == null));
+  const elementCats = useMemo(() => [...new Set(elements.filter((e) => !e.archivedAt).map((e) => e.category))].sort((a, b) => a.localeCompare(b, 'pt')), [elements]);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const filters: ReportFilters = { kinds, road: road || null, from: from || null, to: to || null };
-  const count = useMemo(() => filterMeasurements(list, filters).length, [list, kinds, road, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
-  const roads = useMemo(() => [...new Set(list.map((m) => m.road).filter((r): r is string => !!r))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true })), [list]);
+  const filters: ReportFilters = { kinds, road: road || null, from: from || null, to: to || null, pkFrom: pkA, pkTo: pkB, categories: cats, states };
+  const count = useMemo(() => filterMeasurements(list, filters).length, [list, kinds, road, from, to, pkA, pkB]); // eslint-disable-line react-hooks/exhaustive-deps
+  const roads = useMemo(
+    () => [...new Set([...list.map((m) => m.road), ...elements.map((e) => e.road)].filter((r): r is string => !!r).map((r) => r.toUpperCase()))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true })),
+    [list, elements],
+  );
+
+  /** E13: inventário, fotografias e progressiva (só quando pedidos). */
+  const extrasFor = (f: ReportFilters): ReportExtras => {
+    const ex: ReportExtras = {};
+    const ph = photos.filter((p) => !p.deletedAt);
+    if (withElements) {
+      ex.elements = elementRows(elements, f, ph);
+      ex.elementTotals = elementTotals(elements, f);
+    }
+    if (withPhotos) ex.photos = photoRows(ph, f, { measurements: new Map(list.map((m) => [m.id, m.name])), elements: new Map(elements.map((e) => [e.id, e.type])) });
+    if (f.road && f.pkFrom != null && f.pkTo != null) {
+      const calibrated = engine ? engine.routes.filter((r) => r.road.toUpperCase() === f.road!.toUpperCase()).map((r) => ({ pkMin: r.pkMin, pkMax: r.pkMax, quality: r.quality })) : [];
+      ex.progressive = buildProgressive({ road: f.road, from: f.pkFrom, to: f.pkTo }, list, withElements ? elements : [], calibrated);
+    }
+    return ex;
+  };
+
+  const downloadCsv = () => {
+    const meta: ReportMeta = { title: 'Medições', projectName: 'Projeto', generatedBy: '', generatedAt: new Date(), filters, appVersion: APP_VERSION };
+    const rep = buildReport(list, meta);
+    download(new TextEncoder().encode(measurementsCsv(rep.rows)), reportFileName(meta, 'pdf').replace(/^Relatorio_Projeto/, 'Medicoes').replace(/\.pdf$/, '.csv'), 'text/csv;charset=utf-8');
+    setMsg(`CSV gerado com ${rep.rows.length} medições.`);
+  };
 
   const generate = async (fmt: 'pdf' | 'xlsx') => {
     setBusy(fmt);
@@ -74,7 +120,7 @@ export default function ReportPanel() {
         filters,
         appVersion: APP_VERSION,
       };
-      const rep = buildReport(list, meta);
+      const rep = buildReport(list, meta, extrasFor(filters));
       if (fmt === 'xlsx') {
         const { buildXlsx } = await import('./xlsx');
         download(buildXlsx(rep), reportFileName(meta, 'xlsx'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -83,7 +129,8 @@ export default function ReportPanel() {
         const background = await backgroundFor(rep.rows.flatMap((r) => r.coords));
         download(buildPdf(rep, { background, backgroundAttribution: 'Eixos: Rede Rodoviária Nacional © Infraestruturas de Portugal (CC-BY)' }), reportFileName(meta, 'pdf'), 'application/pdf');
       }
-      setMsg(`Relatório ${fmt === 'pdf' ? 'PDF' : 'Excel'} gerado com ${rep.rows.length} medições.`);
+      const more = [rep.extras.elements ? `${rep.extras.elements.length} elementos` : null, rep.extras.photos ? `${rep.extras.photos.length} fotografias` : null, rep.extras.progressive ? 'progressiva' : null].filter(Boolean);
+      setMsg(`Relatório ${fmt === 'pdf' ? 'PDF' : 'Excel'} gerado com ${rep.rows.length} medições${more.length ? ` + ${more.join(', ')}` : ''}.`);
     } catch (e) {
       setMsg(`Não foi possível gerar o relatório: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -121,6 +168,20 @@ export default function ReportPanel() {
               ))}
             </select>
           </label>
+          {road && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-slate-400">
+                PK de
+                <input value={pkFrom} onChange={(e) => setPkFrom(e.target.value)} placeholder="ex.: 12+000" className="mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100" />
+              </label>
+              <label className="block text-slate-400">
+                até
+                <input value={pkTo} onChange={(e) => setPkTo(e.target.value)} placeholder="ex.: 14+500" className="mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100" />
+              </label>
+              {pkInvalid && <p className="col-span-2 text-red-300">PK inválido (ex.: 12+350).</p>}
+              {pkA != null && pkB != null && <p className="col-span-2 text-slate-500">Inclui a progressiva {road} PK {formatPk(Math.min(pkA, pkB))} a {formatPk(Math.max(pkA, pkB))}, com avisos de descontinuidade.</p>}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-slate-400">
               Criadas desde
@@ -131,13 +192,46 @@ export default function ReportPanel() {
               <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100" />
             </label>
           </div>
+          <fieldset className="space-y-1">
+            <legend className="mb-1 text-slate-400">Incluir também</legend>
+            <label className="flex items-center gap-1 text-slate-200">
+              <input type="checkbox" className="accent-sky-500" checked={withElements} onChange={(e) => setWithElements(e.target.checked)} /> Inventário de elementos
+            </label>
+            {withElements && (
+              <div className="ml-4 space-y-1">
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {elementCats.map((c) => (
+                    <label key={c} className="flex items-center gap-1 text-slate-300">
+                      <input type="checkbox" className="accent-sky-500" checked={cats.includes(c)} onChange={(e) => setCats((xs) => (e.target.checked ? [...xs, c] : xs.filter((x) => x !== c)))} />
+                      {c}
+                    </label>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {(Object.keys(STATE_LABEL) as ElementState[]).map((k) => (
+                    <label key={k} className="flex items-center gap-1 text-slate-300">
+                      <input type="checkbox" className="accent-sky-500" checked={states.includes(k)} onChange={(e) => setStates((xs) => (e.target.checked ? [...xs, k] : xs.filter((x) => x !== k)))} />
+                      {STATE_LABEL[k]}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-500">Nenhuma categoria/estado marcado = todos.</p>
+              </div>
+            )}
+            <label className="flex items-center gap-1 text-slate-200">
+              <input type="checkbox" className="accent-sky-500" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Fotografias (lista, sem imagens)
+            </label>
+          </fieldset>
           <p className="text-slate-400">{count} medições do projeto ativo incluídas.</p>
-          <div className="flex gap-2">
-            <button disabled={!!busy || count === 0} onClick={() => void generate('pdf')} className="rounded bg-sky-700 px-2.5 py-1 text-white hover:bg-sky-600 disabled:opacity-40">
+          <div className="flex flex-wrap gap-2">
+            <button disabled={!!busy || pkInvalid || (count === 0 && !withElements && !withPhotos)} onClick={() => void generate('pdf')} className="rounded bg-sky-700 px-2.5 py-1 text-white hover:bg-sky-600 disabled:opacity-40">
               {busy === 'pdf' ? 'A gerar…' : 'Descarregar PDF'}
             </button>
-            <button disabled={!!busy || count === 0} onClick={() => void generate('xlsx')} className="rounded bg-emerald-700 px-2.5 py-1 text-white hover:bg-emerald-600 disabled:opacity-40">
+            <button disabled={!!busy || pkInvalid || (count === 0 && !withElements && !withPhotos)} onClick={() => void generate('xlsx')} className="rounded bg-emerald-700 px-2.5 py-1 text-white hover:bg-emerald-600 disabled:opacity-40">
               {busy === 'xlsx' ? 'A gerar…' : 'Descarregar Excel'}
+            </button>
+            <button disabled={!!busy || count === 0 || pkInvalid} onClick={downloadCsv} className="rounded border border-slate-600 px-2.5 py-1 text-slate-100 hover:bg-slate-700 disabled:opacity-40">
+              CSV
             </button>
           </div>
           {msg && <p className="text-slate-300">{msg}</p>}

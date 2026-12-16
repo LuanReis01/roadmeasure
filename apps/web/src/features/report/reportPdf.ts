@@ -4,7 +4,8 @@
  * sem imagens de servidores de mapas), tabela das medições com total e notas de método.
  * Cada página tem rodapé com projeto, data, autor e "página i de N".
  */
-import type { LonLat } from '@roadmeasure/geo';
+import { formatPk, type LonLat } from '@roadmeasure/geo';
+import { STATE_LABEL } from '../elements/catalog';
 import { splitAtBreaks } from '../../map/measureLayer';
 import { A4, PdfDoc, fit, wrap, type RGB } from './pdfDoc';
 import { describeFilters, fmtDate, fmtNum, fmtQty, type GroupTotal, type Report, type ReportRow, type Totals } from './reportModel';
@@ -233,6 +234,99 @@ function measureTable(w: Writer, rows: ReportRow[], totals: Totals) {
   w.y += 20;
 }
 
+interface Col {
+  h: string;
+  w: number;
+  align?: 'left' | 'right';
+}
+
+/** Tabela simples (E13): uma linha principal e, opcionalmente, uma linha de detalhe em cinzento. */
+function listTable(w: Writer, cols: Col[], rows: { vals: string[]; detail?: string }[], empty: string) {
+  if (!rows.length) {
+    w.doc.text(M, w.y + 10, empty, { size: 9, color: GREY });
+    w.y += 20;
+    return;
+  }
+  const head = () => {
+    w.doc.rect(M, w.y, W, 15, { fill: LIGHT });
+    let x = M;
+    for (const c of cols) {
+      w.doc.text(c.align === 'right' ? x + c.w - 4 : x + 4, w.y + 10.5, c.h, { size: 8, bold: true, align: c.align ?? 'left' });
+      x += c.w;
+    }
+    w.y += 15;
+  };
+  head();
+  rows.forEach((r, i) => {
+    const lines = r.detail ? wrap(r.detail, W - 30, 7).slice(0, 2) : [];
+    const h = 13 + lines.length * 9 + 3;
+    if (w.ensure(h)) head();
+    if (i % 2 === 1) w.doc.rect(M, w.y, W, h, { fill: [0.97, 0.975, 0.98] });
+    let x = M;
+    cols.forEach((c, j) => {
+      w.doc.text(c.align === 'right' ? x + c.w - 4 : x + 4, w.y + 10, fit(r.vals[j] ?? '', c.w - 8, 8.5, false), { size: 8.5, align: c.align ?? 'left' });
+      x += c.w;
+    });
+    lines.forEach((l, k) => w.doc.text(M + 26, w.y + 20 + k * 9, l, { size: 7, color: GREY }));
+    w.y += h;
+  });
+  w.y += 6;
+}
+
+function bullets(w: Writer, items: string[], color: RGB = [0.2, 0.22, 0.26]) {
+  for (const t of items)
+    for (const [i, l] of wrap(t, W - 12, 8).entries()) {
+      w.ensure(11);
+      if (i === 0) w.doc.text(M, w.y + 8, '•', { size: 8, color: GREY });
+      w.doc.text(M + 10, w.y + 8, l, { size: 8, color });
+      w.y += 11;
+    }
+}
+
+/** Secções E13: progressiva, inventário e fotografias (só quando pedidas). */
+function extraSections(w: Writer, rep: Report) {
+  const ex = rep.extras;
+  if (ex.progressive) {
+    const p = ex.progressive;
+    w.heading(`Progressiva ${p.road} — PK ${formatPk(p.from)} a ${formatPk(p.to)} (cobertura por medições ${Math.round(p.coverage * 100)} %)`);
+    if (p.warnings.length) bullets(w, p.warnings, [0.55, 0.3, 0.02]);
+    listTable(
+      w,
+      [{ h: 'PK', w: 92 }, { h: 'Tipo', w: 52 }, { h: 'Designação', w: 150 }, { h: 'Detalhe', w: 140 }, { h: 'Quantidade', w: W - 434, align: 'right' }],
+      p.items.map((i) => ({
+        vals: [i.pkA === i.pkB ? formatPk(i.pkA) : `${formatPk(i.pkA)}–${formatPk(i.pkB)}`, i.kind === 'medicao' ? 'Medição' : 'Elemento', i.label, i.detail, i.quantity],
+        detail: [`PK ${i.pkNote}`, ...i.warnings].join(' · '),
+      })),
+      'Sem itens no intervalo.',
+    );
+  }
+  if (ex.elements) {
+    w.heading(`Inventário de elementos (${ex.elements.length})`);
+    if (ex.elementTotals?.length) bullets(w, ex.elementTotals.map((t) => `${t.category}: ${t.count} (${Object.entries(t.byState).map(([k, n]) => `${STATE_LABEL[k as keyof typeof STATE_LABEL]} ${n}`).join(', ')})`));
+    listTable(
+      w,
+      [{ h: 'Nº', w: 24, align: 'right' }, { h: 'Categoria / tipo', w: 170 }, { h: 'Estrada / PK', w: 110 }, { h: 'Estado', w: 70 }, { h: 'Criado', w: W - 374 }],
+      ex.elements.map((e) => ({
+        vals: [String(e.n), `${e.category} · ${e.type}`, e.road ? `${e.road}${e.pk ? ` ${e.pk}` : ''}` : '—', e.state, fmtDate(e.createdAt).slice(0, 10)],
+        detail: [`${e.author} · rev. ${e.rev}`, e.geom, e.position, e.pkNote ? `PK ${e.pkNote}` : null, e.sentido ? `sentido ${e.sentido}` : null, e.photos ? `${e.photos} fotografia(s)` : null, e.notes ? `Obs.: ${e.notes}` : null].filter(Boolean).join(' · '),
+      })),
+      'Sem elementos para a seleção indicada.',
+    );
+  }
+  if (ex.photos) {
+    w.heading(`Fotografias (${ex.photos.length})`);
+    listTable(
+      w,
+      [{ h: 'Nº', w: 24, align: 'right' }, { h: 'Ficheiro', w: 150 }, { h: 'Hora', w: 80 }, { h: 'Estrada / PK (estimado)', w: W - 254 }],
+      ex.photos.map((p) => ({
+        vals: [String(p.n), p.fileName, fmtDate(p.takenAt), p.place || '—'],
+        detail: [p.position, p.linkedTo ? `ligada a ${p.linkedTo}` : null, p.note ? `Nota: ${p.note}` : null, `SHA-256 ${p.sha256.slice(0, 16)}…`].filter(Boolean).join(' · '),
+      })),
+      'Sem fotografias para a seleção indicada.',
+    );
+  }
+}
+
 export function buildPdf(rep: Report, extras: PdfExtras = {}): Uint8Array {
   const w = new Writer(rep);
   const m = rep.meta;
@@ -267,6 +361,7 @@ export function buildPdf(rep: Report, extras: PdfExtras = {}): Uint8Array {
   }
   w.heading(`Medições (${rep.rows.length})`);
   measureTable(w, rep.rows, rep.totals);
+  extraSections(w, rep);
   w.heading('Notas');
   for (const t of rep.notes) {
     for (const [i, l] of wrap(t, W - 12, 8).entries()) {
