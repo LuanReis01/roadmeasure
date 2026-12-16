@@ -588,3 +588,5 @@ Resultado: 370 testes, `tsc` sem erros, compilação OK. Separador verificado a 
 **Bloqueio (utilizador):** aplicar `db/migrations/0008_fotografias.sql` no Supabase (GUIA §0.7), depois da 0007.
 
 **Correção da documentação:** os passos para aplicar as migrações 0006 (E5) e 0007 (E8) não tinham entrado no GUIA. As substituições de texto desses commits não encontraram o sítio e falharam sem aviso. Foram acrescentados agora como GUIA §0.5 (0006), §0.6 (0007) e §0.7 (0008), e as mensagens da aplicação e este documento passaram a apontar para esses números.
+
+**Correção (teste intermitente da E4):** a publicação do commit da E8 falhou nos testes automáticos do GitHub, e o site ficou na versão anterior até à E7. Na E4, duas edições de pontos feitas no mesmo milissegundo ficavam com a mesma hora, e a ordem do histórico dependia do identificador aleatório. O defeito era real e não só do teste: num telemóvel rápido, o histórico podia aparecer fora de ordem. As edições passaram a ter uma hora estritamente crescente neste aparelho (`editTime`), com um teste novo (371 testes).

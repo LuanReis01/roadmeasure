@@ -266,8 +266,18 @@ async function patchPoint(trackId: string, seq: number, patch: Partial<TrackPoin
   await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, seq]).modify(patch);
 }
 
+/**
+ * Hora das edições, estritamente crescente neste aparelho: duas edições no mesmo milissegundo
+ * ficariam com a mesma hora e a ordem do histórico passaria a depender do identificador aleatório.
+ */
+let lastEditMs = 0;
+export function editTime(now = Date.now()): string {
+  lastEditMs = Math.max(now, lastEditMs + 1);
+  return new Date(lastEditMs).toISOString();
+}
+
 async function logEdit(e: Omit<TrackEditRow, 'id' | 'at' | 'user' | 'deviceId'>) {
-  await measureDb.trackEdits.add({ id: crypto.randomUUID(), at: new Date().toISOString(), user: userName() || '—', deviceId: deviceId(), ...e });
+  await measureDb.trackEdits.add({ id: crypto.randomUUID(), at: editTime(), user: userName() || '—', deviceId: deviceId(), ...e });
 }
 
 /** Altera um ponto e regista a edição (numa só transação: nunca fica uma sem a outra). */

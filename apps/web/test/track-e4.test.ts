@@ -180,3 +180,13 @@ describe('E4: migração Dexie v2 → v3 (e v4)', () => {
     v3.close();
   });
 });
+
+describe('E4: ordem do histórico', () => {
+  it('edições no mesmo milissegundo ficam com horas estritamente crescentes (ordem estável)', async () => {
+    const { editTime } = await import('../src/features/track/trackDb');
+    const a = editTime(Date.parse('2030-01-01T00:00:00Z'));
+    const b = editTime(Date.parse('2030-01-01T00:00:00Z'));
+    const c = editTime(Date.parse('2029-12-31T00:00:00Z')); // relógio atrasado: continua a crescer
+    expect(a < b && b < c).toBe(true);
+  });
+});
