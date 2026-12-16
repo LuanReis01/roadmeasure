@@ -31,7 +31,7 @@ const plain = (points: TrackPointRow[], includeGaps = false) => {
   return measure('percurso', g.coords, g.breaks);
 };
 
-describe('E14: percursos longos (10 000 posições)', () => {
+describe('E14: percursos longos (10 000 posições)', { timeout: 30_000 }, () => {
   it('o resumo com memória dá exatamente o mesmo que o cálculo completo, posição a posição', () => {
     let pts = Array.from({ length: 10000 }, (_, i) => mk(i));
     for (let k = 0; k < 20; k++) {

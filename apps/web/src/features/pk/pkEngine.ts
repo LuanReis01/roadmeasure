@@ -16,6 +16,7 @@ import {
   type CalibQuality,
   type CalibRun,
   type LonLat,
+  type ObservedRef,
   type NearestHit,
   type PkQuality,
   type PkResult,
@@ -26,7 +27,7 @@ import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import type { PkAxisRow, PkDataset, PkMarkerRow } from './db';
 import type { RrnData, RrnProps } from './rrnData';
 import { toObserved, type PkReference } from './refsModel';
-import { OSM_SOURCE_ID, OSM_SOURCE_NAME, mergeObservedIntoOsm, osmToRefs, type OsmPkData } from './osmPk';
+import { OSM_CALIB_OPTS, OSM_SOURCE_ID, OSM_SOURCE_NAME, mergeObservedIntoOsm, osmToRefs, type OsmPkData } from './osmPk';
 
 /** Prioridade quando há várias fontes no mesmo local. */
 /** Distância máxima (m) entre faixas de rodagem separadas da mesma estrada. */
@@ -93,6 +94,34 @@ export interface BuildReport {
   } | null;
 }
 
+/** Referências usadas na calibração OSM: marcos OSM + referências observadas válidas (que os substituem). */
+export function osmCalibInput(refCalib: RefCalibration, refs: PkReference[], osm: OsmPkData) {
+  const badRefs = new Set(refCalib.issues.filter((i) => i.severity === 'erro').map((i) => i.refId));
+  const observed = refs.filter((r) => !badRefs.has(r.id)).map(toObserved);
+  return mergeObservedIntoOsm(osmToRefs(osm), observed);
+}
+
+/** Calibração das referências observadas (rápida: poucas referências). */
+export const observedCalib = (rrn: Pick<RrnData, 'roadLines'>, refs: PkReference[]) =>
+  calibrateReferences(rrn.roadLines, refs.map(toObserved), { sourceName: 'Referências observadas (IPKm)' });
+
+/**
+ * E14: chave das referências da calibração OSM — um resultado calculado à parte (Web Worker) só é
+ * usado se tiver sido calculado exatamente com estas referências.
+ */
+export function osmCalibKey(refs: ObservedRef[]): string {
+  let h = 2166136261;
+  const s = JSON.stringify(refs);
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return `${refs.length}:${(h >>> 0).toString(36)}:${s.length}`;
+}
+
+/** Resultado da calibração OSM calculado fora do processo principal. */
+export interface OsmCalibPre {
+  key: string;
+  calib: RefCalibration;
+}
+
 type RouteMeta = { run: CalibRun | null; source: 'refs' | 'osm' | 'import' };
 
 export class PkEngine {
@@ -125,6 +154,7 @@ export class PkEngine {
     axes: PkAxisRow[],
     refs: PkReference[] = [],
     osm: OsmPkData | null = null,
+    pre: OsmCalibPre | null = null,
   ): { engine: PkEngine; report: BuildReport } {
     const routes: CalibratedRoute[] = [];
     const runs: RouteMeta[] = [];
@@ -132,7 +162,7 @@ export class PkEngine {
     let used = 0;
 
     // 1) referências observadas (base própria)
-    const refCalib = calibrateReferences(rrn.roadLines, refs.map(toObserved), { sourceName: 'Referências observadas (IPKm)' });
+    const refCalib = observedCalib(rrn, refs);
     for (const run of refCalib.runs) {
       routes.push(run.route);
       runs.push({ run, source: 'refs' });
@@ -145,10 +175,8 @@ export class PkEngine {
     //    válidas entram também aqui e substituem os marcos OSM próximos (atualização manual).
     let osmReport: BuildReport['osm'] = null;
     if (osm) {
-      const badRefs = new Set(refCalib.issues.filter((i) => i.severity === 'erro').map((i) => i.refId));
-      const observed = refs.filter((r) => !badRefs.has(r.id)).map(toObserved);
-      const merged = mergeObservedIntoOsm(osmToRefs(osm), observed);
-      const osmCalib = calibrateReferences(rrn.roadLines, merged.refs, { sourceName: OSM_SOURCE_NAME, quality: 'nao-oficial', sourceId: OSM_SOURCE_ID });
+      const merged = osmCalibInput(refCalib, refs, osm);
+      const osmCalib = pre && pre.key === osmCalibKey(merged.refs) ? pre.calib : calibrateReferences(rrn.roadLines, merged.refs, OSM_CALIB_OPTS);
       for (const run of osmCalib.runs) {
         routes.push(run.route);
         runs.push({ run, source: 'osm' });

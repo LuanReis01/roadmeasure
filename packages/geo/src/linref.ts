@@ -27,9 +27,15 @@ export class Route {
   readonly cum: number[];
   readonly length: number;
 
-  constructor(coords: LonLat[]) {
+  /** `cum` (opcional): comprimentos acumulados já calculados (p. ex. num Web Worker). */
+  constructor(coords: LonLat[], cum?: number[]) {
     if (coords.length < 2) throw new Error('Um eixo precisa de pelo menos 2 vértices');
     this.coords = coords;
+    if (cum && cum.length === coords.length) {
+      this.cum = cum;
+      this.length = cum[cum.length - 1];
+      return;
+    }
     this.cum = [0];
     for (let i = 1; i < coords.length; i++) this.cum.push(this.cum[i - 1] + geodesicDistance(coords[i - 1], coords[i]));
     this.length = this.cum[this.cum.length - 1];

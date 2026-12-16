@@ -4,6 +4,7 @@
  */
 import { SegmentIndex, type LonLat } from '@roadmeasure/geo';
 import { RRN_URL } from '../../map/rrnLayer';
+import { isCalibLine } from './roadLines';
 
 export interface RrnProps {
   ref: string;
@@ -37,7 +38,7 @@ export function loadRrnData(): Promise<RrnData> {
       for (const coords of parts) {
         if (coords.length < 2) continue;
         lines.push({ coords, props: f.properties });
-        if (f.properties.ref && f.properties.cls !== 'RAMO') {
+        if (isCalibLine(f.properties)) {
           const arr = roadLines.get(f.properties.ref) ?? [];
           arr.push(coords);
           roadLines.set(f.properties.ref, arr);

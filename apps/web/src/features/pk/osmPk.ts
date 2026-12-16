@@ -8,6 +8,8 @@ import type { ObservedRef } from '@roadmeasure/geo';
 export const OSM_PK_URL = `${import.meta.env.BASE_URL}data/osm-pk.json`;
 export const OSM_SOURCE_ID = 'osm';
 export const OSM_SOURCE_NAME = 'OpenStreetMap — marcos quilométricos (não oficial)';
+/** Opções da calibração dos marcos OSM (processo principal e Web Worker). */
+export const OSM_CALIB_OPTS = { sourceName: OSM_SOURCE_NAME, quality: 'nao-oficial' as const, sourceId: OSM_SOURCE_ID };
 export const OSM_ATTRIBUTION = 'Marcos PK © contribuidores OpenStreetMap (ODbL)';
 
 export interface OsmPkData {

@@ -43,7 +43,7 @@ const GPS_LABEL: Record<string, string> = { off: 'desligado', requesting: 'a ped
 export const fmtBytes = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : b >= 1e3 ? `${Math.round(b / 1e3)} kB` : `${b} B`).replace('.', ',');
 
 /** Linhas "rótulo: valor" (também usadas no texto copiado para o apoio). */
-export function techLines(c: LocalCounts | null, pk: { status: string; routes: number | null; buildMs: number | null; osmKm: number | null }, gps: { status: string; acc: number | null; ageS: number | null }, dev: { cores: number | null; memoryGb: number | null; online: boolean; ua: string }): [string, string][] {
+export function techLines(c: LocalCounts | null, pk: { status: string; routes: number | null; buildMs: number | null; bgMs?: number | null; osmKm: number | null }, gps: { status: string; acc: number | null; ageS: number | null }, dev: { cores: number | null; memoryGb: number | null; online: boolean; ua: string }): [string, string][] {
   const lines: [string, string][] = [['Aplicação', `RoadMeasure ${APP_VERSION}`]];
   if (c) {
     lines.push(['Medições', String(c.measurements)]);
@@ -54,7 +54,7 @@ export function techLines(c: LocalCounts | null, pk: { status: string; routes: n
   }
   lines.push([
     'Motor PK',
-    pk.status === 'ready' ? `${pk.routes ?? 0} eixos calibrados${pk.osmKm != null ? ` (OSM ${Math.round(pk.osmKm)} km)` : ''}${pk.buildMs != null ? ` · construído em ${(pk.buildMs / 1000).toFixed(1).replace('.', ',')} s` : ''}` : pk.status,
+    pk.status === 'ready' ? `${pk.routes ?? 0} eixos calibrados${pk.osmKm != null ? ` (OSM ${Math.round(pk.osmKm)} km)` : ''}${pk.buildMs != null ? ` · construído em ${(pk.buildMs / 1000).toFixed(1).replace('.', ',')} s` : ''}${pk.bgMs != null ? ` (+ ${(pk.bgMs / 1000).toFixed(1).replace('.', ',')} s em segundo plano)` : ''}` : pk.status,
   ]);
   const gs = GPS_LABEL[gps.status] ?? gps.status;
   lines.push(['GPS', gps.acc != null ? `${gs} · precisão declarada ±${Math.round(gps.acc)} m · há ${gps.ageS ?? '?'} s` : gs]);
@@ -70,7 +70,8 @@ export default function TechDetails() {
   const pkStatus = usePkStore((s) => s.status);
   const report = usePkStore((s) => s.report);
   const buildMs = usePkStore((s) => s.buildMs);
-  const pk = { status: pkStatus, routes: report?.routes ?? null, buildMs, osmKm: report?.osm?.km ?? null };
+  const bgMs = usePkStore((s) => s.bgMs);
+  const pk = { status: pkStatus, routes: report?.routes ?? null, buildMs, bgMs, osmKm: report?.osm?.km ?? null };
   const gpsStatus = useGpsStore((s) => s.status);
   const fix = useGpsStore((s) => s.fix);
   const nav = navigator as Navigator & { deviceMemory?: number };

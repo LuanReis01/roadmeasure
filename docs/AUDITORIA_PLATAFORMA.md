@@ -336,9 +336,9 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
 | E13 | 75 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. **Falta:** imagens das fotografias no PDF, histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
 | E11 | 75 % | Ajuste do percurso à rede (map matching, HMM/Viterbi) como geometria **derivada**: calculada a pedido na revisão do percurso, em segundo plano (Web Worker); azul tracejado no mapa; camada "ajustada" na exportação, ao lado das recebidas/filtrada/final; cada parte entre pausas/lacunas é ajustada à parte; na dúvida não ajusta (sem estrada por perto, sem caminho plausível, outra estrada quase tão provável, troço curto), com o motivo. Nunca altera as posições nem a medição. Verificado com a rede real (A34, EN270, ER225, IP8: 95–100 % ajustado, 3–6 m do eixo). **Falta:** ver o bloco com um percurso real gravado (D2) e afinar os limiares com percursos de referência (E15). |
-| E14 | 55 % | Percursos longos: o resumo do percurso (10 000 posições) passou de ≈ 35 ms por posição (2 cálculos completos) para ≈ 8 ms (memória por estado e por segmento, resultado idêntico, testado). Inventários grandes: lista do inventário e da progressiva desenhadas aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas): versão, dados no aparelho, por enviar, motor PK (eixos e tempo de construção), GPS (precisão declarada), aparelho; copiar para o apoio. **Falta:** motor PK fora do processo principal — medido: a calibração dos marcos OSM demora ≈ 1 s num computador rápido (várias vezes mais num telemóvel), ao arrancar e quando mudam referências/conjuntos; a solução é calculá-la num Web Worker ou pré-calculá-la no ficheiro estático (alteração ao motor, a fazer à parte); e medições em telemóvel real (D2). |
+| E14 | 75 % | Percursos longos: resumo do percurso (10 000 posições) de ≈ 35 ms para ≈ 8 ms por posição (resultado idêntico, testado). Listas grandes do inventário e da progressiva aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas). **Motor PK fora do processo principal:** a calibração dos marcos OSM (≈ 1,3 s num computador, mais num telemóvel) corre num Web Worker; o processo principal passou de ≈ 1,1 s para ≈ 0 s, com resultado idêntico (testado com a rede e os marcos reais). **Falta:** medições num telemóvel real (D2). |
 
-- **Plano de evolução:** ≈ 70 % (≈ 14 de ≈ 20 sessões, sem a E6; a E12 está à espera de D5 e a E15 depende do utilizador).
+- **Plano de evolução:** ≈ 72 % (≈ 14,5 de ≈ 20 sessões, sem a E6; a E12 está à espera de D5 e a E15 depende do utilizador).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -860,6 +860,26 @@ A distância média ao eixo ficou entre 3 e 6 m, e o comprimento ajustado ficou 
 
 O teste que comparava tempos foi retirado para não haver falhas intermitentes no CI; os números ficam aqui. Resultado: 417 testes, `tsc` sem erros (web e geo), compilação OK. "Detalhes técnicos" verificado a 320 px, sem sair da largura.
 
-**Falta:**
-- tirar o motor PK do processo principal: calibrar o OSM num Web Worker ou pré-calcular no ficheiro estático. Mexe no motor PK, por isso fica como etapa à parte, com testes de equivalência;
-- medir num telemóvel real (D2).
+**Falta:** medir num telemóvel real (D2). O motor PK saiu do processo principal a seguir (§5.20).
+
+### 5.20 Registo — E14, motor PK fora do processo principal (2026-12-16)
+
+**Problema medido:** ao arrancar, e sempre que mudam referências ou conjuntos PK, `PkEngine.build` calibrava os 1 624 marcos OSM no processo principal, durante ≈ 1 s num computador de 16 núcleos (vários segundos num telemóvel). Nesse tempo a interface ficava parada. O custo está na projeção e na validação dos marcos por estrada (`calibrateReferences`); os eixos, por si, custam ≈ 160 ms.
+
+**Solução**, sem mudar o algoritmo do motor PK:
+- **Web Worker** `osmCalibWorker.ts`: carrega a rede (o mesmo ficheiro, já em cache) e corre a **mesma** `calibrateReferences` com as mesmas opções (`OSM_CALIB_OPTS`). As linhas de calibração vêm de `roadLinesOf`, partilhado com o carregamento do processo principal (`isCalibLine`).
+- **Resultado transferível** (`osmCalibData.ts`): coordenadas e comprimentos acumulados em `Float64Array` transferidos, sem cópia. É reconstruído sem recalcular, porque `Route` aceita agora os comprimentos já calculados.
+- **Chave de validação** (`osmCalibKey`): o motor só usa o resultado se tiver sido calculado exatamente com as mesmas referências (marcos OSM mais referências observadas válidas). Caso contrário, recalcula como antes.
+- **Recurso:** sem Worker, ou se o Worker falhar, o cálculo é feito no processo principal, como antes. O último resultado fica em memória e é reutilizado enquanto as referências não mudarem; ligar ou desligar conjuntos importados não repete a calibração.
+- **Detalhes técnicos:** mostram os dois tempos, por exemplo "construído em 0,0 s (+ 1,3 s em segundo plano)".
+
+**Verificação no navegador:** os mesmos 90 eixos calibrados e 1 436 km de OSM de antes. No processo principal, a construção passou de ≈ 1,1 s para ≈ 0 s.
+
+**Testes:** +5 (`pk-osm-worker.test.ts`, com a rede e os marcos **reais** de 6 estradas, incluindo faixas separadas):
+- a calibração reconstruída (depois de `structuredClone`) é igual à direta: eixos, comprimentos, pontos de calibração, troços, cobertura e problemas;
+- o motor com o pré-cálculo responde exatamente como o motor calculado no processo principal: `identify` em mais de 100 pontos, `findPk`, marcas de PK e relatório, com e sem referência observada;
+- um pré-cálculo feito com outras referências é ignorado;
+- a chave muda com qualquer alteração;
+- linhas de calibração.
+
+Os testes pesados (aqui e na E14) têm limite explícito de 30 s, porque com a bateria toda em paralelo passavam dos 5 s por omissão. Resultado: 422 testes (duas execuções completas), `tsc` sem erros (web e geo), compilação OK (worker com 177 kB, 63 kB comprimido, carregado só quando é preciso).
