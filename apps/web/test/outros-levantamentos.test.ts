@@ -71,3 +71,47 @@ describe('outros levantamentos — base local', () => {
     expect(st().data.features).toHaveLength(0);
   });
 });
+
+describe('outros levantamentos — percursos sem medição', () => {
+  const pt = (trackId: string, seq: number, lon: number, extra: Record<string, unknown> = {}) => ({ trackId, seq, lon, lat: 40.2, status: 'ok' as const, excluded: null, gap: false, ...extra });
+  it('só percursos sem medição e não descartados; pontos excluídos/rejeitados fora; partidos nas lacunas', async () => {
+    const { openTrackFeatures } = await import('../src/features/surveys/otherSurveys');
+    const tracks = [
+      { id: 't1', projectId: 'B', name: 'Percurso 1', status: 'pausado' as const, measurementId: null, startedAt: '2026-12-16T09:00:00Z' },
+      { id: 't2', projectId: 'B', name: 'Percurso 2', status: 'terminado' as const, measurementId: 'm9', startedAt: '' },
+      { id: 't3', projectId: 'B', name: 'Percurso 3', status: 'descartado' as const, measurementId: null, startedAt: '' },
+      { id: 't4', projectId: 'A', name: 'Ativo', status: 'gravando' as const, measurementId: null, startedAt: '' },
+    ];
+    const points = [
+      pt('t1', 3, -8.41, { gap: true }),
+      pt('t1', 0, -8.43),
+      pt('t1', 1, -8.425, { excluded: true }),
+      pt('t1', 2, -8.42),
+      pt('t1', 4, -8.405, { status: 'rejeitado' }),
+      pt('t1', 5, -8.4, { status: 'rejeitado', excluded: false }),
+      pt('t2', 0, -8.43), pt('t2', 1, -8.42), pt('t3', 0, -8.43), pt('t3', 1, -8.42), pt('t4', 0, -8.43), pt('t4', 1, -8.42),
+    ];
+    const f = openTrackFeatures(projects, tracks, points, 'A');
+    expect(f).toHaveLength(2);
+    expect(f.map((x) => (x.geometry as { coordinates: number[][] }).coordinates.map((c) => c[0]))).toEqual([
+      [-8.43, -8.42],
+      [-8.41, -8.4],
+    ]);
+    expect(f[0].properties).toMatchObject({ kind: 'percurso', survey: 'Lote B', title: 'Percurso 1', detail: 'Percurso · em pausa · 16/12/2026' });
+  });
+});
+
+describe('outros levantamentos — percursos na base local', () => {
+  it('lê os pontos de um percurso em curso de outro levantamento', async () => {
+    await measureDb.projects.put({ id: 'lev-percurso', name: 'Com percurso', createdAt: '2026-12-16' });
+    await measureDb.tracks.put({ id: 'trk-outro', projectId: 'lev-percurso', name: 'Ida', status: 'gravando', measurementId: null, startedAt: '2026-12-16T09:00:00Z' } as never);
+    await measureDb.trackPoints.bulkAdd([0, 1, 2].map((i) => ({ trackId: 'trk-outro', seq: i, lon: -8.43 + i * 0.001, lat: 40.2, status: 'ok', excluded: null, gap: false, part: 0, manual: null, orig: null }) as never));
+    const st = useOtherSurveys.getState;
+    st().setVisible(true);
+    await st().load();
+    const f = st().data.features.find((x) => x.properties?.title === 'Ida');
+    expect(f?.properties).toMatchObject({ kind: 'percurso', survey: 'Com percurso' });
+    expect((f!.geometry as { coordinates: number[][] }).coordinates).toHaveLength(3);
+    st().setVisible(false);
+  });
+});

@@ -8,7 +8,7 @@ export default function OtherSurveysControl() {
     <div>
       <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Outros levantamentos</h3>
       <label className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-800">
-        <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Medições e fotografias dos outros levantamentos
+        <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /> Medições, percursos e fotografias dos outros levantamentos
       </label>
       <p className="px-2 text-xs text-slate-400">
         {visible

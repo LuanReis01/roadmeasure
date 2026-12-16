@@ -8,7 +8,7 @@
 import { create } from 'zustand';
 import type { Feature, FeatureCollection } from 'geojson';
 import { openRing, type LonLat } from '@roadmeasure/geo';
-import { measureDb, quantities, type LocalProject, type Measurement, type PhotoRow } from '../measure/db';
+import { measureDb, quantities, type LocalProject, type Measurement, type PhotoRow, type TrackPointRow, type TrackRow } from '../measure/db';
 import { activeProjectId } from '../measure/projects';
 import { KIND_LABEL } from '../report/reportModel';
 
@@ -67,6 +67,40 @@ export function otherSurveyFeatures(
   return { type: 'FeatureCollection', features };
 }
 
+const TRACK_STATE: Partial<Record<TrackRow['status'], string>> = { gravando: 'a gravar', pausado: 'em pausa', terminado: 'terminado sem medição' };
+
+/** Percurso sem medição: o que ainda não tem uma medição associada e não foi descartado. */
+export const isOpenTrack = (t: Pick<TrackRow, 'status' | 'measurementId'>) => t.status !== 'descartado' && !t.measurementId;
+
+/**
+ * Percursos ainda sem medição dos outros levantamentos: só as posições aceites pelo filtro ou
+ * incluídas à mão, partidas nas lacunas de sinal (sem ligar a linha reta de uma lacuna).
+ */
+export function openTrackFeatures(
+  projects: Pick<LocalProject, 'id' | 'name' | 'deletedAt'>[],
+  tracks: Pick<TrackRow, 'id' | 'projectId' | 'name' | 'status' | 'measurementId' | 'startedAt'>[],
+  points: Pick<TrackPointRow, 'trackId' | 'seq' | 'lon' | 'lat' | 'status' | 'excluded' | 'gap'>[],
+  activeId: string,
+): Feature[] {
+  const names = new Map(projects.filter((p) => !p.deletedAt && p.id !== activeId).map((p) => [p.id, p.name]));
+  const byTrack = new Map<string, typeof points>();
+  for (const p of points) (byTrack.get(p.trackId) ?? byTrack.set(p.trackId, []).get(p.trackId)!).push(p);
+  const out: Feature[] = [];
+  for (const t of tracks) {
+    const survey = names.get(t.projectId);
+    if (!survey || !isOpenTrack(t)) continue;
+    const pts = (byTrack.get(t.id) ?? []).filter((p) => p.excluded === false || (p.excluded !== true && p.status === 'ok')).sort((a, b) => a.seq - b.seq);
+    const parts: LonLat[][] = [[]];
+    for (const p of pts) {
+      if (p.gap && parts[parts.length - 1].length) parts.push([]);
+      parts[parts.length - 1].push([p.lon, p.lat]);
+    }
+    const props = { kind: 'percurso', survey, title: t.name, detail: ['Percurso', TRACK_STATE[t.status] ?? t.status, fmtDay(t.startedAt)].filter(Boolean).join(' · ') };
+    for (const part of parts) if (part.length >= 2) out.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: part } });
+  }
+  return out;
+}
+
 const PREF = 'roadmeasure.otherSurveys.v1';
 const loadPref = () => {
   try {
@@ -111,6 +145,11 @@ export const useOtherSurveys = create<OtherSurveysState>((set, get) => ({
       ? await Promise.all([measureDb.measurements.where('projectId').anyOf(ids).toArray(), measureDb.photos.where('projectId').anyOf(ids).toArray()])
       : [[], []];
     const data = otherSurveyFeatures(projects, measurements, photos, active);
+    const tracks = ids.length ? (await measureDb.tracks.filter((t) => ids.includes(t.projectId) && isOpenTrack(t)).toArray()) : [];
+    if (tracks.length) {
+      const points = (await Promise.all(tracks.map((t) => measureDb.trackPoints.where('[trackId+seq]').between([t.id, -Infinity], [t.id, Infinity]).toArray()))).flat();
+      data.features.push(...openTrackFeatures(projects, tracks, points, active));
+    }
     set({ data, surveys: new Set(data.features.map((f) => f.properties?.survey)).size });
   },
 }));
