@@ -15,6 +15,8 @@ import { useElementStore } from './elementStore';
 const btn = 'rounded border border-slate-600 px-2 py-1 text-xs hover:bg-slate-700 disabled:opacity-50';
 const field = 'w-full rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-xs';
 const label = 'block text-xs text-slate-400';
+/** E14: elementos desenhados de cada vez na lista. */
+export const LIST_STEP = 200;
 const fmtTime = (iso: string) => new Date(iso).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
 
 export function pkText(e: Pick<ElementRow, 'road' | 'pk' | 'pkEnd' | 'pkSource'>): string {
@@ -41,6 +43,9 @@ export default function ElementsPanel() {
   const [cat, setCat] = useState('');
   const [st, setSt] = useState('');
   const [archived, setArchived] = useState(false);
+  // E14: inventários grandes — desenhar a lista aos bocados
+  const [limit, setLimit] = useState(LIST_STEP);
+  useEffect(() => setLimit(LIST_STEP), [q, cat, st, archived, activeProject]);
 
   useEffect(() => {
     void load();
@@ -105,7 +110,7 @@ export default function ElementsPanel() {
         {shown.length} de {list.filter((e) => !e.archivedAt).length} elemento(s) ativos{useElementStore.getState().allSurveys ? ' (todos os levantamentos — ver Camadas)' : ''}
       </p>
       <ul className="space-y-1">
-        {shown.map((e) => (
+        {shown.slice(0, limit).map((e) => (
           <li key={e.id}>
             <button className="flex w-full items-start gap-2 rounded p-1.5 text-left hover:bg-slate-800" onClick={() => select(e.id)}>
               <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: categoryColor(e.category) }} />
@@ -118,6 +123,11 @@ export default function ElementsPanel() {
           </li>
         ))}
       </ul>
+      {shown.length > limit && (
+        <button className="w-full rounded border border-slate-700 py-1.5 text-xs text-slate-300 hover:bg-slate-800" onClick={() => setLimit((l) => l + LIST_STEP)}>
+          Mostrar mais {Math.min(LIST_STEP, shown.length - limit)} (de {shown.length - limit} por mostrar)
+        </button>
+      )}
     </div>
   );
 }

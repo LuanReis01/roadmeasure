@@ -117,14 +117,15 @@ export interface MeasureResult {
 /**
  * Calcula todas as grandezas de uma geometria em desenho ou guardada.
  * `breaks` (só percurso): índices i em que o segmento (i-1 → i) não conta (pausa ou lacuna).
+ * `dist` (E14, opcional): a mesma distância geodésica, mas com memória (percursos longos em gravação).
  */
-export function measure(kind: MeasureKind, coords: LonLat[], breaks: readonly number[] = []): MeasureResult {
+export function measure(kind: MeasureKind, coords: LonLat[], breaks: readonly number[] = [], dist: (a: LonLat, b: LonLat) => number = geodesicDistance): MeasureResult {
   const pts = kind === 'area' ? openRing(coords) : coords;
   const errors: string[] = [];
   const segments: number[] = [];
   if (kind !== 'pontos') {
-    for (let i = 1; i < pts.length; i++) segments.push(geodesicDistance(pts[i - 1], pts[i]));
-    if (kind === 'area' && pts.length >= 3) segments.push(geodesicDistance(pts[pts.length - 1], pts[0]));
+    for (let i = 1; i < pts.length; i++) segments.push(dist(pts[i - 1], pts[i]));
+    if (kind === 'area' && pts.length >= 3) segments.push(dist(pts[pts.length - 1], pts[0]));
   }
   let length = 0;
   let area = 0;
@@ -177,3 +178,4 @@ export function formatLength(m: number): string {
 export function formatArea(m2: number): string {
   return m2 >= 100000 ? `${nf(4).format(m2 / 10000)} ha` : `${nf(2).format(m2)} m²`;
 }
+

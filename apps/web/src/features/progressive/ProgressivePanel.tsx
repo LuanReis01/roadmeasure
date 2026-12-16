@@ -18,6 +18,7 @@ export default function ProgressivePanel() {
   const [road, setRoad] = useState('');
   const [fromIn, setFromIn] = useState('');
   const [toIn, setToIn] = useState('');
+  const [limit, setLimit] = useState(300);
 
   const roads = useMemo(
     () =>
@@ -139,7 +140,7 @@ export default function ProgressivePanel() {
                 </ul>
               )}
               <ol className="max-h-72 space-y-0.5 overflow-auto">
-                {prog.items.map((it) => (
+                {prog.items.slice(0, limit).map((it) => (
                   <li key={it.kind + it.id}>
                     <button
                       className="w-full rounded px-1 py-0.5 text-left hover:bg-slate-800"
@@ -156,6 +157,11 @@ export default function ProgressivePanel() {
                   </li>
                 ))}
               </ol>
+              {prog.items.length > limit && (
+                <button className="w-full rounded border border-slate-700 py-1 text-slate-300 hover:bg-slate-800" onClick={() => setLimit((l) => l + 300)}>
+                  Mostrar mais (faltam {prog.items.length - limit}; o CSV tem todos)
+                </button>
+              )}
               <div className="flex gap-2">
                 <button className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-700" onClick={download} disabled={!prog.items.length}>
                   Descarregar CSV

@@ -336,9 +336,9 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
 | E13 | 75 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. **Falta:** imagens das fotografias no PDF, histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
 | E11 | 75 % | Ajuste do percurso à rede (map matching, HMM/Viterbi) como geometria **derivada**: calculada a pedido na revisão do percurso, em segundo plano (Web Worker); azul tracejado no mapa; camada "ajustada" na exportação, ao lado das recebidas/filtrada/final; cada parte entre pausas/lacunas é ajustada à parte; na dúvida não ajusta (sem estrada por perto, sem caminho plausível, outra estrada quase tão provável, troço curto), com o motivo. Nunca altera as posições nem a medição. Verificado com a rede real (A34, EN270, ER225, IP8: 95–100 % ajustado, 3–6 m do eixo). **Falta:** ver o bloco com um percurso real gravado (D2) e afinar os limiares com percursos de referência (E15). |
-| Restantes (E14) | 0 % | — |
+| E14 | 55 % | Percursos longos: o resumo do percurso (10 000 posições) passou de ≈ 35 ms por posição (2 cálculos completos) para ≈ 8 ms (memória por estado e por segmento, resultado idêntico, testado). Inventários grandes: lista do inventário e da progressiva desenhadas aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas): versão, dados no aparelho, por enviar, motor PK (eixos e tempo de construção), GPS (precisão declarada), aparelho; copiar para o apoio. **Falta:** motor PK fora do processo principal — medido: a calibração dos marcos OSM demora ≈ 1 s num computador rápido (várias vezes mais num telemóvel), ao arrancar e quando mudam referências/conjuntos; a solução é calculá-la num Web Worker ou pré-calculá-la no ficheiro estático (alteração ao motor, a fazer à parte); e medições em telemóvel real (D2). |
 
-- **Plano de evolução:** ≈ 65 % (≈ 13 de ≈ 20 sessões, sem a E6).
+- **Plano de evolução:** ≈ 70 % (≈ 14 de ≈ 20 sessões, sem a E6; a E12 está à espera de D5 e a E15 depende do utilizador).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 47 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -816,3 +816,50 @@ A distância média ao eixo ficou entre 3 e 6 m, e o comprimento ajustado ficou 
 **Falta:**
 - ver o bloco da revisão com um percurso gravado num telemóvel (não há percursos neste navegador, e não foram criados);
 - afinar os limiares com percursos de referência (E15).
+
+### 5.19 Registo — E14, desempenho e UX de campo (2026-12-16)
+
+**Auditoria com medições**, em dados sintéticos e num computador de 16 núcleos; num telemóvel conta-se com 4 a 6 vezes mais:
+
+| Operação | Tempo |
+|---|---|
+| Geometria do percurso (10 000 pontos) | 1 ms |
+| `measure` do percurso | 18 ms |
+| Confiança do percurso | 30 ms (só na revisão) |
+| Exportação das camadas | 117 ms |
+| Linhas do relatório (5 000 elementos) | 55 ms |
+| Relatório de 2 000 medições | 266 ms |
+| Construção do motor PK com os marcos OSM | ≈ 1 000 ms |
+
+- **Achado 1 — gravação:** durante a gravação, o resumo do percurso era calculado **duas vezes por posição** (painel e ecrã de gravação), cada uma com todos os segmentos geodésicos. Com 10 000 posições, isso dava cerca de 35 ms por segundo neste computador.
+- **Achado 2 — motor PK:** o custo da calibração do OSM está na projeção e na validação dos marcos por estrada, não na construção dos eixos (cerca de 160 ms). Testei também uma correção a um agrupamento com cópias repetidas, mas não teve ganho medido e foi revertida.
+
+**Implementado:**
+
+- **`trackStats` com memória**, com resultado idêntico ao cálculo completo:
+  - por estado dos pontos (o mesmo array não é resumido duas vezes);
+  - por segmento: o comprimento fica associado ao objeto do ponto e só é reaproveitado se as coordenadas forem exatamente as mesmas.
+
+  Resultado: cerca de 8 ms por posição com 10 000 posições, em vez de cerca de 35 ms. `measure` aceita uma função de distância opcional, por omissão a geodésica de sempre.
+- **Listas grandes:** o inventário desenha 200 elementos de cada vez e a progressiva 300, com "Mostrar mais". O CSV e os relatórios têm sempre todos.
+- **"Detalhes técnicos"** (fim do separador Camadas), só de leitura, para o apoio no terreno:
+  - versão;
+  - medições, percursos e posições, fotografias e espaço ocupado, elementos;
+  - alterações por enviar e com erro;
+  - motor PK: eixos, km de OSM e tempo de construção (novo `buildMs`);
+  - GPS: estado e precisão **declarada**;
+  - aparelho e navegador;
+  - botão "Copiar para o apoio". Nada é enviado automaticamente.
+
+**Testes:** +6 (`desempenho-e14.test.ts`):
+- o resumo com memória é igual ao cálculo completo, posição a posição, em 10 000 posições;
+- ponto movido, excluído e lacunas;
+- a memória por estado;
+- `measure` com distância própria;
+- contagens locais e linhas dos detalhes técnicos.
+
+O teste que comparava tempos foi retirado para não haver falhas intermitentes no CI; os números ficam aqui. Resultado: 417 testes, `tsc` sem erros (web e geo), compilação OK. "Detalhes técnicos" verificado a 320 px, sem sair da largura.
+
+**Falta:**
+- tirar o motor PK do processo principal: calibrar o OSM num Web Worker ou pré-calcular no ficheiro estático. Mexe no motor PK, por isso fica como etapa à parte, com testes de equivalência;
+- medir num telemóvel real (D2).

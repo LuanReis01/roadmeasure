@@ -4,7 +4,7 @@
  * aplicação for fechada, o percurso fica guardado e é proposto para retomar ao reabrir.
  */
 import { create } from 'zustand';
-import { buildTrackGeometry, measure, noFixPeriods, type LonLat, type MotionState, type RawFix, type TrackMode } from '@roadmeasure/geo';
+import { buildTrackGeometry, geodesicDistance, measure, noFixPeriods, type LonLat, type MotionState, type RawFix, type TrackMode } from '@roadmeasure/geo';
 import { useGpsStore, type GpsFix } from '../gps/gpsStore';
 import { useMeasureStore } from '../measure/measureStore';
 import type { TrackPointRow, TrackRow } from '../measure/db';
@@ -109,10 +109,38 @@ export const fixToRaw = (f: GpsFix, resumed = false): RawFix => ({
  */
 let hiddenWhileRecording = false;
 
-/** Resumo de um percurso a partir dos pontos. */
+/**
+ * E14: comprimento do segmento que CHEGA a cada ponto, guardado no próprio objeto do ponto (os
+ * objetos mantêm-se entre posições durante a gravação). Só é reaproveitado se as coordenadas forem
+ * exatamente as mesmas; um ponto movido é um objeto novo. Resultado idêntico ao cálculo completo.
+ */
+const segMemo = new WeakMap<TrackPointRow, { ax: number; ay: number; bx: number; by: number; d: number }>();
+/** E14: o mesmo estado dos pontos não é resumido duas vezes (painel e gravação pedem-no em conjunto). */
+const statsMemo = new WeakMap<TrackPointRow[], { gaps: boolean; value: ReturnType<typeof computeTrackStats> }>();
+
+/** Resumo de um percurso a partir dos pontos (com memória por estado dos pontos). */
 export function trackStats(track: TrackRow | null, points: TrackPointRow[]) {
-  const geom = buildTrackGeometry(points, track?.includeGaps ?? false);
-  const r = measure('percurso', geom.coords, geom.breaks);
+  const gaps = track?.includeGaps ?? false;
+  const hit = statsMemo.get(points);
+  if (hit && hit.gaps === gaps) return hit.value;
+  const value = computeTrackStats(gaps, points);
+  statsMemo.set(points, { gaps, value });
+  return value;
+}
+
+function computeTrackStats(includeGaps: boolean, points: TrackPointRow[]) {
+  const geom = buildTrackGeometry(points, includeGaps);
+  const bySeq = new Map(points.map((p) => [p.seq, p]));
+  let k = 0;
+  const dist = (a: LonLat, b: LonLat) => {
+    const o = bySeq.get(geom.seqs[++k]);
+    const c = o && segMemo.get(o);
+    if (c && c.ax === a[0] && c.ay === a[1] && c.bx === b[0] && c.by === b[1]) return c.d;
+    const d = geodesicDistance(a, b);
+    if (o) segMemo.set(o, { ax: a[0], ay: a[1], bx: b[0], by: b[1], d });
+    return d;
+  };
+  const r = measure('percurso', geom.coords, geom.breaks, dist);
   const byPart = new Map<number, { a: number; b: number }>();
   for (const p of points) {
     const x = byPart.get(p.part);

@@ -27,6 +27,8 @@ interface PkState extends Prefs {
   refs: PkReference[];
   engine: PkEngine | null;
   report: BuildReport | null;
+  /** E14: duração (ms) da última construção do motor PK neste aparelho. */
+  buildMs: number | null;
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
   /** Incrementa a cada reconstrução (para as camadas do mapa se atualizarem). */
@@ -49,6 +51,7 @@ export const usePkStore = create<PkState>((set, get) => ({
   refs: [],
   engine: null,
   report: null,
+  buildMs: null,
   status: 'idle',
   error: null,
   version: 0,
@@ -66,8 +69,10 @@ export const usePkStore = create<PkState>((set, get) => ({
           pkDb.refs.toArray(),
           get().useOsm ? loadOsmPk() : Promise.resolve(null),
         ]);
+        const t0 = performance.now();
         const { engine, report } = PkEngine.build(rrn, datasets, markers, axes, refs, osm);
-        set((s) => ({ datasets, refs, engine, report, status: 'ready', version: s.version + 1 }));
+        const buildMs = Math.round(performance.now() - t0);
+        set((s) => ({ datasets, refs, engine, report, buildMs, status: 'ready', version: s.version + 1 }));
       } catch (e) {
         set({ status: 'error', error: (e as Error).message });
       }
