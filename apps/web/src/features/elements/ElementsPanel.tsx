@@ -353,9 +353,14 @@ function ElementDetail({ e, onBack }: { e: ElementRow; onBack: () => void }) {
             Ver no mapa
           </button>
         )}
+        {!locked && e.geomKind === 'linha' && e.coords.length >= 2 && (
+          <button className={btn} onClick={() => useElementStore.getState().startEditVertices(e.id)}>
+            Editar pontos da linha
+          </button>
+        )}
         {!locked && (
           <button className={btn} onClick={() => startPick(e.geomKind, e.id)}>
-            Alterar posição
+            {e.geomKind === 'linha' ? 'Redesenhar' : 'Alterar posição'}
           </button>
         )}
       </div>
@@ -497,8 +502,26 @@ function ElementDetail({ e, onBack }: { e: ElementRow; onBack: () => void }) {
 /** Aviso sobre o mapa durante o desenho da posição de um elemento. */
 export function ElementPickBanner() {
   const pick = useElementStore((s) => s.pick);
-  const { undoPickPoint, finishPick, cancelPick } = useElementStore();
+  const { undoPickPoint, finishPick, cancelPick, vertexDelete } = useElementStore();
   if (!pick) return null;
+  if (pick.edit)
+    return (
+      <div className="absolute left-1/2 top-3 z-20 flex max-w-[95%] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-sky-600 bg-slate-900/95 px-3 py-2 text-xs text-slate-100 shadow-lg">
+        <span>Arraste um ponto para o mover · toque no ponto do meio de um troço para acrescentar ({pick.coords.length} pontos)</span>
+        <button className="rounded border border-slate-600 px-2 py-0.5 hover:bg-slate-700 disabled:opacity-50" disabled={pick.edit.selected == null || pick.coords.length <= 2} onClick={vertexDelete}>
+          Apagar ponto
+        </button>
+        <button className="rounded border border-slate-600 px-2 py-0.5 hover:bg-slate-700 disabled:opacity-50" disabled={!pick.edit.undo.length} onClick={undoPickPoint}>
+          Desfazer
+        </button>
+        <button className="rounded bg-sky-600 px-2 py-0.5 font-semibold hover:bg-sky-500" onClick={() => void finishPick()}>
+          Guardar
+        </button>
+        <button className="rounded border border-slate-600 px-2 py-0.5 hover:bg-slate-700" onClick={cancelPick}>
+          Cancelar
+        </button>
+      </div>
+    );
   return (
     <div className="absolute left-1/2 top-3 z-20 flex max-w-[95%] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-sky-600 bg-slate-900/95 px-3 py-2 text-xs text-slate-100 shadow-lg">
       <span>{pick.geomKind === 'ponto' ? 'Toque no mapa onde está o elemento' : `Toque nos pontos da linha (${pick.coords.length})`}</span>

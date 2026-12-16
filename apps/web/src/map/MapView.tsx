@@ -11,6 +11,7 @@ import { addTrackLayers } from './trackLayer';
 import { PHOTO_LAYER, addPhotoLayers, setPhotoData } from './photoLayer';
 import { usePhotoStore } from '../features/photos/photoStore';
 import { ELEMENT_CLICKABLE, addElementLayers, setElementData, setElementDraft } from './elementLayer';
+import { bindVertexDrag, handleVertexEditClick } from './elementVertexEdit';
 import { useElementStore } from '../features/elements/elementStore';
 import { useSyncStore } from '../features/sync/syncStore';
 import { useTrackStore } from '../features/track/trackStore';
@@ -169,6 +170,7 @@ export default function MapView() {
 
     m.on('mousemove', (e) => setCursor([e.lngLat.lng, e.lngLat.lat]));
     m.on('mouseout', () => setCursor(null));
+    bindVertexDrag(m);
     m.on('move', () => setZoom(m.getZoom()));
     setZoom(m.getZoom());
 
@@ -187,6 +189,7 @@ export default function MapView() {
       // E7: indicar o local de uma fotografia sem posição
       // E9: desenho da posição de um elemento
       if (useElementStore.getState().pick) {
+        if (handleVertexEditClick(m, e)) return;
         void useElementStore.getState().addPickPoint([e.lngLat.lng, e.lngLat.lat]);
         return;
       }

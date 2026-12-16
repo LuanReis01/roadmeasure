@@ -5,6 +5,7 @@ import type { ElementRow } from '../measure/db';
 import { activeProjectId } from '../measure/projects';
 import { measureDb } from '../measure/db';
 import { findPlace } from '../photos/photoStore';
+import { deleteVertex, insertVertex, moveVertex, sameLine } from './vertexEdit';
 import { archiveElement, createElement, listElements, restoreElement, updateElement, type ElementInput } from './elementRepo';
 
 const PREFS = 'roadmeasure.elementLayers.v1';
@@ -30,6 +31,8 @@ export interface ElementPick {
   coords: LonLat[];
   /** Elemento a alterar (null = novo). */
   elementId: string | null;
+  /** Edição dos vértices de uma linha existente (em vez de a redesenhar). */
+  edit?: { original: LonLat[]; selected: number | null; undo: LonLat[][] };
 }
 
 interface ElementState extends LayerPrefs {
@@ -48,6 +51,13 @@ interface ElementState extends LayerPrefs {
   undoPickPoint(): void;
   finishPick(): Promise<void>;
   cancelPick(): void;
+  /** E9: editar os vértices da linha de um elemento. */
+  startEditVertices(id: string): void;
+  /** `record`: guardar o estado anterior para "Desfazer" (falso durante o arrasto). */
+  vertexMove(i: number, ll: LonLat, record: boolean): void;
+  vertexInsert(after: number, ll: LonLat): void;
+  vertexSelect(i: number | null): void;
+  vertexDelete(): void;
   setPicked(p: ElementState['picked']): void;
   create(input: ElementInput): Promise<ElementRow | null>;
   update(id: string, patch: Partial<ElementInput>, reason?: string): Promise<void>;
@@ -92,14 +102,44 @@ export const useElementStore = create<ElementState>((set, get) => {
     },
     async addPickPoint(ll) {
       const p = get().pick;
-      if (!p) return;
+      if (!p || p.edit) return; // na edição de vértices, tocar fora dos pontos não acrescenta nada
       const coords = [...p.coords, ll];
       set({ pick: { ...p, coords } });
       if (p.geomKind === 'ponto') await get().finishPick();
     },
     undoPickPoint() {
       const p = get().pick;
-      if (p) set({ pick: { ...p, coords: p.coords.slice(0, -1) } });
+      if (p?.edit) {
+        const prev = p.edit.undo[p.edit.undo.length - 1];
+        if (prev) set({ pick: { ...p, coords: prev, edit: { ...p.edit, selected: null, undo: p.edit.undo.slice(0, -1) } } });
+      } else if (p) set({ pick: { ...p, coords: p.coords.slice(0, -1) } });
+    },
+    startEditVertices(id) {
+      const e = get().list.find((x) => x.id === id);
+      if (!e || e.geomKind !== 'linha' || e.coords.length < 2) return;
+      set({ pick: { geomKind: 'linha', coords: e.coords.slice(), elementId: id, edit: { original: e.coords.slice(), selected: null, undo: [] } }, notice: null, error: null });
+    },
+    vertexMove(i, ll, record) {
+      const p = get().pick;
+      if (!p?.edit) return;
+      set({ pick: { ...p, coords: moveVertex(p.coords, i, ll), edit: { ...p.edit, selected: i, undo: record ? [...p.edit.undo, p.coords] : p.edit.undo } } });
+    },
+    vertexInsert(after, ll) {
+      const p = get().pick;
+      if (!p?.edit) return;
+      const coords = insertVertex(p.coords, after, ll);
+      if (coords !== p.coords) set({ pick: { ...p, coords, edit: { ...p.edit, selected: after + 1, undo: [...p.edit.undo, p.coords] } } });
+    },
+    vertexSelect(i) {
+      const p = get().pick;
+      if (p?.edit) set({ pick: { ...p, edit: { ...p.edit, selected: i } } });
+    },
+    vertexDelete() {
+      const p = get().pick;
+      if (!p?.edit || p.edit.selected == null) return;
+      const coords = deleteVertex(p.coords, p.edit.selected);
+      if (coords === p.coords) set({ error: 'Uma linha precisa de pelo menos 2 pontos.' });
+      else set({ pick: { ...p, coords, edit: { ...p.edit, selected: null, undo: [...p.edit.undo, p.coords] } }, error: null });
     },
     async finishPick() {
       const p = get().pick;
@@ -109,6 +149,11 @@ export const useElementStore = create<ElementState>((set, get) => {
         return;
       }
       set({ pick: null });
+      if (p.edit && p.elementId) {
+        if (sameLine(p.edit.original, p.coords)) set({ notice: 'Sem alterações à linha.' });
+        else await get().update(p.elementId, { geomKind: 'linha', coords: p.coords, origin: 'mapa', accuracy: null }, 'Vértices da linha alterados no mapa');
+        return;
+      }
       if (p.elementId) await get().update(p.elementId, { geomKind: p.geomKind, coords: p.coords, origin: 'mapa', accuracy: null }, 'Posição alterada no mapa');
       else set({ picked: { geomKind: p.geomKind, coords: p.coords, origin: 'mapa', accuracy: null } });
     },

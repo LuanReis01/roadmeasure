@@ -332,7 +332,7 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E5 | 80 % | Implementação completa e testada com PostgreSQL real (PGlite + migrações reais), da base sem a 0006 à base com ela. Migração 0006 aplicada pelo utilizador no Supabase (2026-12-16, §5.16). |
 | E8 | 85 % | Dados do levantamento (painel, validação, sincronização, migração 0007), testados com PostgreSQL real antes e depois da 0007; formulário verificado a 320 px. Com a E9: elementos de todos os levantamentos no mapa e camadas por categoria. **Falta:** o mesmo para medições, percursos e fotografias (hoje só do levantamento ativo). Migração 0007 aplicada no Supabase (2026-12-16). |
 | E7 | 88 % | Fotografias: tirar (câmara) ou importar; original intacto no aparelho com SHA-256; posição do GPS (≤ 30 s) ou do EXIF, ou indicada depois no mapa ("localização posterior"); estrada/PK **estimados** e sentido da marcha; ligação a medição, referência PK e percurso; camada no mapa; exportação ZIP (originais + CSV + GeoJSON); cópia reduzida na base central (migração 0008). Separador verificado a 320 px. Imagens das fotografias no relatório PDF (§5.23). **Falta:** receção das fotografias dos colegas (só se envia), e o teste com a câmara de um telemóvel real (D2). Ligação a elementos feita na E9. Migração 0008 aplicada; **teste manual do utilizador com uma fotografia real aprovado** (adicionar, data/hora, coordenadas, estrada, mapa, original e integridade, PK, eliminar; `.jpg` e `.json` confirmados no contentor privado — §5.16). |
-| E9 | 60 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, edição de vértices de uma linha (hoje redesenha-se), receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). Migração 0009 aplicada no Supabase (2026-12-16); falta o teste manual da sincronização de elementos (GUIA V14). |
+| E9 | 65 % | Inventário de elementos: entidade com categoria/tipo (catálogo genérico configurável, D4), ponto ou linha, estrada, sentido, PK com proveniência (estimado/indicado), estado, notas, precisão, origem, autor; arquivo em vez de apagar; histórico antes → depois; ligação a vários levantamentos sem duplicar; fotografias ligadas; sincronização com conflitos (migração 0009, testada com PostgreSQL real); separador "Inventário", camada por categoria e por levantamento, filtros. Verificado a 320 px. Edição dos pontos de uma linha sem a redesenhar (§5.24). **Falta:** relatório/exportação do inventário (E13), símbolos próprios por tipo, receber no aparelho elementos de levantamentos ligados a que o colega não pertence, e teste em telemóvel real (D2). Migração 0009 aplicada no Supabase (2026-12-16); falta o teste manual da sincronização de elementos (GUIA V14). |
 | E10 | 70 % | Progressiva entre dois PK (separador Medições): medições e elementos de uma estrada ordenados pelo PK, com a proveniência de cada PK; barra de cobertura; avisos de lacunas sem medições, sobreposições, itens só em parte, troços sem referência calibrada e descontinuidades da referência; itens sem PK contados à parte; CSV; "Ver no mapa". Com a E13, a progressiva entra também no PDF/Excel. **Falta:** a verificação com dados reais no terreno (D2). |
 | E13 | 80 % | Relatório (PDF/Excel/CSV) com: intervalo de PK na estrada escolhida (com a progressiva e os avisos de descontinuidade), inventário de elementos (filtros por categoria e estado, totais por estado), lista de fotografias (hora, posição declarada, estrada/PK estimados, ligações, SHA-256), qualidade GPS (precisão **declarada**, pior valor, > 10 m) e interrupções dos percursos; CSV das medições; filtros por estrada, intervalo de PK, categoria, período e estado. Sem extras, o relatório fica igual ao anterior. Folha de fotografias com miniaturas no PDF (§5.23). **Falta:** histórico detalhado de alterações no relatório e GeoPackage (só se pedido). |
 | E11 | 75 % | Ajuste do percurso à rede (map matching, HMM/Viterbi) como geometria **derivada**: calculada a pedido na revisão do percurso, em segundo plano (Web Worker); azul tracejado no mapa; camada "ajustada" na exportação, ao lado das recebidas/filtrada/final; cada parte entre pausas/lacunas é ajustada à parte; na dúvida não ajusta (sem estrada por perto, sem caminho plausível, outra estrada quase tão provável, troço curto), com o motivo. Nunca altera as posições nem a medição. Verificado com a rede real (A34, EN270, ER225, IP8: 95–100 % ajustado, 3–6 m do eixo). **Falta:** ver o bloco com um percurso real gravado (D2) e afinar os limiares com percursos de referência (E15). |
@@ -976,3 +976,25 @@ Em **Medições → Relatório**, com **Fotografias** marcado, há agora a opç�
 - recursos só nas páginas que usam a imagem;
 - contagem das fotografias sem imagem;
 - várias páginas.
+
+### 5.24 Registo — edição dos pontos de um elemento linear (E9, 2026-12-16)
+
+Na ficha de um elemento linear há agora **Editar pontos da linha**. O botão antigo passou a chamar-se **Redesenhar** e continua disponível.
+
+**Edição no mapa:**
+- arrastar um ponto move-o, e o mapa não se desloca durante o arrasto;
+- tocar no ponto do meio de um troço acrescenta um ponto;
+- tocar num ponto seleciona-o (laranja) para **Apagar ponto**; a linha nunca fica com menos de 2 pontos;
+- **Desfazer** volta atrás passo a passo (um arrasto conta como um passo);
+- tocar fora dos pontos não acrescenta nada.
+
+**Ao guardar:**
+- fica uma só revisão, com o motivo "Vértices da linha alterados no mapa" no histórico;
+- a posição passa a "indicada no mapa" (a precisão GPS deixa de se aplicar) e a estrada e o PK estimados são recalculados, como em qualquer alteração de posição;
+- guardar sem alterações não cria revisão; **Cancelar** não altera nada.
+
+**Verificação:** versão compilada, numa origem à parte, com um elemento de teste apagado no fim (com o histórico e a fila de envio):
+- arrastar o 1.º ponto, inserir no ponto médio (3 → 4 pontos), apagar e desfazer (4 → 3 → 4), guardar;
+- resultado: revisão 2, histórico com o motivo e estrada recalculada (EN1).
+
+**Testes:** +5 (`elementos-vertices.test.ts`; total 449).
