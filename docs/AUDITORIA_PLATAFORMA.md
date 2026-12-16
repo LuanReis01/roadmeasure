@@ -339,7 +339,7 @@ Conclusão: na web, a única forma de gravar sem falhas é manter a aplicação 
 | E14 | 100 % | Percursos longos: resumo do percurso (10 000 posições) de ≈ 35 ms para ≈ 8 ms por posição (resultado idêntico, testado). Listas grandes do inventário e da progressiva aos bocados ("Mostrar mais"). "Detalhes técnicos" (Camadas). **Motor PK fora do processo principal:** a calibração dos marcos OSM (≈ 1,3 s num computador, mais num telemóvel) corre num Web Worker; o processo principal passou de ≈ 1,1 s para ≈ 0 s, com resultado idêntico (testado com a rede e os marcos reais). **Validado no telemóvel pelo utilizador (2026-12-16, V18).** |
 | E12 | 100 % | Áreas sem rede (D5): imagem DGT do corredor de uma estrada entre dois PK (50–300 m para cada lado), da zona visível ou dos **dados de um levantamento** (medições, percursos em curso, elementos e fotografias com posição; §5.22), níveis 12 a 16–19; estimativa de mosaicos, MB e tempo antes de começar; limites (2 500 mosaicos por área, 600 MB no total, 300 MB sempre livres para os dados de campo); aviso de dados móveis; descarga lenta (2 pedidos de cada vez, com pausa), cancelável e retomável; verificar, apagar (mantém mosaicos partilhados) e aviso ao fim de um ano. Os dados próprios (medições, percursos, PK, elementos, fotografias, rede e marcos) já ficavam todos no aparelho. **Validado no telemóvel pelo utilizador (2026-12-16, V19).** |
 
-- **Plano de evolução:** ≈ 94 % (≈ 18,8 de ≈ 20 sessões, sem a E6). Testes V1–V20 validados no telemóvel (2026-12-16). Falta: o resto da E9 (receber elementos de levantamentos ligados), a confirmação da receção das fotografias com duas contas (V22) e a E15 (comparação com percursos reais de referência).
+- **Plano de evolução:** ≈ 95 % (≈ 19,0 de ≈ 20 sessões, sem a E6). Testes V1–V20 validados no telemóvel (2026-12-16). Falta: o resto da E9 (receber elementos de levantamentos ligados), a confirmação da receção das fotografias com duas contas (V22) e a E15 (comparação com percursos reais de referência).
 - **Plataforma completa** (contando o que já existia na v0.11.0): ≈ 50 %.
 
 ### 5.7 Registo — E1b (2026-12-15)
@@ -1090,3 +1090,12 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Base central:** não há migração nova; usa a listagem do Supabase Storage com a sessão do utilizador.
 - **Limitação conhecida:** as alterações feitas por um editor a uma fotografia de outro colega não voltam ao aparelho de quem a tirou (essa fotografia é "deste aparelho" e não é sobreposta).
 - **Testes:** +4 (`fotografias-rececao.test.ts`, PostgreSQL real com as permissões do contentor): o leitor recebe só a cópia reduzida; nada é reenviado; as alterações chegam; quem não é membro não vê nada; validação dos dados. Total 470. **Falta:** o teste com duas contas reais (V22). A listagem real do Supabase Storage só é exercitada aí.
+
+### 5.31 Registo — ferramenta de validação em campo (E15, 2026-12-16, v0.17.0)
+
+- **O quê:** a revisão do percurso tem o bloco "Comparar com referência (validação E15)". A referência é uma medição do levantamento (ex.: o bordo da estrada desenhado sobre o ortofotomapa de 25 cm) ou um ficheiro GeoJSON, GPX ou KML em WGS84.
+- **Medida:** a distância perpendicular de cada posição **usada** à referência: média, mediana, P95, máximo e percentagem a ≤ 2, 5 e 10 m. Também a diferença de comprimento no troço comum. As posições para lá das pontas da referência não entram e são contadas à parte. Os resultados descarregam-se em CSV.
+- **Princípios:** só lê, nada no percurso nem na medição é alterado. A precisão **declarada** pelo aparelho não entra: é a distância medida. O resultado depende da qualidade da referência e não é uma garantia de precisão. Coordenadas inválidas no ficheiro (ex.: PT-TM06 em vez de graus) são recusadas, nunca corrigidas.
+- **Verificação:** o bloco foi montado isolado no servidor de desenvolvimento, com dados em memória (nada gravado). Com desvios conhecidos de 0, 1,2 e 2,4 m deu média 1,4 m, mediana 1,2 m e P95 2,4 m, como esperado.
+- **Testes:** +5 (`comparacao-referencia.test.ts`; total 475).
+- **Falta (utilizador):** executar a V23 com percursos reais e enviar os CSV. Só depois se afinam os limiares de E3, E4 e E11, e a E15 fica concluída.

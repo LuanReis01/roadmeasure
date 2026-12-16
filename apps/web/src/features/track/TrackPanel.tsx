@@ -10,6 +10,7 @@ import { GpsStoppedNotice } from '../gps/GpsStoppedNotice';
 import { trackStats, useTrackStore } from './trackStore';
 import { trackEdits } from './trackDb';
 import { downloadTrackLayers } from './trackExport';
+import ReferenceBlock from './ReferenceBlock';
 import type { TrackEditAction, TrackEditRow } from '../measure/db';
 
 const btn = 'rounded px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40';
@@ -259,6 +260,7 @@ function Review() {
       </div>
       <ConfidenceBlock conf={conf} />
       <MatchBlock />
+      {track && <ReferenceBlock track={track} points={points} />}
       {sel === null && edits.length > 0 && <EditHistory edits={edits} />}
       {sel && (
         <div className="space-y-1 border-t border-slate-700 px-3 py-1.5">

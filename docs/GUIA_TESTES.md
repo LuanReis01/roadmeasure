@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.16.0 · inventário e relatórios"** (versões anteriores: "v0.15.0 · inventário e relatórios", "v0.14.4 · inventário e relatórios", "v0.14.3 · inventário e relatórios", "v0.14.2 · inventário e relatórios", "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.17.0 · inventário e relatórios"** (versões anteriores: "v0.16.0 · inventário e relatórios", "v0.15.0 · inventário e relatórios", "v0.14.4 · inventário e relatórios", "v0.14.3 · inventário e relatórios", "v0.14.2 · inventário e relatórios", "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -32,7 +32,7 @@ Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.16.0 · inventário
 npm test
 ```
 
-→ **470 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10, da E11, da E13 e da E14.)*
+→ **475 testes aprovados, 0 falhados** (mais 1 ignorado: o relatório opcional da E3) (≈ 30 s). *(Atualizado em 2026-12-15, depois da E1, E1b, E2, da correção C-1, da E3, da E4, da E5, da E7, da E8, da E9, da E10, da E11, da E13 e da E14.)*
 
 ### 0.3 Aplicar as migrações 0004 e 0005 no Supabase — **já feito (2026-12-12)**, não repetir
 No painel do Supabase (projeto `roadmeasure`) → **SQL Editor** → novo separador:
@@ -240,12 +240,13 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V20** Outros levantamentos no mapa (E8; telemóvel ou computador, depois de haver 2 levantamentos com dados) | Com o levantamento A ativo, ir a **Camadas → Outros levantamentos** → ligar **Medições, percursos e fotografias dos outros levantamentos** → tocar numa linha cinzenta tracejada. Mudar o levantamento ativo para B e repetir | As medições, percursos e fotografias do outro levantamento aparecem a cinzento tracejado; a janela diz de que levantamento são e que são só para consulta. As do levantamento ativo continuam com as cores normais e editáveis. Desligar a opção esconde-as |
 | **V21** Símbolos por tipo (E9; v0.15.0) | Abrir **Camadas → Inventário → Símbolos por tipo** e comparar com os elementos já gravados (sinais, candeeiros, linhas). | Cada ponto aparece com a forma do seu tipo (ex.: triângulo para "Sinal de perigo"). O contorno tem a cor do estado. As linhas descontínuas e mistas aparecem tracejadas. O toque num símbolo abre o elemento. |
 | **V22** Fotografias dos colegas (E7; v0.16.0; duas contas no mesmo levantamento) | Conta A no telemóvel: tirar 2 fotografias no levantamento partilhado → **Sincronizar**. Conta B (outro aparelho ou computador, membro do levantamento) → **Sincronizar** → **Fotos**. | A mensagem diz "2 fotografia(s) de colegas". As fotografias aparecem com a miniatura, a posição, a estrada/PK e a nota, e com o aviso "Recebida de …: aqui está só a cópia reduzida". Não aparece "Verificar original". No relatório PDF de B, as imagens aparecem. Se A mudar a nota e sincronizar, a nota nova chega a B na sincronização seguinte. |
+| **V23** Validação em campo (E15; v0.17.0; 3 percursos de carro e 2 a pé) | 1) No computador, em **Medir → Linha**, desenhar sobre o **Ortofotomapa DGT 2021** (zoom máximo) o bordo direito de 1–2 km de uma estrada, e chamar-lhe "REF …". 2) No telemóvel, gravar o percurso nesse troço, junto ao bordo (pela berma, a pé, ou na via mais à direita, de carro). 3) **Rever** o percurso → **Comparar com referência (validação E15)** → escolher a medição "REF …" → **Descarregar resultados (CSV)**. Repetir com outro telemóvel, se houver. | A comparação mostra as posições comparadas, a média, a mediana, o P95, o máximo, as percentagens a ≤ 2/5/10 m e a diferença de comprimento. Enviar os CSV: servem para afinar os limiares do filtro (E3), da confiança (E4) e do ajuste à rede (E11). Valores esperados (indicativos, não garantia): mediana de 2–5 m em céu aberto; de carro, a distância inclui o desvio entre a via e o bordo desenhado. |
 
 **Resultado (2026-12-16):** V10–V20 validados pelo utilizador no telemóvel. A V16 foi validada depois da correção das fotografias (v0.14.4).
 
 #### Preparação da V18 e da V19 (telemóvel; ≈ 10 min antes de sair)
 
-1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.16.0 · inventário e relatórios"**.
+1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.17.0 · inventário e relatórios"**.
 2. Instalar no ecrã principal: Android/Chrome → menu ⋮ → "Instalar aplicação"; iPhone/Safari → Partilhar → "Adicionar ao ecrã principal". Abrir a partir do ícone.
 3. **Camadas → Uso sem rede:** confirmar "Pronta: abre sem rede" e tocar em **Pedir proteção**, se aparecer.
 4. **Camadas → Detalhes técnicos → Copiar para o apoio:** colar o texto numa nota. Fica como registo do aparelho **antes** do teste (núcleos, memória, tempos do motor PK neste telemóvel).
@@ -256,7 +257,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | Registo | V18 | V19 |
 |---|---|---|
 | Data, telemóvel e navegador | | |
-| Versão no cabeçalho (v0.16.0) | sim / não | sim / não |
+| Versão no cabeçalho (v0.17.0) | sim / não | sim / não |
 | Duração / posições do percurso (V18) · mosaicos e MB da área (V19) | | |
 | O mapa continuou a responder (V18) · imagem sem rede em toda a área (V19) | sim / não | sim / não |
 | Motor PK: tempo no processo principal e em segundo plano | | |
@@ -284,7 +285,7 @@ O vídeo do ecrã (preparação, ponto 5) é a prova: mostra se houve toques e a
 
 ### O que é testado automaticamente (não precisa de telemóvel)
 
-Correr `npm test` → **470 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
+Correr `npm test` → **475 aprovados, 0 falhados**. Cobre, com posições simuladas (a gestão da localização desligada, da permissão negada e da recuperação está em `apps/web/test/gps-recovery.test.ts`):
 
 | Requisito | Teste automático | Precisa de telemóvel? |
 |---|---|---|
@@ -302,7 +303,7 @@ Correr `npm test` → **470 aprovados, 0 falhados**. Cobre, com posições simul
 
 A E1/E1b fica **validada** quando, num Android com Chrome (aparelho anotado), **todos** os seguintes se verificam:
 
-1. `npm test`: **470/470** (ou mais) aprovados, 0 falhados.
+1. `npm test`: **475/475** (ou mais) aprovados, 0 falhados.
 2. **V1:** 0 interrupções do estado "A gravar", 0 períodos sem posições e 0 lacunas numa gravação contínua de 2 min.
 3. **V3:** "Sem posições" aparece **≤ 12 s** depois de desligar a localização, em **3 de 3** repetições; a distância mostrada **não aumenta** enquanto está visível; regressa a "A gravar" **≤ 10 s** depois de religar (ver C-6); a revisão mostra 1 período sem posições, 1 lacuna não contada e **0 pausas**; nenhum pedido de autorização apareceu durante as tentativas automáticas (C-1).
 4. **V4:** 1 período sem posições, nenhum ponto no período sem sinal, e o troço **contado em linha reta (0 lacunas)** quando o intervalo entre o último ponto usado antes e o primeiro usado depois é **≤ 30 s**. Se for maior (C-2), o resultado correto é 1 lacuna.
