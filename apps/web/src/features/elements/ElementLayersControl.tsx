@@ -1,6 +1,39 @@
 /** Camadas do inventário (E9): mostrar/esconder por categoria e por levantamento. */
 import { catalog } from './catalog';
 import { useElementStore } from './elementStore';
+import { DASH_PATTERN, symbolDataUrl, typeDash, typeShape } from './symbols';
+
+/** Legenda dos símbolos por tipo (formas genéricas; o contorno no mapa é a cor do estado). */
+function SymbolLegend() {
+  return (
+    <details className="mt-1 px-2 text-xs text-slate-300">
+      <summary className="cursor-pointer text-slate-400">Símbolos por tipo</summary>
+      <p className="mt-1 text-[11px] text-slate-500">Formas genéricas, não são os sinais oficiais. No mapa, o contorno indica o estado (verde bom … vermelho em falta).</p>
+      {catalog().map((c) => (
+        <div key={c.name} className="mt-1">
+          <div className="text-[11px] font-semibold text-slate-400">{c.name}</div>
+          <ul>
+            {c.types.map((t) => {
+              const url = symbolDataUrl(typeShape(t), c.color);
+              const d = typeDash(t);
+              return (
+                <li key={t} className="flex items-center gap-1.5 py-0.5">
+                  {url && <img src={url} alt="" width={14} height={14} />}
+                  {c.geomKind === 'linha' && (
+                    <svg width="22" height="6" aria-hidden>
+                      <line x1="1" y1="3" x2="21" y2="3" stroke={c.color} strokeWidth="2.5" strokeDasharray={d === 'continua' ? undefined : DASH_PATTERN[d].map((v) => v * 2.5).join(' ')} />
+                    </svg>
+                  )}
+                  <span>{t}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </details>
+  );
+}
 
 export default function ElementLayersControl() {
   const { visible, hidden, allSurveys, list, setPrefs } = useElementStore();
@@ -30,6 +63,7 @@ export default function ElementLayersControl() {
           ))}
         </ul>
       )}
+      {visible && <SymbolLegend />}
     </div>
   );
 }

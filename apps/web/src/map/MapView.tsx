@@ -10,7 +10,7 @@ import { SAVED_CLICKABLE, addMeasureLayers } from './measureLayer';
 import { addTrackLayers } from './trackLayer';
 import { PHOTO_LAYER, addPhotoLayers, setPhotoData } from './photoLayer';
 import { usePhotoStore } from '../features/photos/photoStore';
-import { ELEMENT_CLICKABLE, addElementLayers, setElementData, setElementDraft } from './elementLayer';
+import { ELEMENT_CLICKABLE, addElementLayers, bindElementIcons, setElementData, setElementDraft } from './elementLayer';
 import { bindVertexDrag, handleVertexEditClick } from './elementVertexEdit';
 import { useElementStore } from '../features/elements/elementStore';
 import { useSyncStore } from '../features/sync/syncStore';
@@ -174,6 +174,7 @@ export default function MapView() {
     m.on('mousemove', (e) => setCursor([e.lngLat.lng, e.lngLat.lat]));
     m.on('mouseout', () => setCursor(null));
     bindVertexDrag(m);
+    bindElementIcons(m);
     m.on('move', () => setZoom(m.getZoom()));
     setZoom(m.getZoom());
 

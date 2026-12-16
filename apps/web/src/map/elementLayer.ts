@@ -5,13 +5,30 @@ import type { ElementRow } from '../features/measure/db';
 import type { ElementPick } from '../features/elements/elementStore';
 import { categoryColor } from '../features/elements/catalog';
 import { midpoints } from '../features/elements/vertexEdit';
+import { DASH_PATTERN, drawSymbol, iconId, parseIconId, typeDash, typeShape } from '../features/elements/symbols';
 
 export const ELEMENT_SRC = 'elements';
 const DRAFT_SRC = 'element-draft';
 /** Vértices e pontos médios do desenho (edição de vértices). */
 export const ELEMENT_DRAFT_VERTEX = 'element-draft-point';
 export const ELEMENT_DRAFT_MID = 'element-draft-mid';
-export const ELEMENT_CLICKABLE = ['element-point', 'element-line'];
+const DASHED = ['tracejada', 'mista', 'pontilhada'] as const;
+export const ELEMENT_CLICKABLE = ['element-point', 'element-line', ...DASHED.map((d) => `element-line-${d}`)];
+
+/** Cria a pedido as imagens dos símbolos por tipo (E9) que o mapa ainda não tem. */
+export function bindElementIcons(map: MlMap) {
+  map.on('styleimagemissing', (e: { id: string }) => {
+    const p = parseIconId(e.id);
+    if (!p || map.hasImage(e.id)) return;
+    const s = 44;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = s;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    drawSymbol(ctx, p.shape, p.fill, p.stroke, p.selected, s);
+    map.addImage(e.id, ctx.getImageData(0, 0, s, s), { pixelRatio: 2 });
+  });
+}
 const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 export function addElementLayers(map: MlMap) {
@@ -30,22 +47,27 @@ export function addElementLayers(map: MlMap) {
     id: 'element-line',
     type: 'line',
     source: ELEMENT_SRC,
-    filter: ['==', ['geometry-type'], 'LineString'],
+    filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'dash'], 'continua']],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 },
   });
+  // traço pelo tipo (descontínua, mista, balizas): uma camada por padrão
+  for (const d of DASHED)
+    map.addLayer({
+      id: `element-line-${d}`,
+      type: 'line',
+      source: ELEMENT_SRC,
+      filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'dash'], d]],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-dasharray': DASH_PATTERN[d] },
+    });
+  // símbolo pelo tipo (forma genérica), cor da categoria, contorno pela cor do estado
   map.addLayer({
     id: 'element-point',
-    type: 'circle',
+    type: 'symbol',
     source: ELEMENT_SRC,
     filter: ['==', ['geometry-type'], 'Point'],
-    paint: {
-      'circle-radius': ['case', ['get', 'selected'], 8, 6],
-      'circle-color': ['get', 'color'],
-      // contorno pela cor do estado (verde bom … vermelho em falta)
-      'circle-stroke-color': ['case', ['get', 'selected'], '#22d3ee', ['get', 'stateColor']],
-      'circle-stroke-width': ['case', ['get', 'selected'], 3, 2],
-    },
+    layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['case', ['get', 'selected'], 1, 0] },
   });
   map.addLayer({ id: 'element-draft-line', type: 'line', source: DRAFT_SRC, filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#22d3ee', 'line-width': 3, 'line-dasharray': [2, 1] } });
   map.addLayer({
@@ -81,7 +103,14 @@ export function setElementData(map: MlMap, list: ElementRow[], opts: { selectedI
         .map((e) => ({
           type: 'Feature',
           geometry: e.geomKind === 'ponto' ? { type: 'Point', coordinates: e.coords[0] } : { type: 'LineString', coordinates: e.coords },
-          properties: { id: e.id, color: categoryColor(e.category), stateColor: STATE_COLOR[e.state] ?? '#94a3b8', selected: e.id === opts.selectedId },
+          properties: {
+            id: e.id,
+            color: categoryColor(e.category),
+            stateColor: STATE_COLOR[e.state] ?? '#94a3b8',
+            selected: e.id === opts.selectedId,
+            icon: iconId(typeShape(e.type), categoryColor(e.category), STATE_COLOR[e.state] ?? '#94a3b8', e.id === opts.selectedId),
+            dash: typeDash(e.type),
+          },
         }))
     : [];
   src.setData({ type: 'FeatureCollection', features });
