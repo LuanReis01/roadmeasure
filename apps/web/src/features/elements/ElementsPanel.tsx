@@ -9,7 +9,7 @@ import { usePhotoStore } from '../photos/photoStore';
 import { useSyncStore } from '../sync/syncStore';
 import { useMapStore } from '../../store/mapStore';
 import { SENTIDO_LABEL, STATE_COLOR, STATE_LABEL, addType, catalog, categoryColor } from './catalog';
-import { elementHistory } from './elementRepo';
+import { elementHistory, LINKED_ONLY } from './elementRepo';
 import { useElementStore } from './elementStore';
 
 const btn = 'rounded border border-slate-600 px-2 py-1 text-xs hover:bg-slate-700 disabled:opacity-50';
@@ -301,7 +301,7 @@ function ElementDetail({ e, onBack }: { e: ElementRow; onBack: () => void }) {
   const { busy, notice, error, update, archive, restore, startPick } = useElementStore();
   const projects = useSyncStore((s) => s.projects);
   const owner = projects.find((p) => p.id === e.projectId);
-  const ro = readOnlyReason(owner) ?? (owner ? null : 'O levantamento deste elemento não está neste aparelho.');
+  const ro = readOnlyReason(owner) ?? (owner ? null : LINKED_ONLY);
   const photos = usePhotoStore((s) => s.list);
   const map = useMapStore((s) => s.map);
   const [hist, setHist] = useState<ElementHistoryRow[]>([]);
@@ -434,7 +434,7 @@ function ElementDetail({ e, onBack }: { e: ElementRow; onBack: () => void }) {
                   {p.name}
                 </label>
               ))}
-              <p className="text-[11px] text-slate-500">O elemento não é copiado: aparece nesses levantamentos e continua a pertencer a "{owner?.name}".</p>
+              <p className="text-[11px] text-slate-500">O elemento não é copiado: aparece nesses levantamentos e continua a pertencer a "{owner?.name}". Os membros de um levantamento ligado que não pertencem a este só o recebem se for dono ou editor desse levantamento.</p>
             </div>
           </details>
         )}

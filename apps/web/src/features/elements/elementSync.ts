@@ -7,9 +7,14 @@ import type { LonLat } from '@roadmeasure/geo';
 import { measureDb, type ElementRow, type LocalProject } from '../measure/db';
 import { diffElement, elementHistoryEntry } from './elementRepo';
 
-/** Elemento local → dados para rm.apply_op. Levantamentos ligados que ainda não existem no servidor ficam de fora. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Elemento local → dados para rm.apply_op. Levantamentos ligados que ainda não existem no servidor ficam
+ * de fora; os que não estão neste aparelho (ligados por um colega, já com o id do servidor) mantêm-se.
+ */
 export function elementToServer(e: ElementRow, remoteProjectId: string, projects: Map<string, LocalProject>): Record<string, unknown> {
-  const surveys = e.surveys.map((s) => projects.get(s)?.remoteId ?? null).filter((s): s is string => !!s);
+  const surveys = e.surveys.map((s) => (projects.has(s) ? (projects.get(s)!.remoteId ?? null) : UUID.test(s) ? s : null)).filter((s): s is string => !!s);
   return {
     projectId: remoteProjectId,
     category: e.category,

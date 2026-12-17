@@ -120,10 +120,14 @@ export async function createElement(projectId: string, input: ElementInput, find
   return e;
 }
 
+/** Elemento recebido de um levantamento ligado de que não é membro (migração 0010). */
+export const LINKED_ONLY = 'Este elemento pertence a um levantamento de que não é membro: aparece aqui porque foi ligado a um levantamento seu, só para consulta.';
+
 async function change(id: string, action: ElementAction, reason: string, fn: (e: ElementRow) => Partial<ElementRow>): Promise<ElementRow> {
   return measureDb.transaction('rw', tables(), async () => {
     const cur = await measureDb.elements.get(id);
     if (!cur) throw new Error('Elemento inexistente.');
+    if (!(await measureDb.projects.get(cur.projectId))) throw new Error(LINKED_ONLY);
     await assertWritable(cur.projectId);
     const patch = fn(cur);
     const next: ElementRow = { ...cur, ...patch };

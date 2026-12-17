@@ -638,8 +638,9 @@ async function applyChanges(changes: PullResult['changes'], report: SyncReport) 
         report.received++;
       });
     } else if (ch.entity === 'element') {
-      const lp = await localProject(String(d.projectId));
-      const localOf = (r: string) => (r === String(d.projectId) ? lp.id : (byRemote.get(r)?.id ?? r));
+      // elemento de um levantamento ligado de que não é membro (0010): fica só para consulta, sem criar
+      // aqui um projeto que não lhe foi partilhado
+      const localOf = (r: string) => byRemote.get(r)?.id ?? r;
       if (await applyElementChange(ch.id, ch.rev, d, localOf)) report.received++;
     }
   }

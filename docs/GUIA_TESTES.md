@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.17.0 · inventário e relatórios"** (versões anteriores: "v0.16.0 · inventário e relatórios", "v0.15.0 · inventário e relatórios", "v0.14.4 · inventário e relatórios", "v0.14.3 · inventário e relatórios", "v0.14.2 · inventário e relatórios", "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.18.0 · inventário e relatórios"** (versões anteriores: "v0.17.0 · inventário e relatórios", "v0.16.0 · inventário e relatórios", "v0.15.0 · inventário e relatórios", "v0.14.4 · inventário e relatórios", "v0.14.3 · inventário e relatórios", "v0.14.2 · inventário e relatórios", "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -96,6 +96,23 @@ Pode ser aplicada mais de uma vez.
 1. **SQL Editor** → novo separador → colar [`db/migrations/0009_elementos.sql`](../db/migrations/0009_elementos.sql) → **Run**. → "Success".
 2. Verificar: `select count(*) from rm.elements;` → `0`, sem erro.
 3. Na aplicação: criar um elemento num projeto partilhado → **Sincronizar**. → sem recusas. Sem a 0009, a recusa diz que falta a migração; o elemento fica no aparelho e é enviado sozinho depois.
+
+### 0.9 Aplicar a migração 0010 no Supabase (E9, elementos nos levantamentos ligados) — **por aplicar**
+O que muda: os membros de um levantamento ligado passam a **ver** (nunca a alterar) os elementos de outro levantamento ligados ao seu, mesmo sem serem membros desse outro levantamento.
+
+Regra de segurança: a ligação só conta se quem a fez for **dono ou editor** do levantamento ligado. Assim ninguém consegue pôr elementos num levantamento alheio. As ligações que não contam ficam guardadas, apenas não dão acesso.
+
+A migração **não é destrutiva** e pode ser aplicada mais de uma vez:
+- acrescenta a coluna `surveys_verified` a `rm.elements`, calculada pelo servidor;
+- atualiza as regras de leitura dos elementos e do registo de alterações;
+- atualiza `rm.sync_pull`, para que um levantamento recebido por inteiro traga também os elementos ligados;
+- nada é apagado e as revisões e o histórico não mudam.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0010_elementos_ligados.sql`](../db/migrations/0010_elementos_ligados.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) filter (where surveys_verified <> '{}') as ligados, count(*) as total from rm.elements;` → dois números, sem erro.
+3. Na aplicação, fazer a **V24** (Parte 6B).
+
+Sem a 0010, tudo funciona como até aqui: só quem é membro dos dois levantamentos vê o elemento em ambos.
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -241,12 +258,13 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V21** Símbolos por tipo (E9; v0.15.0) | Abrir **Camadas → Inventário → Símbolos por tipo** e comparar com os elementos já gravados (sinais, candeeiros, linhas). | Cada ponto aparece com a forma do seu tipo (ex.: triângulo para "Sinal de perigo"). O contorno tem a cor do estado. As linhas descontínuas e mistas aparecem tracejadas. O toque num símbolo abre o elemento. |
 | **V22** Fotografias dos colegas (E7; v0.16.0; duas contas no mesmo levantamento) | Conta A no telemóvel: tirar 2 fotografias no levantamento partilhado → **Sincronizar**. Conta B (outro aparelho ou computador, membro do levantamento) → **Sincronizar** → **Fotos**. | A mensagem diz "2 fotografia(s) de colegas". As fotografias aparecem com a miniatura, a posição, a estrada/PK e a nota, e com o aviso "Recebida de …: aqui está só a cópia reduzida". Não aparece "Verificar original". No relatório PDF de B, as imagens aparecem. Se A mudar a nota e sincronizar, a nota nova chega a B na sincronização seguinte. |
 | **V23** Validação em campo (E15; v0.17.0; 3 percursos de carro e 2 a pé) | 1) No computador, em **Medir → Linha**, desenhar sobre o **Ortofotomapa DGT 2021** (zoom máximo) o bordo direito de 1–2 km de uma estrada, e chamar-lhe "REF …". 2) No telemóvel, gravar o percurso nesse troço, junto ao bordo (pela berma, a pé, ou na via mais à direita, de carro). 3) **Rever** o percurso → **Comparar com referência (validação E15)** → escolher a medição "REF …" → **Descarregar resultados (CSV)**. Repetir com outro telemóvel, se houver. | A comparação mostra as posições comparadas, a média, a mediana, o P95, o máximo, as percentagens a ≤ 2/5/10 m e a diferença de comprimento. Enviar os CSV: servem para afinar os limiares do filtro (E3), da confiança (E4) e do ajuste à rede (E11). Valores esperados (indicativos, não garantia): mediana de 2–5 m em céu aberto; de carro, a distância inclui o desvio entre a via e o bordo desenhado. |
+| **V24** Elementos nos levantamentos ligados (E9; v0.18.0; **depois da 0010**, §0.9; contas A e B) | Conta A: criar dois levantamentos, "Origem (teste)" e "Ligado (teste)". Partilhar **só** "Ligado (teste)" com a conta B, como **leitor**. Em "Origem (teste)", criar um elemento → abri-lo → **Também nos levantamentos** → marcar "Ligado (teste)" → **Sincronizar**. Conta B: **Sincronizar** → escolher "Ligado (teste)" como levantamento ativo → **Inventário** → abrir o elemento e tentar mudar o estado. Conta A: mudar a nota do elemento → **Sincronizar**; conta B: **Sincronizar** | B vê o elemento no inventário e no mapa de "Ligado (teste)". Ao abri-lo, aparece a mensagem "pertence a um levantamento de que não é membro… só para consulta" e os campos ficam bloqueados. "Origem (teste)" **não** aparece na lista de projetos de B. A nota nova chega a B. Uma conta C sem nenhuma partilha não recebe o elemento. |
 
 **Resultado (2026-12-16):** V10–V20 validados pelo utilizador no telemóvel. A V16 foi validada depois da correção das fotografias (v0.14.4).
 
 #### Preparação da V18 e da V19 (telemóvel; ≈ 10 min antes de sair)
 
-1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.17.0 · inventário e relatórios"**.
+1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.18.0 · inventário e relatórios"**.
 2. Instalar no ecrã principal: Android/Chrome → menu ⋮ → "Instalar aplicação"; iPhone/Safari → Partilhar → "Adicionar ao ecrã principal". Abrir a partir do ícone.
 3. **Camadas → Uso sem rede:** confirmar "Pronta: abre sem rede" e tocar em **Pedir proteção**, se aparecer.
 4. **Camadas → Detalhes técnicos → Copiar para o apoio:** colar o texto numa nota. Fica como registo do aparelho **antes** do teste (núcleos, memória, tempos do motor PK neste telemóvel).
@@ -257,7 +275,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | Registo | V18 | V19 |
 |---|---|---|
 | Data, telemóvel e navegador | | |
-| Versão no cabeçalho (v0.17.0) | sim / não | sim / não |
+| Versão no cabeçalho (v0.18.0) | sim / não | sim / não |
 | Duração / posições do percurso (V18) · mosaicos e MB da área (V19) | | |
 | O mapa continuou a responder (V18) · imagem sem rede em toda a área (V19) | sim / não | sim / não |
 | Motor PK: tempo no processo principal e em segundo plano | | |
