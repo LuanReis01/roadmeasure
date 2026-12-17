@@ -1,0 +1,10 @@
+// Cloudflare Workers (plano gratuito): só ficheiros estáticos, sem código no servidor.
+// A compilação ("npm run build") gera apps/web/dist; o "npx wrangler deploy" publica essa pasta.
+// O GitHub Pages ignora este ficheiro. Ver docs/ACESSO.md §3a.
+{
+  "name": "roadmeasure",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./apps/web/dist"
+  }
+}
