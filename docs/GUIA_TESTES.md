@@ -97,7 +97,7 @@ Pode ser aplicada mais de uma vez.
 2. Verificar: `select count(*) from rm.elements;` → `0`, sem erro.
 3. Na aplicação: criar um elemento num projeto partilhado → **Sincronizar**. → sem recusas. Sem a 0009, a recusa diz que falta a migração; o elemento fica no aparelho e é enviado sozinho depois.
 
-### 0.9 Aplicar a migração 0010 no Supabase (E9, elementos nos levantamentos ligados) — **por aplicar**
+### 0.9 Aplicar a migração 0010 no Supabase (E9, elementos nos levantamentos ligados) — **aplicada (2026-12-17)**, não repetir
 O que muda: os membros de um levantamento ligado passam a **ver** (nunca a alterar) os elementos de outro levantamento ligados ao seu, mesmo sem serem membros desse outro levantamento.
 
 Regra de segurança: a ligação só conta se quem a fez for **dono ou editor** do levantamento ligado. Assim ninguém consegue pôr elementos num levantamento alheio. As ligações que não contam ficam guardadas, apenas não dão acesso.
