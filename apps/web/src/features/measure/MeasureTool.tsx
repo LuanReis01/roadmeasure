@@ -7,6 +7,7 @@ import { useGpsStore } from '../gps/gpsStore';
 import { useMeasureStore } from './measureStore';
 import { canFinish, useDrawing } from './useDrawing';
 import { ROAD_SNAP_M } from './roadMeasure';
+import TwoPointPanel from './TwoPointPanel';
 
 const KIND_TITLE: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Contar elementos', distancia: '2 pontos', percurso: 'Percurso' };
 
@@ -27,6 +28,7 @@ export default function MeasureTool() {
   const fix = useGpsStore((s) => s.fix);
   const gpsOn = useGpsStore((s) => s.status !== 'off');
   const trackBusy = useTrackStore((s) => !!s.session || s.reviewing);
+  const twoPoint = useMeasureStore((s) => s.twoPoint);
 
   useEffect(() => {
     if (!loaded) void load();
@@ -47,6 +49,14 @@ export default function MeasureTool() {
   );
 
   if (trackBusy) return null;
+  // medição nova entre 2 pontos (antes de iniciar, a medir ou depois de guardar): painel próprio
+  if ((draft && draft.kind === 'distancia' && !draft.editingId) || (!draft && twoPoint))
+    return (
+      <>
+        {toast}
+        <TwoPointPanel />
+      </>
+    );
   if (!draft) return toast || null;
 
   const r = measure(draft.kind, draft.coords);

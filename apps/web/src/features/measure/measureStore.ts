@@ -49,6 +49,12 @@ interface MeasureState {
   routing: boolean;
   /** Aviso breve ao utilizador (ex.: guardada em linha reta). */
   notice: string | null;
+  /**
+   * Medição entre 2 pontos (ferramenta "2 pontos"), fora do desenho: `setup` = painel aberto antes de
+   * Iniciar (sem rascunho, os toques no mapa não criam pontos); `done` = medição guardada, com o
+   * resultado e a opção de iniciar outra. Durante a medição é o próprio rascunho (`draft`).
+   */
+  twoPoint: { phase: 'setup' } | { phase: 'done'; savedId: string } | null;
 
   load(): Promise<void>;
   select(id: string | null): void;
@@ -58,6 +64,10 @@ interface MeasureState {
   create(m: NewMeasurement): Promise<Measurement>;
 
   startDraw(kind: MeasureKind): void;
+  /** Abre o painel da medição entre 2 pontos (só com o botão Iniciar). */
+  openTwoPoint(): void;
+  /** Fecha o painel da medição entre 2 pontos (antes de iniciar ou depois de guardar). */
+  closeTwoPoint(): void;
   editGeometry(id: string): void;
   /** Guarda o estado atual no histórico (antes de uma alteração). */
   checkpoint(): void;
@@ -92,6 +102,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   followRoad: prefs.followRoad,
   routing: false,
   notice: null,
+  twoPoint: null,
 
   async load() {
     // só o projeto ativo (ver projects.ts)
@@ -123,14 +134,22 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
 
   startDraw(kind) {
-    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null });
+    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null, twoPoint: null });
     // medição por pontos pela estrada: preparar já a rede (em segundo plano) para o 2.º toque ser imediato
     if (kind === 'distancia' && get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
+  },
+  openTwoPoint() {
+    set({ draft: null, past: [], future: [], notice: null, twoPoint: { phase: 'setup' } });
+    if (get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
+  },
+  closeTwoPoint() {
+    set({ twoPoint: null });
   },
   editGeometry(id) {
     const m = get().list.find((x) => x.id === id);
     if (!m) return;
     set({
+      twoPoint: null,
       draft: { kind: m.kind, coords: [...m.coords], editingId: id, origin: m.origin === 'pk' || m.origin === 'estrada' ? 'desenho' : m.origin, gpsAccuracy: m.gpsAccuracy, selected: null },
       past: [],
       future: [],
@@ -188,13 +207,16 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     set({ draft: { ...d, coords: future[0], selected: null }, past: [...past, d.coords], future: future.slice(1) });
   },
   cancel() {
-    set({ draft: null, past: [], future: [] });
+    set({ draft: null, past: [], future: [], twoPoint: null });
   },
   async finish() {
     const d = get().draft;
     if (!d || get().routing) return null;
     try {
-      return await get().saveDraft(d);
+      const saved = await get().saveDraft(d);
+      // medição nova entre 2 pontos: mostrar o resultado e a opção de iniciar outra
+      if (saved && d.kind === 'distancia' && !d.editingId) set({ twoPoint: { phase: 'done', savedId: saved.id } });
+      return saved;
     } catch (e) {
       // ex.: projeto ativo só de leitura — o desenho fica aberto (pode ser cancelado)
       alert((e as Error).message);
