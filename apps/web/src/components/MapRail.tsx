@@ -1,6 +1,7 @@
 /**
  * Barra flutuante na lateral direita do mapa (pensada para telemóvel e tablet):
- *  - Medir: abre o menu com todas as ferramentas (linha, área, contar, 2 pontos, percurso GPS);
+ *  - Medir: abre o menu com todas as ferramentas (linha, 2 pontos, área, rotunda e meia rotunda na
+ *    ortofoto, contar, percurso GPS);
  *  - GPS: mostrar/centrar a minha localização;
  *  - PK: registar a referência PK observada;
  *  - aproximar/afastar e repor o norte (só aparece com o mapa rodado ou inclinado).
@@ -98,6 +99,8 @@ export default function MapRail() {
       useMeasureStore.getState().openTwoPoint();
     } },
     { key: 'area', label: 'Área', hint: 'Polígono: área e perímetro', icon: 'M5 7 L17 4 L20 16 L8 20 Z', color: 'text-rose-300', run: draw('area') },
+    { key: 'rotunda', label: 'Rotunda', hint: 'Perímetro, marcando o contorno na ortofoto', icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6', color: 'text-pink-300', run: draw('rotunda') },
+    { key: 'meia-rotunda', label: 'Meia rotunda', hint: 'Comprimento do arco, na ortofoto', icon: 'M4 18a8 8 0 0 1 16 0 M4 18h.01 M20 18h.01', iconW: 2.5, color: 'text-pink-300', run: draw('meia-rotunda') },
     { key: 'pontos', label: 'Contar', hint: 'Contar elementos (pontos)', icon: 'M6 6h.01M18 8h.01M9 17h.01M16 18h.01', iconW: 4, color: 'text-rose-300', run: draw('pontos') },
     ...(['pe', 'carro'] as TrackMode[]).map((m) => ({
       key: `track-${m}`,

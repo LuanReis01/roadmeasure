@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import type { LonLat, MeasureKind } from '@roadmeasure/geo';
+import { isOrthoKind, type LonLat, type MeasureKind } from '@roadmeasure/geo';
+import { useMapStore } from '../../store/mapStore';
+import { buildOrthoMeta, showMeasureImagery } from './orthoMeasure';
 import type { Measurement, MeasureOrigin } from './db';
 import { createMeasurement, deleteMeasurement, listMeasurements, restoreMeasurement, updateMeasurement, type NewMeasurement } from './measureRepo';
 import { activeProjectId } from './projects';
@@ -16,7 +18,7 @@ export interface Draft {
   selected: number | null;
 }
 
-export const KIND_NAME: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância', percurso: 'Percurso' };
+export const KIND_NAME: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância', percurso: 'Percurso', rotunda: 'Rotunda', 'meia-rotunda': 'Meia rotunda' };
 const HISTORY_MAX = 200;
 const PREFS_KEY = 'roadmeasure.measurePrefs.v1';
 type Prefs = { snap: boolean; followRoad: boolean };
@@ -135,6 +137,8 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
 
   startDraw(kind) {
     set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null, twoPoint: null });
+    // rotunda / meia rotunda: medir sobre a ortofoto DGT 2021
+    if (isOrthoKind(kind)) showMeasureImagery();
     // medição por pontos pela estrada: preparar já a rede (em segundo plano) para o 2.º toque ser imediato
     if (kind === 'distancia' && get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
   },
@@ -155,6 +159,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
       future: [],
       selectedId: id,
     });
+    if (isOrthoKind(m.kind)) showMeasureImagery();
   },
   checkpoint() {
     const d = get().draft;
@@ -227,6 +232,9 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
   async saveDraft(d) {
     let saved: Measurement | null = null;
+    // rotunda / meia rotunda: metadados da imagem e da estimativa (recalculados a cada gravação)
+    const ms = useMapStore.getState();
+    const ortho = isOrthoKind(d.kind) ? buildOrthoMeta(d.kind, d.coords, ms.map?.getZoom() ?? ms.zoom, ms.imagery) : undefined;
     if (!d.editingId && d.kind === 'distancia' && d.coords.length === 2 && get().followRoad) {
       // medição por pontos pela estrada: linha ao longo do eixo da RRN (ou linha reta, com aviso)
       set({ routing: true });
@@ -266,7 +274,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
         return old ?? null;
       }
       const pkPatch = old?.origin === 'pk' ? { road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null } : old?.origin === 'estrada' ? { route: null } : {};
-      await get().update(d.editingId, { coords: d.coords, origin: d.origin, gpsAccuracy: d.gpsAccuracy, ...pkPatch });
+      await get().update(d.editingId, { coords: d.coords, origin: d.origin, gpsAccuracy: d.gpsAccuracy, ...pkPatch, ...(ortho ? { route: ortho } : {}) });
       saved = get().list.find((x) => x.id === d.editingId) ?? null;
     } else {
       const n = get().list.filter((m) => m.kind === d.kind).length + 1;
@@ -284,6 +292,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
         pkQuality: null,
         pkSource: null,
         gpsAccuracy: d.gpsAccuracy,
+        ...(ortho ? { route: ortho } : {}),
       });
     }
     set({ draft: null, past: [], future: [], selectedId: saved?.id ?? null });

@@ -5,7 +5,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 | # | Integração | Estado | Última verificação |
 |---|---|---|---|
 | 1 | DGT — WMS Ortos2021 | ✅ Ativa | 11/12/2026 |
-| 2 | DGT — WMS OrtoSat2023 | ✅ Ativa | 11/12/2026 |
+| 2 | DGT — WMS OrtoSat2023 | ✅ Ativa — **só consulta** (licença sem uso comercial, ver §2) | 17/12/2026 |
 | 3 | OpenFreeMap (estilo `liberty`) | ✅ Ativa | 11/12/2026 |
 | 4 | Nominatim (OSM) | ✅ Ativa | 11/12/2026 |
 | 5 | IP — Rede Rodoviária Nacional (dados.gov.pt) | ✅ Ativa (dados estáticos) | 11/12/2026 |
@@ -27,12 +27,15 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 - **Cobertura:** Portugal Continental. A zoom < 9 o serviço devolve imagem vazia; a app só pede mosaicos a partir do zoom 9.
 - **Código:** `apps/web/src/map/basemaps.ts`
 - **Offline (Fase 5):** permitido guardar mosaicos em cache (sem restrições declaradas).
+- **Medições sobre a imagem (v0.24.0):** é a única imagem usada pelas ferramentas Rotunda e Meia rotunda (25 cm, 2021). A licença formal do produto (por exemplo, CC BY 4.0) não aparece no serviço; o GetCapabilities declara apenas "sem restrições" e "sem taxas". **A confirmar por escrito com a DGT** antes de uso comercial.
+- **Incidente (17/12/2026, ≈ 12:54 de Lisboa):** os certificados TLS de `cartografia.dgterritorio.gov.pt` e `ortos.dgterritorio.gov.pt` expiraram (válidos até 17/12/2026 12:54:30 GMT). O navegador recusa os mosaicos e a imagem não carrega. A aplicação deteta-o (≥ 3 mosaicos recusados em 20 s), mostra um aviso ("o serviço da DGT não está a responder") e impede concluir rotundas sem imagem. Fica resolvido quando a DGT renovar o certificado. Não há forma segura de contornar.
 
 ## 2. DGT — OrtoSat 2023 (WMS)
 
 - **Endpoint:** `https://ortos.dgterritorio.gov.pt/wms/ortosat2023`
 - **Camada:** `ortoSat2023-CorVerdadeira` (também existe `ortoSat2023-FalsaCor`)
-- Restantes condições idênticas a (1).
+- **Licença (verificada a 17/12/2026, [Termo de utilização](https://www.dgterritorio.gov.pt/sites/default/files/ficheiros-dgt/Termo_de_utilizacao-OrtoSat2023.pdf)):** acordo Airbus Defence and Space / DGT (abril de 2023). Licença limitada, que pode ser sublicenciada só a **entidades públicas portuguesas**. O art. 1.2 a) proíbe obter "qualquer ganho direto ou indireto" com o produto ou com produtos derivados. **Não é compatível com uso comercial.** Na aplicação fica só como imagem de consulta: as ferramentas Rotunda e Meia rotunda recusam-na. Resolução: 30 cm (Pléiades Neo, 2023).
+- Nota: o GetCapabilities não declara restrições, mas a licença do produto prevalece.
 - Nota: os endpoints `ortos.dgterritorio.gov.pt/wms/ortos2021` e `/ortos2018` devolvem 404; o Ortos2021 está em `cartografia.dgterritorio.gov.pt`.
 
 ## 3. OpenFreeMap
@@ -117,6 +120,11 @@ Base própria no dispositivo (IndexedDB `roadmeasure-pk` v2, tabelas `refs` e `r
 **Regras de fusão (`mergePackage`, `refsModel.ts`):** referência nova → acrescentada; conteúdo igual → sem alteração; só o remetente tem alterações novas (pelo histórico) → atualizada; só o local tem alterações novas → mantém-se a local; alterações dos dois lados → **conflito** (a local mantém-se, a recebida fica pendente até decisão do utilizador). Histórico = união por identificador. **Nada é apagado**; reimportar o mesmo pacote não duplica dados.
 
 **Exportações:** CSV (`;`, UTF-8 com BOM) e GeoJSON das referências (filtradas), GeoJSON dos PK **calculados** de uma estrada (propriedade `tipo: "PK calculado"`).
+
+## 12. OpenAerialMap — não integrada
+
+- Fonte complementar possível de imagens, licenciadas imagem a imagem (normalmente CC BY 4.0). Em Portugal Continental a cobertura é pontual, e a ortofoto da DGT cobre o território todo a 25 cm.
+- **Não integrada na v0.24.0.** Para integrar, cada imagem teria de ser escolhida com a licença confirmada, e a sua resolução e data guardadas com a medição (os campos já existem em `route.imagem`).
 
 ## 7. Google Maps Platform
 

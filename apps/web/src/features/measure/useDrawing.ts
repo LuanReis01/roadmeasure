@@ -31,6 +31,7 @@ export function canFinish(): boolean {
   const d = useMeasureStore.getState().draft;
   if (!d) return false;
   if (d.kind === 'distancia') return d.coords.length === 2;
+  if (d.kind === 'rotunda' || d.kind === 'meia-rotunda') return d.coords.length >= 3;
   return d.kind === 'linha' || d.kind === 'percurso' ? d.coords.length >= 2 : d.kind === 'area' ? d.coords.length >= 3 : d.coords.length >= 1;
 }
 

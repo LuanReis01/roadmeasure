@@ -7,6 +7,7 @@ export * from './linref';
 export * from './spatialIndex';
 export * from './pkio';
 export * from './measure';
+export * from './circle';
 export * from './pkrefs';
 export * from './track';
 export * from './signal';

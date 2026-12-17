@@ -14,6 +14,18 @@ export interface ImageryDef {
   label: string;
   description: string;
   source: RasterSourceSpecification;
+  /** Ano da cobertura. */
+  year: number;
+  /** Resolução no terreno (m por píxel da imagem). */
+  gsd: number;
+  /**
+   * Pode ser usada para medir em trabalho comercial (ferramentas Rotunda / Meia rotunda).
+   * OrtoSat2023: licença Airbus/DGT limitada a entidades públicas, sem ganho direto ou indireto
+   * (art. 1.2 a) — fica só como imagem de consulta.
+   */
+  measurable: boolean;
+  /** Condições de utilização (resumo, ver docs/INTEGRACOES.md). */
+  terms: string;
 }
 
 function dgtWms(base: string, layer: string, attribution: string): RasterSourceSpecification {
@@ -36,6 +48,10 @@ export const IMAGERY: ImageryDef[] = [
     id: 'dgt-ortos2021',
     label: 'Ortofotomapa DGT 2021',
     description: 'Ortofotos oficiais 25 cm (Continente). Melhor para medir marcações.',
+    year: 2021,
+    gsd: 0.25,
+    measurable: true,
+    terms: 'DGT, serviço WMS aberto: sem restrições de acesso nem taxas declaradas; atribuição © DGT.',
     source: dgtWms(
       'https://cartografia.dgterritorio.gov.pt/wms/ortos2021',
       'Ortos2021-RGB',
@@ -45,7 +61,11 @@ export const IMAGERY: ImageryDef[] = [
   {
     id: 'dgt-ortosat2023',
     label: 'Satélite DGT 2023',
-    description: 'Imagem de satélite de muito alta resolução, cor verdadeira (Continente).',
+    description: 'Imagem de satélite de muito alta resolução, cor verdadeira (Continente). Só consulta: a licença não permite uso comercial.',
+    year: 2023,
+    gsd: 0.3,
+    measurable: false,
+    terms: 'Licença Airbus DS / DGT: uso por entidades públicas, sem ganho direto ou indireto (art. 1.2 a).',
     source: dgtWms(
       'https://ortos.dgterritorio.gov.pt/wms/ortosat2023',
       'ortoSat2023-CorVerdadeira',
@@ -53,6 +73,9 @@ export const IMAGERY: ImageryDef[] = [
     ),
   },
 ];
+
+/** Imagem usada para medir rotundas (a única cobertura aérea com licença compatível). */
+export const MEASURE_IMAGERY: ImageryId = 'dgt-ortos2021';
 
 export type BaseMode = 'satellite' | 'hybrid' | 'map';
 

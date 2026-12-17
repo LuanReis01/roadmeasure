@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { formatArea, formatLength, geodesicAzimuth, measure, type MeasureKind } from '@roadmeasure/geo';
+import { centroidLonLat, formatArea, formatLength, geodesicAzimuth, isOrthoKind, measure, orthoCurve, pointSigma, type MeasureKind } from '@roadmeasure/geo';
+import { metersPerPixel } from '../../store/mapStore';
+import { ORTHO_MIN_ZOOM, measureImagery, orthoBlocker, showMeasureImagery } from './orthoMeasure';
 import { useTrackStore } from '../track/trackStore';
 import { useMapStore } from '../../store/mapStore';
 import { setSavedMeasurements } from '../../map/measureLayer';
@@ -9,7 +11,7 @@ import { canFinish, useDrawing } from './useDrawing';
 import { ROAD_SNAP_M } from './roadMeasure';
 import TwoPointPanel from './TwoPointPanel';
 
-const KIND_TITLE: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Contar elementos', distancia: '2 pontos', percurso: 'Percurso' };
+const KIND_TITLE: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Contar elementos', distancia: '2 pontos', percurso: 'Percurso', rotunda: 'Rotunda (ortofoto)', 'meia-rotunda': 'Meia rotunda (ortofoto)' };
 
 // botões confortáveis ao toque (maiores em ecrãs táteis)
 const btn = 'rounded-lg px-3 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:px-3.5 pointer-coarse:py-2.5 pointer-coarse:text-sm';
@@ -29,6 +31,10 @@ export default function MeasureTool() {
   const gpsOn = useGpsStore((s) => s.status !== 'off');
   const trackBusy = useTrackStore((s) => !!s.session || s.reviewing);
   const twoPoint = useMeasureStore((s) => s.twoPoint);
+  const zoom = useMapStore((s) => s.zoom);
+  const baseMode = useMapStore((s) => s.baseMode);
+  const imagery = useMapStore((s) => s.imagery);
+  const imageryDown = useMapStore((s) => s.imageryDown);
 
   useEffect(() => {
     if (!loaded) void load();
@@ -62,8 +68,22 @@ export default function MeasureTool() {
   const r = measure(draft.kind, draft.coords);
   const ready = canFinish();
   const twoPoints = draft.kind === 'distancia';
+  const ortho = isOrthoKind(draft.kind);
+  // rotunda / meia rotunda: estimativa com a incerteza do zoom atual
+  const oc = ortho
+    ? orthoCurve(draft.kind as 'rotunda' | 'meia-rotunda', draft.coords, pointSigma(measureImagery().gsd, metersPerPixel(draft.coords.length ? centroidLonLat(draft.coords)[1] : 39.5, zoom)))
+    : null;
+  const blocker = ortho ? orthoBlocker(baseMode, imagery, zoom, imageryDown, draft.coords) : null;
   const roadMode = twoPoints && followRoad && !draft.editingId;
-  const hint = routing
+  const hint = ortho
+    ? draft.kind === 'rotunda'
+      ? draft.coords.length < 3
+        ? `Toque no contorno (ponto ${draft.coords.length + 1}; o ideal são 5 a 8, à volta toda).`
+        : 'Mais pontos à volta do contorno, ou arraste-os para ajustar.'
+      : draft.coords.length < 3
+        ? `Marque por ordem: início, intermédios, fim (ponto ${draft.coords.length + 1}).`
+        : 'Do 1.º ao último ponto. Arraste os pontos para ajustar.'
+    : routing
     ? 'A calcular o caminho pela estrada…'
     : twoPoints
       ? draft.coords.length === 0
@@ -102,10 +122,37 @@ export default function MeasureTool() {
               {r.vertices} {draft.kind === 'pontos' ? 'elementos' : 'vértices'}
             </span>
           )}
+          {oc && oc.fit && !oc.errors.length && (
+            <>
+              <span className="font-mono text-base text-white">{formatLength(oc.length)}</span>
+              <span className="text-slate-400">{draft.kind === 'rotunda' ? 'perímetro' : 'arco'} · ± {formatLength(oc.uncertainty)} (estimativa)</span>
+            </>
+          )}
           {draft.gpsAccuracy !== null && <span className="text-slate-400">GPS ± {Math.round(draft.gpsAccuracy)} m</span>}
         </div>
+        {ortho && (
+          // compacto: no telemóvel o painel não pode tapar a rotunda
+          <div className="border-b border-slate-700 px-3 py-1 text-[11px] leading-snug pointer-coarse:text-xs">
+            <span className="text-amber-200/90" title="Estimativa por imagem aérea, sem precisão topográfica">
+              Estimativa · {measureImagery().label} ({String(measureImagery().gsd).replace('.', ',')} m)
+              {zoom < ORTHO_MIN_ZOOM && !blocker ? ` · aproxime (zoom ${zoom.toFixed(0)} → ${ORTHO_MIN_ZOOM})` : ''}
+            </span>
+            {blocker ? (
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-red-300">
+                {blocker}
+                {baseMode === 'map' || imagery !== measureImagery().id ? (
+                  <button className="rounded bg-slate-700 px-2 py-1 text-slate-100 hover:bg-slate-600" onClick={showMeasureImagery}>
+                    Mostrar a ortofoto
+                  </button>
+                ) : null}
+              </span>
+            ) : (
+              oc?.warnings[0] && <span className="mt-0.5 block text-amber-300">{oc.warnings[0]}</span>
+            )}
+          </div>
+        )}
         <div className="px-3 py-1.5 text-slate-400">
-          {r.errors.length && draft.coords.length >= (draft.kind === 'area' ? 3 : 2) && !twoPoints ? <span className="text-red-300">{r.errors.join(' ')}</span> : hint}
+          {r.errors.length && draft.coords.length >= (draft.kind === 'area' || ortho ? 3 : 2) && !twoPoints ? <span className="text-red-300">{r.errors.join(' ')}</span> : hint}
         </div>
         {twoPoints && !draft.editingId && (
           <div className="flex flex-wrap gap-1.5 px-3 pb-2" role="radiogroup" aria-label="Como medir entre os 2 pontos">
@@ -142,7 +189,7 @@ export default function MeasureTool() {
           >
             ⌫ Apagar
           </button>
-          {gpsOn && (
+          {gpsOn && !ortho && (
             <button
               className={`${btn} bg-blue-700 text-white hover:bg-blue-600`}
               disabled={!fix || routing}
@@ -152,7 +199,7 @@ export default function MeasureTool() {
               + GPS{fix ? ` ± ${Math.round(fix.accuracy)} m` : ''}
             </button>
           )}
-          {!twoPoints && (
+          {!twoPoints && !ortho && (
             <label className="flex cursor-pointer items-center gap-1.5 px-1 text-slate-300" title="Os pontos colocados perto de uma estrada da rede nacional são encaixados no eixo oficial (IP)">
               <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} className="h-4 w-4 accent-rose-500" />
               Encaixar no eixo
@@ -163,7 +210,7 @@ export default function MeasureTool() {
             Cancelar
           </button>
           {!(roadMode && draft.coords.length < 2) && (
-            <button className={`${btn} bg-rose-600 font-semibold text-white hover:bg-rose-500`} disabled={!ready || r.errors.length > 0 || routing} onClick={() => void finish()}>
+            <button className={`${btn} bg-rose-600 font-semibold text-white hover:bg-rose-500`} disabled={!ready || r.errors.length > 0 || routing || !!blocker} onClick={() => void finish()}>
               Concluir
             </button>
           )}

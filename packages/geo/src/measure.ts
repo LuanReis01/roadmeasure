@@ -5,6 +5,7 @@
 import { Geodesic } from 'geographiclib-geodesic';
 import { lonLatToPtTm06, type LonLat, type XY } from './crs';
 import { geodesicDistance, polylineLength } from './geodesic';
+import { halfRoundabout, roundabout } from './circle';
 
 const geod = Geodesic.WGS84;
 
@@ -90,8 +91,16 @@ export function isSelfIntersecting(ring: LonLat[]): boolean {
  *   (não é a distância ao longo da estrada).
  * - percurso: trajetória GPS; comprimento = soma dos segmentos válidos (os segmentos indicados
  *   em `breaks` — pausas e lacunas de sinal — não são contabilizados).
+ * - rotunda: pontos no contorno de uma rotunda, marcados sobre a ortofoto; comprimento = perímetro
+ *   do círculo ajustado (ver circle.ts).
+ * - meia-rotunda: pontos por ordem ao longo de um arco; comprimento = comprimento do arco do 1.º ao
+ *   último ponto.
  */
-export type MeasureKind = 'linha' | 'area' | 'pontos' | 'distancia' | 'percurso';
+export type MeasureKind = 'linha' | 'area' | 'pontos' | 'distancia' | 'percurso' | 'rotunda' | 'meia-rotunda';
+
+/** Medições sobre a ortofoto (estimativas por imagem aérea). */
+export const ORTHO_KINDS: readonly MeasureKind[] = ['rotunda', 'meia-rotunda'];
+export const isOrthoKind = (k: MeasureKind): k is 'rotunda' | 'meia-rotunda' => k === 'rotunda' || k === 'meia-rotunda';
 
 /** Versão do método de cálculo (guardada com cada medição para auditoria). */
 export const CALC_VERSION = 1;
@@ -161,6 +170,11 @@ export function measure(kind: MeasureKind, coords: LonLat[], breaks: readonly nu
       planarLength = planarLengthPtTm06([...pts, pts[0]]);
       planarArea = planarAreaPtTm06(pts);
     }
+  } else if (kind === 'rotunda' || kind === 'meia-rotunda') {
+    const c = kind === 'rotunda' ? roundabout(pts) : halfRoundabout(pts);
+    errors.push(...c.errors);
+    length = c.length;
+    planarLength = c.length;
   } else if (pts.length < 1) {
     errors.push('Sem pontos.');
   }

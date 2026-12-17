@@ -8,7 +8,7 @@ import { quantities, type ElementState, type Measurement, type MeasureOrigin } f
 import { STATE_LABEL } from '../elements/catalog';
 import { gpsNotes, gpsSummary, inPkInterval, type GpsSummary, type ReportExtras } from './reportExtras';
 
-export const KIND_LABEL: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS' };
+export const KIND_LABEL: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS', rotunda: 'Rotunda (ortofoto)', 'meia-rotunda': 'Meia rotunda (ortofoto)' };
 export const ORIGIN_LABEL: Record<MeasureOrigin, string> = { desenho: 'Desenhada no mapa', gps: 'Pontos GPS', pk: 'Entre PK (eixo)', estrada: 'Pela estrada (eixo da RRN)' };
 /** PK das medições são sempre calculados ao longo do eixo; a classificação indica a fonte da calibração. */
 export const PK_QUALITY_LABEL: Record<PkQuality, string> = {
@@ -200,6 +200,8 @@ export function buildReport(list: Measurement[], meta: ReportMeta, extras: Repor
     'Os PK indicados são calculados por interpolação ao longo do eixo entre referências; não são PK oficiais, exceto quando a fonte oficial é indicada.',
   ];
   if (rows.some((r) => r.excluded)) notes.push('Percursos GPS: as pausas e lacunas de sinal não são contabilizadas.');
+  if (rows.some((r) => r.kind === 'rotunda' || r.kind === 'meia-rotunda'))
+    notes.push('Rotundas e meias rotundas: perímetro / comprimento do arco estimados sobre a ortofoto (DGT 2021, 25 cm), por ajuste de um círculo aos pontos marcados. Estimativa por imagem aérea, sem precisão topográfica.');
   if (rows.some((r) => r.kind === 'distancia')) notes.push('Distância (2 pontos): linha reta geodésica, não é a distância ao longo da estrada.');
   const gps = gpsSummary(rows, list);
   notes.push(...gpsNotes(gps));

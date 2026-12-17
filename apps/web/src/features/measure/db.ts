@@ -48,6 +48,33 @@ export interface RouteMeta {
   origemAnterior?: 'desenho' | 'gps';
 }
 
+/**
+ * Medição sobre a ortofoto (rotunda / meia rotunda): estimativa por imagem aérea. Guardada na mesma
+ * coluna jsonb `route` (metadados do cálculo). O comprimento é sempre recalculado a partir dos
+ * pontos; os valores aqui são o registo do momento do cálculo.
+ */
+export interface OrthoMeta {
+  metodo: 'ortofoto-circulo';
+  /** Estimativa por imagem aérea, sem precisão topográfica. */
+  estimativa: true;
+  imagem: { id: string; nome: string; ano: number; resolucaoM: number };
+  /** Zoom do mapa e metros por píxel do ecrã ao concluir. */
+  zoom: number;
+  metrosPorPixel: number;
+  /** Incerteza de cada ponto (m) e do comprimento (m). */
+  incertezaPontoM: number;
+  comprimentoM: number;
+  incertezaM: number;
+  /** Rotunda: ângulo coberto pelos pontos; meia rotunda: ângulo do arco (graus). */
+  anguloGraus: number;
+  /** Afastamento médio quadrático dos pontos ao círculo ajustado (m). */
+  afastamentoM: number;
+  calculadoEm: string;
+}
+
+export const isOrthoMeta = (r: Measurement['route']): r is OrthoMeta => !!r && (r as OrthoMeta).metodo === 'ortofoto-circulo';
+export const isRouteMeta = (r: Measurement['route']): r is RouteMeta => !!r && !isOrthoMeta(r);
+
 /** Início da nota gerada pelo cálculo pela estrada (identifica as medições antigas — E5). */
 export const ROAD_NOTE_PREFIX = 'Medição por 2 pontos ao longo do eixo da Rede Rodoviária Nacional';
 
@@ -100,8 +127,8 @@ export interface Measurement {
   trackId: string | null;
   /** Última revisão confirmada pelo servidor (null/ausente = nunca enviada). Ver features/sync. */
   syncRev?: number | null;
-  /** E5: metadados do cálculo pela estrada (só na origem 'estrada'). */
-  route?: RouteMeta | null;
+  /** E5: metadados do cálculo pela estrada (só na origem 'estrada'); rotundas: metadados da ortofoto. */
+  route?: RouteMeta | OrthoMeta | null;
 }
 
 /** Campos acrescentados na v2 (valores atribuídos às medições da v1 na migração). */
@@ -480,5 +507,7 @@ export function quantities(m: QInput): { geo: MeasureResult; main: Quantity; ext
     return { geo, main: { value: geo.length * k, unit: 'm', formula: `soma de ${geo.segments.length - (m.breaks?.length ?? 0)} segmentos${ex}${times}` }, extra: null };
   }
   if (m.kind === 'area') return { geo, main: { value: geo.area * k, unit: 'm²', formula: `${nf(geo.area)} m²${times}` }, extra: null };
+  if (m.kind === 'rotunda') return { geo, main: { value: geo.length * k, unit: 'm', formula: `perímetro ${nf(geo.length)} m, na ortofoto${times}` }, extra: null };
+  if (m.kind === 'meia-rotunda') return { geo, main: { value: geo.length * k, unit: 'm', formula: `arco ${nf(geo.length)} m, na ortofoto${times}` }, extra: null };
   return { geo, main: { value: geo.vertices * k, unit: 'un', formula: `${geo.vertices} pontos${times}` }, extra: null };
 }

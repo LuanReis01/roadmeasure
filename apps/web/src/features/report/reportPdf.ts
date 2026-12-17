@@ -4,7 +4,7 @@
  * sem imagens de servidores de mapas), tabela das medições com total e notas de método.
  * Cada página tem rodapé com projeto, data, autor e "página i de N".
  */
-import { formatPk, type LonLat } from '@roadmeasure/geo';
+import { formatPk, orthoOutline, type LonLat } from '@roadmeasure/geo';
 import { STATE_LABEL } from '../elements/catalog';
 import { splitAtBreaks } from '../../map/measureLayer';
 import { A4, PdfDoc, fit, wrap, type RGB } from './pdfDoc';
@@ -22,6 +22,8 @@ const KIND_COLOR: Record<string, RGB> = {
   pontos: [0.55, 0.2, 0.7],
   distancia: [0.1, 0.55, 0.3],
   percurso: [0.86, 0.15, 0.15],
+  rotunda: [0.75, 0.1, 0.45],
+  'meia-rotunda': [0.75, 0.1, 0.45],
 };
 const lighten = (c: RGB, k = 0.75): RGB => c.map((v) => v + (1 - v) * k) as RGB;
 
@@ -132,6 +134,7 @@ function drawMap(w: Writer, rows: ReportRow[], extras: PdfExtras) {
     const c = KIND_COLOR[r.kind];
     if (r.kind === 'area') d.path(r.coords.map(toPage), { fill: lighten(c), stroke: c, width: 1, close: true });
     else if (r.kind === 'pontos') r.coords.forEach((p) => { const [x, y] = toPage(p); d.circle(x, y, 2.2, { fill: c }); });
+    else if (r.kind === 'rotunda' || r.kind === 'meia-rotunda') d.path(orthoOutline(r.kind, r.coords).map(toPage), { stroke: c, width: 1.8 });
     else if (r.kind === 'percurso') splitAtBreaks(r.coords, r.breaks).forEach((part) => d.path(part.map(toPage), { stroke: c, width: 1.6 }));
     else d.path(r.coords.map(toPage), { stroke: c, width: 1.8, dash: r.kind === 'distancia' ? [4, 2] : undefined });
   }

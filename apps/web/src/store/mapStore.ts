@@ -41,6 +41,9 @@ interface MapState extends Prefs {
   cursor: [number, number] | null;
   zoom: number;
   picked: Picked | null;
+  /** Imagem (ortofoto/satélite) cujo serviço está a falhar (mosaicos recusados), ou null. */
+  imageryDown: ImageryId | null;
+  setImageryDown: (i: ImageryId | null) => void;
   setMap: (m: MlMap | null) => void;
   setStyleReady: (v: boolean) => void;
   setBaseMode: (m: BaseMode) => void;
@@ -95,5 +98,7 @@ export const useMapStore = create<MapState>((set, get) => {
     setCursor: (cursor) => set({ cursor }),
     setZoom: (zoom) => set({ zoom }),
     setPicked: (picked) => set({ picked }),
+    imageryDown: null,
+    setImageryDown: (imageryDown) => get().imageryDown !== imageryDown && set({ imageryDown }),
   };
 });

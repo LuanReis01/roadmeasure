@@ -157,7 +157,14 @@ export default function MapView() {
       setStyleReady(true);
     });
 
+    // serviço da imagem em falha (ex.: certificado expirado do servidor): ≥ 3 mosaicos recusados em 20 s
+    const imageryIds = new Set<string>(IMAGERY.map((i) => i.id));
+    const fails = new Map<string, number[]>();
     m.on('sourcedata', (e) => {
+      if (imageryIds.has(e.sourceId) && (e as unknown as { tile?: unknown }).tile && useMapStore.getState().imageryDown === e.sourceId) {
+        fails.delete(e.sourceId);
+        useMapStore.getState().setImageryDown(null);
+      }
       if (e.sourceId === RRN_SOURCE && useMapStore.getState().rrnStatus === 'loading' && m.isSourceLoaded(RRN_SOURCE)) {
         setRrnStatus('ready');
       }
@@ -166,6 +173,12 @@ export default function MapView() {
       const msg = e.error?.message ?? String(e.error);
       const src = (e as unknown as { sourceId?: string }).sourceId;
       if (src === RRN_SOURCE) setRrnStatus('error');
+      if (src && imageryIds.has(src)) {
+        const now = Date.now();
+        const list = [...(fails.get(src) ?? []).filter((t) => now - t < 20000), now];
+        fails.set(src, list);
+        if (list.length >= 3) useMapStore.getState().setImageryDown(src as ImageryId);
+      }
       // Falhas pontuais de mosaicos não bloqueiam; só o estilo base é crítico.
       if (!m.isStyleLoaded() && !src) setError(`Não foi possível carregar o mapa base: ${msg}`);
       console.warn('[mapa]', src ?? '', msg);
@@ -306,10 +319,23 @@ export default function MapView() {
     if (map && styleReady) setRrnVisible(map, showRrn);
   }, [map, styleReady, showRrn]);
 
+  const imageryDown = useMapStore((s) => s.imageryDown);
+  const baseModeNow = useMapStore((s) => s.baseMode);
+  const imageryNow = useMapStore((s) => s.imagery);
+  const downLabel = IMAGERY.find((i) => i.id === imageryDown)?.label;
+
   return (
     <div className="absolute inset-0">
       {/* h-full em vez de absolute: o MapLibre impõe position: relative no contentor */}
       <div ref={container} className="h-full w-full" aria-label="Mapa" />
+      {imageryDown && imageryDown === imageryNow && baseModeNow !== 'map' && (
+        <div role="alert" className="absolute left-2 right-[4.5rem] top-2 z-20 rounded-lg border border-amber-500/70 bg-slate-900/95 px-3 py-2 text-xs text-amber-100 shadow-xl sm:right-auto sm:max-w-md pointer-coarse:text-sm">
+          <b>{downLabel}: o serviço da DGT não está a responder.</b> A imagem não carrega (por exemplo, certificado do servidor da DGT expirado). O resto da aplicação funciona; os dados não são afetados.
+          <button onClick={() => useMapStore.getState().setBaseMode('map')} className="mt-1.5 block rounded bg-slate-700 px-2.5 py-1.5 font-medium text-slate-100 hover:bg-slate-600">
+            Mudar para Mapa
+          </button>
+        </div>
+      )}
       {error && (
         <div className="absolute left-1/2 top-4 z-10 -translate-x-1/2 rounded border border-red-700 bg-red-950/95 px-4 py-2 text-sm text-red-100 shadow">
           {error}

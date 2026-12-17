@@ -36,7 +36,7 @@ Data: 2026-12-12. Limites dos planos gratuitos: ver [PLANO_CLOUD_GRATUITA.md](PL
 | Supabase | Base, Auth, Storage | ✅ | 500 MB base, 1 GB ficheiros, 5 GB tráfego, pausa após 7 dias, sem backups | Média (Auth e API) | Plano pago **só com autorização** | Neon + Auth própria; servidor próprio |
 | Neon | Plano B da base | ✅ | 1 GB/projeto, 100 CU-h/mês | Baixa | Idem | Servidor próprio |
 | GitHub | Código, backups | ✅ | Minutos de Actions em privados | Baixa | — | GitLab, cópias locais |
-| DGT WMS | Ortofotomapas | ✅ | Sem SLA | Baixa | — | OpenFreeMap / imagens próprias |
+| DGT WMS | Ortofotomapas | ✅ | Sem SLA (certificado expirado a 17/12/2026: imagem indisponível até a DGT renovar) | Baixa | — | OpenFreeMap / imagens próprias |
 | OpenFreeMap | Mapa vetorial | ✅ | Uso razoável | Baixa | — | Mosaicos próprios (PMTiles) |
 | Nominatim público | Pesquisa de localidades | ✅ | 1 pedido/s | Baixa | Instância própria (servidor) | Desativar pesquisa de moradas |
 | IP — RRN | Eixos | ✅ CC-BY 4.0 | — | Baixa | — | OpenStreetMap |
@@ -48,7 +48,8 @@ Data: 2026-12-12. Limites dos planos gratuitos: ver [PLANO_CLOUD_GRATUITA.md](PL
 |---|---|
 | RRN (IP) | Atribuição “Infraestruturas de Portugal, S.A.” (CC-BY 4.0) |
 | OpenStreetMap (via OpenFreeMap/Nominatim) | Atribuição “© colaboradores do OpenStreetMap”; se for distribuída uma base derivada de dados OSM, aplica-se a ODbL (partilha nos mesmos termos) |
-| DGT | Atribuição DGT |
+| DGT — Ortos2021 | Atribuição DGT; o serviço não declara restrições. Licença formal **a confirmar com a DGT** antes de uso comercial (é a imagem usada para medir rotundas) |
+| DGT — OrtoSat2023 | Licença Airbus/DGT: só entidades públicas, **sem ganho direto ou indireto** (art. 1.2 a). Só consulta; não usar para medir em trabalho comercial |
 | PK observados | Dados da equipa; consultados no IPKm pelo utilizador — **não** são PK oficiais |
 
 ## 4. Comercialização futura (não agora)

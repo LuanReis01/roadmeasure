@@ -4,7 +4,7 @@
  */
 import type { GeoJSONSource, Map as MlMap, SymbolLayerSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
-import { Route, formatArea, formatLength, measure, openRing, type LonLat } from '@roadmeasure/geo';
+import { Route, formatArea, formatLength, isOrthoKind, measure, openRing, orthoCurve, type LonLat } from '@roadmeasure/geo';
 import type { Measurement } from '../features/measure/db';
 import { quantities } from '../features/measure/db';
 import type { Draft } from '../features/measure/measureStore';
@@ -155,6 +155,14 @@ export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId
       const ring = openRing(m.coords);
       features.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } });
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: centroid(ring) } });
+    } else if (isOrthoKind(m.kind) && m.coords.length >= 2) {
+      // rotunda: o círculo ajustado; meia rotunda: o arco (os pontos marcados por cima)
+      const c = orthoCurve(m.kind, m.coords);
+      const line = c.outline.length >= 2 ? c.outline : m.coords;
+      features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: line } });
+      for (const p of m.coords) features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: p } });
+      const at = m.kind === 'rotunda' && c.center ? c.center : midAlong(line);
+      features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: at } });
     } else if (m.kind === 'pontos') {
       for (const p of m.coords) features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: p } });
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: centroid(m.coords) } });
@@ -176,7 +184,20 @@ export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | n
   const c = draft.coords;
   const features: Feature[] = [];
   const closed = draft.kind === 'area' && c.length >= 3;
-  if (draft.kind !== 'pontos') {
+  if (isOrthoKind(draft.kind)) {
+    // rotunda / meia rotunda: o círculo ou arco ajustado (a cheio) e a ordem dos pontos (tracejado)
+    const r = orthoCurve(draft.kind, c);
+    if (r.outline.length >= 2) {
+      features.push({ type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: r.outline } });
+      const at = draft.kind === 'rotunda' && r.center ? r.center : r.outline[Math.floor(r.outline.length / 2)];
+      features.push({ type: 'Feature', properties: { kind: 'label', label: formatLength(r.length) }, geometry: { type: 'Point', coordinates: at } });
+    } else if (c.length >= 2) features.push({ type: 'Feature', properties: { kind: 'guide' }, geometry: { type: 'LineString', coordinates: c } });
+    for (let i = 0; i + 1 < c.length; i++) {
+      const a = c[i];
+      const b = c[i + 1];
+      features.push({ type: 'Feature', properties: { kind: 'mid', insertAt: i + 1 }, geometry: { type: 'Point', coordinates: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } });
+    }
+  } else if (draft.kind !== 'pontos') {
     if (closed) features.push({ type: 'Feature', properties: { kind: 'shape' }, geometry: { type: 'Polygon', coordinates: [[...c, c[0]]] } });
     else if (c.length >= 2) features.push({ type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: c } });
     if (cursor && c.length >= 1 && !(draft.kind === 'distancia' && c.length >= 2)) {

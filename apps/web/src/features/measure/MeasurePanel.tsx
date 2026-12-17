@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { bboxOfLines, formatLength, formatPk, normalizeRoadRef, parsePkValue } from '@roadmeasure/geo';
+import { bboxOfLines, formatLength, formatPk, isOrthoKind, normalizeRoadRef, parsePkValue } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { formatValue } from '../../map/measureLayer';
 import { usePkStore } from '../pk/pkStore';
 import { QualityBadge } from '../pk/PkInfo';
-import { quantities, type Measurement } from './db';
+import { isOrthoMeta, isRouteMeta, quantities, type Measurement } from './db';
 import { useMeasureStore } from './measureStore';
 import { useTrackStore } from '../track/trackStore';
 import { BackupTools, DeletedList, HistoryList } from './MeasureExtras';
@@ -12,7 +12,7 @@ import { downloadGeoJSON } from './exportGeoJSON';
 import ReportPanel from '../report/ReportPanel';
 import ProgressivePanel from '../progressive/ProgressivePanel';
 
-const KIND_LABEL = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS' } as const;
+const KIND_LABEL = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS', rotunda: 'Rotunda (ortofoto)', 'meia-rotunda': 'Meia rotunda (ortofoto)' } as const;
 const ORIGIN_LABEL = { desenho: 'desenhada no mapa', gps: 'pontos GPS', pk: 'entre PK (eixo)', estrada: 'pela estrada (eixo da RRN)' } as const;
 
 function zoomTo(m: Measurement) {
@@ -184,7 +184,27 @@ function MeasureDetail({ m, busy, onEdit, onUpdate, onRemove }: { m: Measurement
             <dd className="font-mono text-slate-100">{formatLength(g.length)}</dd>
           </>
         )}
-        {m.kind !== 'pontos' && base > 0 && (
+        {isOrthoKind(m.kind) && (
+          <>
+            <dt className="text-slate-400">Tipo</dt>
+            <dd className="text-amber-200">
+              Estimativa por imagem aérea ({m.kind === 'rotunda' ? 'perímetro do círculo ajustado aos pontos' : 'comprimento do arco do 1.º ao último ponto'}), sem precisão topográfica.
+            </dd>
+            {isOrthoMeta(m.route) && (
+              <>
+                <dt className="text-slate-400">Imagem</dt>
+                <dd className="text-slate-300">
+                  {m.route.imagem.nome} ({m.route.imagem.ano}, {String(m.route.imagem.resolucaoM).replace('.', ',')} m) · zoom {m.route.zoom.toFixed(1).replace('.', ',')}
+                </dd>
+                <dt className="text-slate-400">Incerteza</dt>
+                <dd className="text-slate-300">
+                  ± {formatLength(m.route.incertezaM)} (estimada) · {Math.round(m.route.anguloGraus)}° {m.kind === 'rotunda' ? 'cobertos pelos pontos' : 'de arco'}
+                </dd>
+              </>
+            )}
+          </>
+        )}
+        {m.kind !== 'pontos' && !isOrthoKind(m.kind) && base > 0 && (
           <>
             <dt className="text-slate-400" title="Valor plano na projeção PT-TM06, só para comparação. O valor oficial da medição é o geodésico.">
               PT-TM06 (plano)
@@ -202,7 +222,7 @@ function MeasureDetail({ m, busy, onEdit, onUpdate, onRemove }: { m: Measurement
           {ORIGIN_LABEL[m.origin]}
           {m.gpsAccuracy !== null ? ` · GPS ± ${Math.round(m.gpsAccuracy)} m` : ''}
         </dd>
-        {m.origin === 'estrada' && m.route && (
+        {m.origin === 'estrada' && isRouteMeta(m.route) && (
           <>
             <dt className="text-slate-400">Cálculo</dt>
             <dd className="text-slate-300">

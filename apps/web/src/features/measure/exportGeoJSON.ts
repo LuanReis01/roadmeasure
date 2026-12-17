@@ -3,16 +3,18 @@
  * (PDF, XLSX, CSV, KML) são da Fase 6.
  */
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
-import { formatPk, openRing } from '@roadmeasure/geo';
+import { formatPk, isOrthoKind, openRing, orthoOutline } from '@roadmeasure/geo';
 import { splitAtBreaks } from '../../map/measureLayer';
-import { quantities, type Measurement } from './db';
+import { isOrthoMeta, isRouteMeta, quantities, type Measurement } from './db';
 
 export function measurementsToGeoJSON(list: Measurement[]): FeatureCollection {
   const features: Feature[] = list.map((m) => {
     const q = quantities(m);
     const ring = openRing(m.coords);
     const geometry: Geometry =
-      m.kind === 'linha' || m.kind === 'distancia'
+      isOrthoKind(m.kind)
+        ? { type: 'LineString', coordinates: orthoOutline(m.kind, m.coords) }
+        : m.kind === 'linha' || m.kind === 'distancia'
         ? { type: 'LineString', coordinates: m.coords }
         : m.kind === 'percurso'
           ? { type: 'MultiLineString', coordinates: splitAtBreaks(m.coords, m.breaks ?? []).filter((p) => p.length >= 2) }
@@ -28,7 +30,10 @@ export function measurementsToGeoJSON(list: Measurement[]): FeatureCollection {
         tipo: m.kind,
         origem: m.origin,
         // E5: metadados do cálculo pela estrada (null nas outras origens)
-        calculo_estrada: m.origin === 'estrada' ? (m.route ?? null) : null,
+        calculo_estrada: m.origin === 'estrada' && isRouteMeta(m.route) ? m.route : null,
+        // rotundas: estimativa por ortofoto (imagem, ano, resolução, incerteza) e os pontos marcados
+        ortofoto: isOrthoMeta(m.route) ? m.route : null,
+        pontos_marcados: isOrthoKind(m.kind) ? m.coords : null,
         comprimento_m: m.kind === 'pontos' ? null : round(q.geo.length, 3),
         nao_contado_m: m.kind === 'percurso' ? round(q.geo.excludedLength, 3) : null,
         area_m2: m.kind === 'area' ? round(q.geo.area, 3) : null,
