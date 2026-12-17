@@ -26,7 +26,16 @@ O QR e o link são gerados no aparelho, sem serviços externos. Para **sincroniz
 
 O código já está preparado. Os passos com conta ou pagamento são feitos pelo **dono do projeto**.
 
-### 3a. Subdomínio grátis no Cloudflare Pages (ex.: `roadmeasure.pages.dev`)
+### 3a. Subdomínio grátis no Cloudflare
+
+**Em uso desde 17/12/2026:** https://roadmeasure.engluanreis.workers.dev/ (Cloudflare **Workers**, plano gratuito; o assistente do Cloudflare cria hoje um Worker por omissão). O que foi feito:
+- O projeto Worker `roadmeasure` está ligado ao GitHub e publica sozinho a cada envio para `main`.
+- Em Settings → Build: Build command `npm run build`; Deploy command `npx wrangler deploy`. As variáveis estão em **Build → Variables and secrets** (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `RM_BASE_PATH` = `/`). Nas "Variables and Secrets" gerais do Worker não funcionam, porque só existem depois da compilação.
+- O [`wrangler.jsonc`](../wrangler.jsonc) publica `apps/web/dist`, sem código no servidor. Serve `/index.html` sem redirecionar, para a aplicação abrir sem rede.
+- Verificado: v0.24.0; botão "Entrar" (ligação ao Supabase); só a chave publicável no código (nenhuma `sb_secret_`); telemóvel e tablet.
+- Depois de mudar as variáveis: **Deployments → ⋯ → Retry build**.
+
+Os passos abaixo (Cloudflare Pages) ficam como alternativa equivalente.
 
 1. Criar uma conta gratuita em **dash.cloudflare.com**. O plano gratuito não pede cartão.
 2. **Workers & Pages → Create → Pages → Connect to Git** e escolher o repositório `roadmeasure`.
