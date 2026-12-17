@@ -436,6 +436,8 @@ Outras divergências documentadas (sem alteração de código):
 | 7.10 | Sem rede (versão 4173), gerar um relatório | Funciona (é gerado no dispositivo) |
 | 7.11 | **GeoPackage** (v0.19.0), com "Inventário de elementos" e "Fotografias" marcados; abrir o ficheiro `.gpkg` no QGIS (Camada → Adicionar camada vetorial) ou no ArcGIS Pro | Mensagem "GeoPackage gerado: N medições, N inventário de elementos, N fotografias". No SIG aparecem as camadas **medicoes**, **elementos** e **fotografias** no sítio certo (WGS84), com os atributos (estrada, PK, estado, autor…). A tabela **roadmeasure_info** indica projeto, autor, data, versão, filtros e o aviso de que os PK são estimados. Fotografias sem posição ficam de fora (a mensagem diz quantas). Funciona sem rede |
 
+**Resultado 7.11 (2026-12-17, QGIS 3.x):** validado pelo utilizador com um relatório real de Abrantes (1 medição, 0 elementos, fotografias). Camadas **medicoes**, **fotografias** e **roadmeasure_info** abertas; sem camada "elementos" porque o relatório tinha 0 (camadas vazias não são criadas). EPSG:4326, posição correta sobre o OpenStreetMap, título e aviso dos PK lidos pelo QGIS, atributos conferidos. Comprimento: `$length` elipsoidal do QGIS = `comprimento_m` (3243,887 m); a medição manual só entre as pontas deu 3132,282 m porque a linha tem vértices intermédios. Não feito (opcional): gerar sem rede no telemóvel.
+
 ---
 
 ## Registo de resultados
