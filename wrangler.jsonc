@@ -1,10 +1,17 @@
 // Cloudflare Workers (plano gratuito): só ficheiros estáticos, sem código no servidor.
 // A compilação ("npm run build") gera apps/web/dist; o "npx wrangler deploy" publica essa pasta.
 // O GitHub Pages ignora este ficheiro. Ver docs/ACESSO.md §3a.
+//
+// html_handling "none": "/index.html" é servido tal como está. Por omissão o Cloudflare redireciona-o
+// para "/", e o service worker guarda "/index.html" para abrir sem rede: uma resposta redirecionada
+// é recusada pelo navegador ao abrir a página. Com "none", "/" deixa de ser resolvido sozinho, e é
+// o "single-page-application" que serve o index.html nas aberturas de página (a app usa #, sem rotas).
 {
   "name": "roadmeasure",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./apps/web/dist"
+    "directory": "./apps/web/dist",
+    "html_handling": "none",
+    "not_found_handling": "single-page-application"
   }
 }
