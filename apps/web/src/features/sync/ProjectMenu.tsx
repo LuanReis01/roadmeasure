@@ -8,7 +8,7 @@ const btn = 'rounded px-2 py-1 text-xs';
 const input = 'w-full rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm';
 /** Menu do cabeçalho: no telemóvel ocupa a largura do ecrã (não sai pela esquerda); no computador fica ancorado ao botão. */
 export const HEADER_MENU =
-  'fixed inset-x-2 top-14 z-50 max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-9 sm:w-80';
+  'fixed inset-x-2 top-[calc(3.5rem+env(safe-area-inset-top))] z-50 max-h-[calc(100dvh-4.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-9 sm:w-80';
 
 function roleText(p: LocalProject) {
   if (p.revoked) return 'Sem acesso';

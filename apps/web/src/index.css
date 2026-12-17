@@ -13,6 +13,12 @@ body,
   overscroll-behavior: none;
 }
 
+/* Aplicação instalada no iPhone (barra de estado translúcida) e ecrãs com entalhe:
+   o conteúdo fica fora da barra de estado, do entalhe e da barra inicial. */
+#root {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
 body {
   background: #0f172a;
   color: #e2e8f0;

@@ -1171,3 +1171,9 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 
 - **Problema (vídeo do utilizador, iPhone com iOS 26):** foi usado o botão "Partilhar…" da janela Partilhar a aplicação (Web Share). A lista do sistema mostrou contactos e ações, mas não "Adicionar ao ecrã principal": o iOS não inclui essa opção na partilha aberta por uma página. Neste iPhone, a barra do Safari mostra ‹ › [≡ endereço ↻] ⧉, sem □↑ à vista.
 - **Correção:** os passos (janela Instalar, faixa, janela Partilhar e documentação) dizem que tem de ser o Partilhar do Safari (ícone ≡ ou ⋯ junto ao endereço → Partilhar → Adicionar ao ecrã principal) e que o "Partilhar…" da aplicação só envia o link.
+
+### 5.40 Registo — aplicação instalada no iPhone: barra de cima escondida (2026-12-17, v0.23.3)
+
+- **Problema (captura do utilizador, iPhone, aplicação instalada):** a barra de cima (menu, pesquisa, Entrar) ficava debaixo da barra de estado do iOS. Com `apple-mobile-web-app-status-bar-style: black-translucent` e `viewport-fit=cover`, a página ocupa também a zona da barra de estado, mas o esquema não reservava as zonas seguras.
+- **Correção:** `#root` com `padding: env(safe-area-inset-*)` (cima, direita, baixo, esquerda), em `index.css`. O menu do projeto (`fixed`, no telemóvel) desce o mesmo valor. No navegador normal e no computador estes valores são 0: nada muda.
+- **Verificação:** no servidor de desenvolvimento, em tamanho de telemóvel com as zonas simuladas (47 px em cima, 34 px em baixo), a barra de cima começa aos 47 px e a barra de estado da aplicação acaba acima da barra inicial. Falta confirmar no iPhone real.
