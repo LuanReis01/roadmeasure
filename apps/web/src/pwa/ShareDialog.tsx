@@ -46,11 +46,29 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
       setMsg('Não foi possível copiar: selecione o link e copie à mão.');
     }
   };
+  /**
+   * Partilha do sistema (WhatsApp, e-mail…). Se o aparelho não a abrir (alguns navegadores e o
+   * Windows recusam ou falham sem aviso), copia o link e diz o que fazer, em vez de não fazer nada.
+   */
   const share = async () => {
+    const data: ShareData = { title: 'RoadMeasure', text: 'Abra o RoadMeasure e instale-o no telemóvel:', url };
+    const fallback = async (why: string) => {
+      try {
+        await navigator.clipboard.writeText(url);
+        setMsg(`${why} O link foi copiado: cole-o na mensagem.`);
+      } catch {
+        setMsg(`${why} Selecione o link acima e copie-o à mão.`);
+      }
+    };
+    if (typeof navigator.canShare === 'function' && !navigator.canShare(data)) return fallback('Este aparelho não permite partilhar daqui.');
+    setMsg('A abrir a partilha…');
     try {
-      await navigator.share({ title: 'RoadMeasure', text: 'Abra o RoadMeasure e instale-o no telemóvel:', url });
-    } catch {
-      /* cancelado pelo utilizador */
+      await navigator.share(data);
+      setMsg(null);
+    } catch (e) {
+      // fechar a janela de partilha sem escolher não é um erro
+      if ((e as Error)?.name === 'AbortError') return setMsg(null);
+      await fallback('A partilha do sistema não abriu.');
     }
   };
 
