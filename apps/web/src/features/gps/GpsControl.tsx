@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDms, lonLatToPtTm06, type SignalLevel } from '@roadmeasure/geo';
 import { SignalWarning, fmtM } from './SignalWarning';
 import { useMapStore } from '../../store/mapStore';
@@ -9,6 +9,7 @@ import { useRefUi } from '../pk/refUiStore';
 import { GPS_STATUS_LABEL, GPS_STOPPED, assessGps, useGpsStore } from './gpsStore';
 import { GpsStoppedNotice } from './GpsStoppedNotice';
 import { useTrackStore } from '../track/trackStore';
+import { DRIVE_OFFSET, DRIVE_PITCH, DRIVE_ZOOM, easeDuration, isStale, nextCourse, type CourseState } from './follow';
 
 /** Desligar o GPS com um percurso a gravar põe o percurso em pausa (com confirmação). */
 function stopGps(stop: () => void) {
@@ -29,6 +30,14 @@ const SIGNAL_COLOR: Record<SignalLevel, string> = {
 };
 
 
+function DriveIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2 L20 21 L12 16.5 L4 21 Z" />
+    </svg>
+  );
+}
+
 function LocateIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -44,9 +53,14 @@ const LOCATE_ZOOM = 17;
 /** Centrar (com aproximação) na próxima posição recebida. */
 const firstFix = { current: true };
 
-/** Botão de localização: liga o GPS ou, se já ligado, centra e aproxima sempre na posição atual. */
+/**
+ * Botão de localização (como nos GPS de carro):
+ * 1.º toque liga o GPS e segue a posição (norte para cima); a seguir, se o mapa não estiver a seguir,
+ * centra e volta a seguir; se já estiver a seguir, passa ao modo carro (rumo para cima, inclinado);
+ * no modo carro, volta a seguir com o norte para cima.
+ */
 export function locateMe() {
-  const { status, fix, start, setFollow, retryNow } = useGpsStore.getState();
+  const { status, fix, start, follow, drive, setFollow, setDrive, retryNow } = useGpsStore.getState();
   const map = useMapStore.getState().map;
   if (status === 'off') {
     firstFix.current = true;
@@ -59,6 +73,14 @@ export function locateMe() {
     retryNow();
     return;
   }
+  if (follow && !drive) {
+    setDrive(true);
+    return;
+  }
+  if (drive) {
+    setDrive(false); // o efeito de seguir repõe o norte e tira a inclinação
+    return;
+  }
   setFollow(true);
   if (fix && map) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: 800 });
   else firstFix.current = true; // ainda sem posição: centra quando chegar
@@ -68,7 +90,14 @@ export function locateMe() {
 export function GpsButton({ className }: { className: string }) {
   const active = useGpsStore((s) => s.status !== 'off');
   const follow = useGpsStore((s) => s.follow);
-  const label = !active ? 'Mostrar a minha localização (GPS)' : 'Centrar e aproximar na minha posição';
+  const drive = useGpsStore((s) => s.drive);
+  const label = !active
+    ? 'Mostrar a minha localização (GPS)'
+    : drive
+      ? 'A seguir como GPS de carro. Tocar: seguir com o norte para cima'
+      : follow
+        ? 'A seguir a posição. Tocar: modo carro (rumo para cima)'
+        : 'Centrar e seguir a minha posição';
   return (
     <button
       onClick={locateMe}
@@ -77,15 +106,15 @@ export function GpsButton({ className }: { className: string }) {
       aria-pressed={active}
       className={`${className} ${active ? (follow ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-white text-blue-600 hover:bg-slate-100') : 'text-slate-200'}`}
     >
-      <LocateIcon />
-      <span className="text-[9px] font-semibold leading-none">GPS</span>
+      {drive ? <DriveIcon /> : <LocateIcon />}
+      <span className="text-[9px] font-semibold leading-none">{drive ? 'Carro' : 'GPS'}</span>
     </button>
   );
 }
 
 /** Painel com dados do GPS e identificação de estrada/PK (o botão está na barra flutuante). */
 export default function GpsControl() {
-  const { status, fix, recent, follow, updates, stop, setFollow } = useGpsStore();
+  const { status, fix, recent, follow, drive, updates, stop, setFollow, setDrive } = useGpsStore();
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
   const engine = usePkStore((s) => s.engine);
@@ -107,32 +136,134 @@ export default function GpsControl() {
     if (active && !engine && pkStatus === 'idle') void refresh();
   }, [active, engine, pkStatus, refresh]);
 
-  // desenhar posição e seguir
+  const stale = fix ? isStale(fix, now) : false;
+  const course = useRef<CourseState>({ bearing: null, anchor: null });
+  const lastEase = useRef<number | null>(null);
+  const wasDrive = useRef(false);
+  const pendingCatchUp = useRef(false);
+
+  // rumo do modo carro: atualizado a cada posição nova
+  useEffect(() => {
+    if (fix) course.current = nextCourse(course.current, fix);
+    else course.current = { bearing: null, anchor: null };
+  }, [fix]);
+
+  // desenhar a posição (também quando passa a antiga, sem posição nova)
+  useEffect(() => {
+    if (map && styleReady) setGpsData(map, fix, stale);
+  }, [map, styleReady, fix, stale]);
+
+  // seguir a posição
   useEffect(() => {
     if (!map || !styleReady) return;
-    setGpsData(map, fix);
-    if (!fix) {
-      firstFix.current = true;
+    const entering = drive && !wasDrive.current;
+    const leaving = !drive && wasDrive.current;
+    wasDrive.current = drive;
+    if (leaving) {
+      // saída do modo carro: norte para cima, sem inclinação (no mesmo movimento que o seguimento,
+      // para a posição seguinte não o interromper a meio)
+      map.easeTo({ bearing: 0, pitch: 0, ...(follow && fix ? { center: fix.lonLat } : {}), duration: 800 });
+      firstFix.current = false;
       return;
     }
-    if (follow) {
-      if (firstFix.current) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: 1000 });
-      else map.easeTo({ center: fix.lonLat, duration: 600 });
-      firstFix.current = false;
+    if (!fix) {
+      firstFix.current = true;
+      lastEase.current = null;
+      return;
     }
-  }, [map, styleReady, fix, follow]);
+    if (!follow) return;
+    if (drive) {
+      const h = map.getContainer().clientHeight;
+      const at = fix.receivedAt;
+      map.easeTo({
+        center: fix.lonLat,
+        bearing: course.current.bearing ?? map.getBearing(),
+        pitch: DRIVE_PITCH,
+        offset: [0, Math.round(h * DRIVE_OFFSET)],
+        ...(entering || firstFix.current ? { zoom: Math.max(map.getZoom(), DRIVE_ZOOM) } : {}),
+        // movimento contínuo entre posições (sem acelerar/travar a cada uma)
+        ...(entering ? { duration: 800 } : { duration: easeDuration(lastEase.current, at), easing: (t: number) => t }),
+      });
+      lastEase.current = at;
+    } else if (firstFix.current) map.flyTo({ center: fix.lonLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: 1000 });
+    else if (!map.isEasing()) map.easeTo({ center: fix.lonLat, duration: 600 });
+    else if (!pendingCatchUp.current) {
+      // a meio de uma animação (aproximar, sair do modo carro): no fim, ir para a última posição
+      pendingCatchUp.current = true;
+      map.once('moveend', () => {
+        pendingCatchUp.current = false;
+        const s = useGpsStore.getState();
+        if (s.follow && !s.drive && s.fix) map.easeTo({ center: s.fix.lonLat, duration: 400 });
+      });
+    }
+    firstFix.current = false;
+  }, [map, styleReady, fix, follow, drive]);
 
-  // arrastar o mapa desliga o seguimento (navegação independente)
+  // arrastar o mapa desliga o seguimento (navegação independente); inclinar à mão sai do modo carro
+  // (rodar não: o gesto de aproximar com dois dedos também roda um pouco)
   useEffect(() => {
     if (!map) return;
     const off = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent && useGpsStore.getState().follow && useGpsStore.getState().status !== 'off') setFollow(false);
     };
+    const offDrive = (e: { originalEvent?: unknown }) => {
+      if (e.originalEvent && useGpsStore.getState().drive) setDrive(false);
+    };
     map.on('dragstart', off);
+    map.on('pitchstart', offDrive);
     return () => {
       map.off('dragstart', off);
+      map.off('pitchstart', offDrive);
     };
-  }, [map, setFollow]);
+  }, [map, setFollow, setDrive]);
+
+  // ao voltar à aplicação, o mapa pode ficar sem redesenhar até se tocar nele: forçar e repor a posição
+  useEffect(() => {
+    if (!map) return;
+    const redraw = () => {
+      if (document.visibilityState !== 'visible') return;
+      map.resize();
+      const s = useGpsStore.getState();
+      if (s.fix) setGpsData(map, s.fix, isStale(s.fix));
+      map.triggerRepaint();
+    };
+    document.addEventListener('visibilitychange', redraw);
+    window.addEventListener('pageshow', redraw);
+    map.on('webglcontextrestored', redraw);
+    return () => {
+      document.removeEventListener('visibilitychange', redraw);
+      window.removeEventListener('pageshow', redraw);
+      map.off('webglcontextrestored', redraw);
+    };
+  }, [map]);
+
+  // modo carro: manter o ecrã ligado (se o navegador deixar)
+  useEffect(() => {
+    if (!drive) return;
+    type Lock = { release(): Promise<void> };
+    const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<Lock> } }).wakeLock;
+    if (!wl) return;
+    let lock: Lock | null = null;
+    let done = false;
+    const get = () => {
+      if (done || lock || document.visibilityState !== 'visible') return;
+      wl.request('screen').then(
+        (l) => (done ? void l.release().catch(() => undefined) : (lock = l)),
+        () => undefined,
+      );
+    };
+    const onVis = () => {
+      lock = null; // o sistema liberta-o ao esconder a página
+      get();
+    };
+    get();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      done = true;
+      document.removeEventListener('visibilitychange', onVis);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [drive]);
 
   const ident = useMemo(() => (fix && engine ? engine.identify(fix.lonLat, Math.max(30, fix.accuracy * 1.5)) : null), [fix, engine]);
   const q = useMemo(() => (fix ? assessGps(recent, now) : null), [fix, recent, now]);
@@ -149,6 +280,7 @@ export default function GpsControl() {
             <span className={`inline-block h-2.5 w-2.5 rounded-full ${quality ? SIGNAL_COLOR[quality] : 'animate-pulse bg-slate-400'}`} />
             <span className="font-semibold text-slate-100">GPS</span>
             <span className="min-w-0 truncate text-slate-400">
+              {drive ? 'Carro · ' : ''}
               {status === 'ok' && quality ? `Sinal ${quality}` : GPS_STATUS_LABEL[status]}
               {fix && ` · ± ${fmtM(fix.accuracy)} m (declarada)`}
               {q && !q.usable && ' · não adequado para medir'}
@@ -246,10 +378,35 @@ export default function GpsControl() {
                 <p className="text-slate-400">À espera da primeira posição…</p>
               )
             )}
-            <label className="flex items-center gap-2 border-t border-slate-700 pt-2 text-slate-300">
-              <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} className="accent-sky-500" />
-              Manter o mapa centrado na posição
-            </label>
+            <fieldset className="space-y-1 border-t border-slate-700 pt-2 text-slate-300">
+              <legend className="mb-1 text-slate-400">Mapa</legend>
+              {(
+                [
+                  ['livre', 'Não seguir (mover o mapa à vontade)'],
+                  ['seguir', 'Seguir a posição (norte para cima)'],
+                  ['carro', 'Seguir como GPS de carro (rumo para cima)'],
+                ] as const
+              ).map(([v, text]) => (
+                <label key={v} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="gps-follow"
+                    className="accent-sky-500"
+                    checked={v === 'carro' ? drive : v === 'seguir' ? follow && !drive : !follow}
+                    onChange={() => {
+                      if (v === 'carro') return setDrive(true);
+                      setFollow(v === 'seguir');
+                      setDrive(false);
+                    }}
+                  />
+                  {text}
+                </label>
+              ))}
+              <p className="text-slate-500">
+                O botão GPS também alterna: seguir → carro → seguir. Arrastar o mapa deixa de seguir.
+                {stale ? ' A posição está cinzenta porque não chega há mais de 15 s.' : ''}
+              </p>
+            </fieldset>
           </div>
           )}
         </div>

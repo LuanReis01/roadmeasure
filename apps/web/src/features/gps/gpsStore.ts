@@ -76,6 +76,13 @@ export function retryDelayMs(attempt: number): number {
 /** Sem posições durante este tempo com o fornecedor em erro/tempo esgotado → recriar a vigilância. */
 export const WATCHDOG_MS = 30_000;
 
+/**
+ * Ao voltar à aplicação (ecrã desbloqueado, regresso de outra aplicação), se a última posição tem
+ * mais do que isto, recria-se a vigilância: alguns telemóveis deixam de entregar posições a uma
+ * vigilância que ficou em segundo plano, sem dar erro (a posição ficava parada até novo toque).
+ */
+export const RESUME_STALE_MS = 10_000;
+
 export type SignalQuality = 'bom' | 'razoável' | 'fraco' | 'mau' | 'desatualizado';
 
 /**
@@ -105,6 +112,8 @@ interface GpsState {
   /** Posições recentes (para a avaliação do sinal). */
   recent: SignalSample[];
   follow: boolean;
+  /** Modo carro: seguir com o rumo para cima e o mapa inclinado (implica `follow`). */
+  drive: boolean;
   /** Número de posições recebidas nesta sessão. */
   updates: number;
   /** Tentativas automáticas feitas desde que o serviço ficou indisponível. */
@@ -115,7 +124,10 @@ interface GpsState {
   stop: () => void;
   /** Ação explícita do utilizador: voltar a tentar já (pode mostrar o pedido de autorização do navegador). */
   retryNow: () => void;
+  /** Desligar o seguimento desliga também o modo carro. */
   setFollow: (f: boolean) => void;
+  /** Ligar o modo carro liga o seguimento; desligá-lo mantém o seguimento (norte para cima). */
+  setDrive: (d: boolean) => void;
 }
 
 /** Ligação ao GPS (fora do estado React). `gen` invalida as respostas de vigilâncias antigas. */
@@ -241,10 +253,18 @@ export const useGpsStore = create<GpsState>((set, get) => {
     }
   };
 
+  /** Vigilância ativa mas sem posições recentes ao regressar à aplicação → recriá-la. */
+  const reopenIfStale = () => {
+    if (!conn.wanted || conn.watchId === null) return;
+    if (Date.now() - conn.lastEventAt >= RESUME_STALE_MS) openWatch();
+  };
+
   if (typeof document !== 'undefined') {
     // ao voltar das definições do aparelho, tentar logo (sem esperar pelo intervalo)
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') tryAgainIfServiceOff();
+      if (document.visibilityState !== 'visible') return;
+      tryAgainIfServiceOff();
+      reopenIfStale();
     });
   }
 
@@ -253,6 +273,7 @@ export const useGpsStore = create<GpsState>((set, get) => {
     fix: null,
     recent: [],
     follow: true,
+    drive: false,
     updates: 0,
     retries: 0,
     nextRetryAt: null,
@@ -277,7 +298,7 @@ export const useGpsStore = create<GpsState>((set, get) => {
       clearTimers();
       clearWatchOnly();
       if (conn.perm) conn.perm.onchange = null;
-      set({ status: 'off', fix: null, recent: [], retries: 0, nextRetryAt: null });
+      set({ status: 'off', fix: null, recent: [], retries: 0, nextRetryAt: null, drive: false });
     },
 
     retryNow: () => {
@@ -289,6 +310,7 @@ export const useGpsStore = create<GpsState>((set, get) => {
       openWatch();
     },
 
-    setFollow: (follow) => set({ follow }),
+    setFollow: (follow) => set(follow ? { follow } : { follow, drive: false }),
+    setDrive: (drive) => set(drive ? { drive, follow: true } : { drive }),
   };
 });

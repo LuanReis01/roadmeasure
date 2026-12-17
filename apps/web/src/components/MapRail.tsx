@@ -13,6 +13,7 @@ import { useMeasureStore } from '../features/measure/measureStore';
 import { useTrackStore } from '../features/track/trackStore';
 import { useRefUi } from '../features/pk/refUiStore';
 import { GpsButton } from '../features/gps/GpsControl';
+import { useGpsStore } from '../features/gps/gpsStore';
 
 const BTN =
   'flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:h-12 pointer-coarse:w-12';
@@ -140,7 +141,11 @@ export default function MapRail() {
           <Icon d="M5 12h14" />
         </button>
         {rotated && (
-          <button className={ZOOM_BTN} onClick={() => map?.resetNorthPitch()} aria-label="Repor o norte" title="Repor o norte (e tirar a inclinação)">
+          <button className={ZOOM_BTN} onClick={() => {
+              // no modo carro, repor o norte é sair dele (continua a seguir, norte para cima)
+              if (useGpsStore.getState().drive) useGpsStore.getState().setDrive(false);
+              map?.resetNorthPitch();
+            }} aria-label="Repor o norte" title="Repor o norte (e tirar a inclinação)">
             <Icon d="M12 3 L16 13 L12 11 L8 13 Z M12 21v-6" />
             <span className="text-[9px] font-semibold leading-none">N</span>
           </button>
