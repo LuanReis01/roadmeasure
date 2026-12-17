@@ -6,7 +6,7 @@ import { STATE_LABEL } from '../elements/catalog';
 import { usePhotoStore } from '../photos/photoStore';
 import { usePkStore } from '../pk/pkStore';
 import { buildProgressive } from '../progressive/progressiveModel';
-import { elementRows, elementTotals, filterElements, measurementsCsv, photoExclusionNote, photoExclusions, photoRows, photoSelected, type PhotoLinks, type ReportExtras } from './reportExtras';
+import { elementRows, elementTotals, filterElements, measurementsCsv, photoExclusionNote, photoExclusions, photoOutsideReason, photoRows, photoSelected, type PhotoLinks, type ReportExtras } from './reportExtras';
 import { useMeasureStore } from '../measure/measureStore';
 import { activeProjectId, listProjects } from '../measure/projects';
 import { userName } from '../pk/identity';
@@ -14,8 +14,9 @@ import { useSyncStore } from '../sync/syncStore';
 import { loadRrnData } from '../pk/rrnData';
 import { PDF_PHOTO_LIMIT } from './photoLimits';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
+import { layerCounts, PK_NOTICE } from './gpkgExport';
 
-export const APP_VERSION = 'v0.18.0';
+export const APP_VERSION = 'v0.19.0';
 const KINDS: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
 function download(bytes: Uint8Array, name: string, type: string) {
@@ -61,7 +62,7 @@ export default function ReportPanel() {
   const [road, setRoad] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [busy, setBusy] = useState<null | 'pdf' | 'xlsx' | 'csv'>(null);
+  const [busy, setBusy] = useState<null | 'pdf' | 'xlsx' | 'csv' | 'gpkg'>(null);
   const [pkFrom, setPkFrom] = useState('');
   const [pkTo, setPkTo] = useState('');
   const [withElements, setWithElements] = useState(false);
@@ -123,6 +124,45 @@ export default function ReportPanel() {
     const rep = buildReport(list, meta);
     download(new TextEncoder().encode(measurementsCsv(rep.rows)), reportFileName(meta, 'pdf').replace(/^Relatorio_Projeto/, 'Medicoes').replace(/\.pdf$/, '.csv'), 'text/csv;charset=utf-8');
     setMsg(`CSV gerado com ${rep.rows.length} medições.`);
+  };
+
+  /** GeoPackage (SIG): as mesmas medições, elementos e fotografias do relatório, em WGS84. */
+  const downloadGpkg = async () => {
+    setBusy('gpkg');
+    setMsg(null);
+    try {
+      const all = await listProjects();
+      const project = all.find((p) => p.id === activeProjectId());
+      const ph = photos.filter((p) => !p.deletedAt);
+      const links = photoLinksFor(filters);
+      const sel = withPhotos ? ph.filter((p) => photoSelected(p, filters)) : undefined;
+      const { buildReportGpkg } = await import('./gpkgDownload');
+      const { bytes, layers } = await buildReportGpkg({
+        measurements: filterMeasurements(list, filters),
+        elements: withElements ? filterElements(elements, filters) : undefined,
+        photos: sel,
+        photoOutside: (p) => photoOutsideReason(p, filters, links),
+        surveyNames: new Map(all.map((p) => [p.id, p.name])),
+        info: [
+          ['projeto', project?.name ?? 'Projeto'],
+          ['gerado_por', user?.email ?? (userName() || 'Utilizador não identificado')],
+          ['gerado_em', new Date().toISOString()],
+          ['versao', `RoadMeasure ${APP_VERSION}`],
+          ['sistema_coordenadas', 'WGS84 geográfico (EPSG:4326), sem reprojeção'],
+          ['filtros', JSON.stringify(filters)],
+          ['aviso_pk', PK_NOTICE],
+          ['aviso_gps', 'A precisão GPS é a declarada pelo aparelho; não é uma garantia.'],
+        ],
+      });
+      const meta: ReportMeta = { title: 'GeoPackage', projectName: project?.name ?? 'Projeto', generatedBy: '', generatedAt: new Date(), filters, appVersion: APP_VERSION };
+      download(bytes, reportFileName(meta, 'pdf').replace(/\.pdf$/, '.gpkg'), 'application/geopackage+sqlite3');
+      const noPos = sel ? sel.filter((p) => !p.position).length : 0;
+      setMsg(`GeoPackage gerado: ${layerCounts(layers)}${noPos ? ` (${noPos} fotografia(s) sem posição ficaram de fora)` : ''}.`);
+    } catch (e) {
+      setMsg(`Não foi possível gerar o GeoPackage: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBusy(null);
+    }
   };
 
   const generate = async (fmt: 'pdf' | 'xlsx') => {
@@ -277,9 +317,12 @@ export default function ReportPanel() {
             <button disabled={!!busy || count === 0 || pkInvalid} onClick={downloadCsv} className="rounded border border-slate-600 px-2.5 py-1 text-slate-100 hover:bg-slate-700 disabled:opacity-40">
               CSV
             </button>
+            <button disabled={!!busy || pkInvalid || (count === 0 && !withElements && !withPhotos)} onClick={() => void downloadGpkg()} aria-label="GeoPackage" className="rounded border border-slate-600 px-2.5 py-1 text-slate-100 hover:bg-slate-700 disabled:opacity-40" title="Para SIG (QGIS, ArcGIS Pro…): medições e, se marcados, elementos e fotografias, em WGS84">
+              {busy === 'gpkg' ? 'A gerar…' : 'GeoPackage'}
+            </button>
           </div>
           {msg && <p className="text-slate-300">{msg}</p>}
-          <p className="text-[11px] text-slate-500">Gerado neste dispositivo (funciona sem rede). Identifica projeto, utilizador, data e unidades.</p>
+          <p className="text-[11px] text-slate-500">Gerado neste dispositivo (funciona sem rede). Identifica projeto, utilizador, data e unidades. O GeoPackage abre no QGIS e no ArcGIS Pro (WGS84).</p>
         </div>
       )}
     </div>

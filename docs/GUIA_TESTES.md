@@ -24,7 +24,7 @@ $env:Path = "$env:USERPROFILE\.roadmeasure-tools\node-v22.24.0-win-x64;" + $env:
 npm run dev
 ```
 
-Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.18.0 · inventário e relatórios"** (versões anteriores: "v0.17.0 · inventário e relatórios", "v0.16.0 · inventário e relatórios", "v0.15.0 · inventário e relatórios", "v0.14.4 · inventário e relatórios", "v0.14.3 · inventário e relatórios", "v0.14.2 · inventário e relatórios", "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
+Abrir `http://localhost:5173`. → O cabeçalho mostra **"v0.19.0 · inventário e relatórios"** (versões anteriores: "v0.18.0 · inventário e relatórios", "v0.17.0 · inventário e relatórios", "v0.16.0 · inventário e relatórios", "v0.15.0 · inventário e relatórios", "v0.14.4 · inventário e relatórios", "v0.14.3 · inventário e relatórios", "v0.14.2 · inventário e relatórios", "v0.14.1 · inventário e relatórios", "v0.14.0 · inventário e relatórios", "v0.13.0 · campo e sem rede", "v0.12.0 · integridade GPS"), "Projeto local" e "Entrar".
 
 ### 0.2 Testes automáticos (opcional, confirma que nada está partido)
 
@@ -260,11 +260,13 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V23** Validação em campo (E15; v0.17.0; 3 percursos de carro e 2 a pé) | 1) No computador, em **Medir → Linha**, desenhar sobre o **Ortofotomapa DGT 2021** (zoom máximo) o bordo direito de 1–2 km de uma estrada, e chamar-lhe "REF …". 2) No telemóvel, gravar o percurso nesse troço, junto ao bordo (pela berma, a pé, ou na via mais à direita, de carro). 3) **Rever** o percurso → **Comparar com referência (validação E15)** → escolher a medição "REF …" → **Descarregar resultados (CSV)**. Repetir com outro telemóvel, se houver. | A comparação mostra as posições comparadas, a média, a mediana, o P95, o máximo, as percentagens a ≤ 2/5/10 m e a diferença de comprimento. Enviar os CSV: servem para afinar os limiares do filtro (E3), da confiança (E4) e do ajuste à rede (E11). Valores esperados (indicativos, não garantia): mediana de 2–5 m em céu aberto; de carro, a distância inclui o desvio entre a via e o bordo desenhado. |
 | **V24** Elementos nos levantamentos ligados (E9; v0.18.0; **depois da 0010**, §0.9; contas A e B) | Conta A: criar dois levantamentos, "Origem (teste)" e "Ligado (teste)". Partilhar **só** "Ligado (teste)" com a conta B, como **leitor**. Em "Origem (teste)", criar um elemento → abri-lo → **Também nos levantamentos** → marcar "Ligado (teste)" → **Sincronizar**. Conta B: **Sincronizar** → escolher "Ligado (teste)" como levantamento ativo → **Inventário** → abrir o elemento e tentar mudar o estado. Conta A: mudar a nota do elemento → **Sincronizar**; conta B: **Sincronizar** | B vê o elemento no inventário e no mapa de "Ligado (teste)". Ao abri-lo, aparece a mensagem "pertence a um levantamento de que não é membro… só para consulta" e os campos ficam bloqueados. "Origem (teste)" **não** aparece na lista de projetos de B. A nota nova chega a B. Uma conta C sem nenhuma partilha não recebe o elemento. |
 
+**Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
+
 **Resultado (2026-12-16):** V10–V20 validados pelo utilizador no telemóvel. A V16 foi validada depois da correção das fotografias (v0.14.4).
 
 #### Preparação da V18 e da V19 (telemóvel; ≈ 10 min antes de sair)
 
-1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.18.0 · inventário e relatórios"**.
+1. No telemóvel, com Wi-Fi, abrir **https://luanreis01.github.io/roadmeasure/**. Se aparecer "Há uma versão nova", tocar em **Atualizar**. O cabeçalho tem de mostrar **"v0.19.0 · inventário e relatórios"**.
 2. Instalar no ecrã principal: Android/Chrome → menu ⋮ → "Instalar aplicação"; iPhone/Safari → Partilhar → "Adicionar ao ecrã principal". Abrir a partir do ícone.
 3. **Camadas → Uso sem rede:** confirmar "Pronta: abre sem rede" e tocar em **Pedir proteção**, se aparecer.
 4. **Camadas → Detalhes técnicos → Copiar para o apoio:** colar o texto numa nota. Fica como registo do aparelho **antes** do teste (núcleos, memória, tempos do motor PK neste telemóvel).
@@ -275,7 +277,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | Registo | V18 | V19 |
 |---|---|---|
 | Data, telemóvel e navegador | | |
-| Versão no cabeçalho (v0.18.0) | sim / não | sim / não |
+| Versão no cabeçalho (v0.19.0) | sim / não | sim / não |
 | Duração / posições do percurso (V18) · mosaicos e MB da área (V19) | | |
 | O mapa continuou a responder (V18) · imagem sem rede em toda a área (V19) | sim / não | sim / não |
 | Motor PK: tempo no processo principal e em segundo plano | | |
@@ -432,6 +434,7 @@ Outras divergências documentadas (sem alteração de código):
 | 7.8 | Na folha Medições, alterar uma quantidade | O total no Resumo recalcula (prova de que as fórmulas estão ligadas). Não guardar |
 | 7.9 | Filtros: escolher só "Linha" e uma estrada | O relatório só tem essas medições; a "Seleção" no topo indica o filtro |
 | 7.10 | Sem rede (versão 4173), gerar um relatório | Funciona (é gerado no dispositivo) |
+| 7.11 | **GeoPackage** (v0.19.0), com "Inventário de elementos" e "Fotografias" marcados; abrir o ficheiro `.gpkg` no QGIS (Camada → Adicionar camada vetorial) ou no ArcGIS Pro | Mensagem "GeoPackage gerado: N medições, N inventário de elementos, N fotografias". No SIG aparecem as camadas **medicoes**, **elementos** e **fotografias** no sítio certo (WGS84), com os atributos (estrada, PK, estado, autor…). A tabela **roadmeasure_info** indica projeto, autor, data, versão, filtros e o aviso de que os PK são estimados. Fotografias sem posição ficam de fora (a mensagem diz quantas). Funciona sem rede |
 
 ---
 
