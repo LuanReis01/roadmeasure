@@ -99,7 +99,7 @@ Na base central já existem a tabela `rm.files` (sem uso) e o Storage (usado par
 
 Na base central existe a tabela `rm.sign_catalog` (vazia, sem interface). O catálogo oficial está pendente do cliente.
 
-### 1.11 Levantamentos / camadas (§10) — 🟠 parcial
+### 1.11 Levantamentos / camadas (§10) — 🟠 parcial (→ resolvido na E8 e na E9)
 
 "Projetos" fazem de levantamento: nome, papéis, partilha, eliminar/repor, mudar o nome. **Faltam:** descrição, estrada/zona, datas, responsável, equipa, tipo, estado. Também não há camadas por levantamento no mapa nem associação de um elemento a vários levantamentos.
 
@@ -143,15 +143,15 @@ Há a pior precisão GPS por medição, contagens de pontos aceites e rejeitados
 ### 1.16 Armazenamento, sincronização e segurança (§17)
 
 ✅ Dexie com transações, eliminação lógica, cópia antes de migrar, `rev`, fila idempotente (`opId`), conflitos sem sobreposição, RLS testada com PostgreSQL real, cópia diária com restauro verificado.
-🟡 A sincronização não cobre fotografias nem elementos, que ainda não existem.
+🟡 A sincronização não cobre fotografias nem elementos, que ainda não existem. → **Resolvido:** fotografias (E7, §5.30) e elementos (E9, migrações 0009 e 0010).
 ⚠️ Ficheiros grandes: o plano gratuito do Supabase tem **1 GB de Storage**. Com fotografias de 3–5 MB, dá para ≈ 250 fotografias. **Decisão necessária** (§3, D3).
 
 ### 1.17 Desempenho (§19)
 
-- 🟡 **Arranque lento do mapa**: a RRN (12 MB) é lida no arranque. Está a ser corrigido noutra sessão ([Mapa lento a aparecer](#local_719107af-9d83-4da2-bbe0-e7f582bb9df0)).
+- 🟡 **Arranque lento do mapa**: a RRN (12 MB) é lida no arranque. → **Resolvido** (commit 931f3a9: o mapa aparece antes do cálculo do motor PK; validado no telemóvel na V18).
 - ✅ O caminho pela estrada corre num Web Worker.
-- 🟡 O motor de PK é reconstruído inteiro a cada alteração, no processo principal (≈ 1 s com os marcos OSM).
-- 🟡 Revisão de percursos longos (milhares de pontos): o desenho de todos os pontos no mapa e os `toArray()` por cada ação não foram testados com 10 000+ pontos.
+- 🟡 O motor de PK é reconstruído inteiro a cada alteração, no processo principal (≈ 1 s com os marcos OSM). → **Resolvido** na E14 (Web Worker, §5.20).
+- 🟡 Revisão de percursos longos (milhares de pontos): o desenho de todos os pontos no mapa e os `toArray()` por cada ação não foram testados com 10 000+ pontos. → **Resolvido** na E14 (testado com 10 000 posições; listas aos bocados; V18).
 
 ### 1.18 Testes (§20)
 
@@ -167,7 +167,7 @@ Há a pior precisão GPS por medição, contagens de pontos aceites e rejeitados
 5. Possível corte de curvas a pé com precisão fraca (regra "próximo").
 6. Etiqueta "bom" do sinal baseada só na precisão declarada.
 7. Edições manuais de pontos GPS fora do histórico.
-8. Arranque lento do mapa (noutra sessão).
+8. Arranque lento do mapa. → Resolvido (931f3a9).
 
 ---
 
