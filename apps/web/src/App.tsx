@@ -21,6 +21,7 @@ import RegisterRefDialog from './features/pk/RegisterRefDialog';
 import { useRefUi } from './features/pk/refUiStore';
 import SyncButton from './features/sync/SyncButton';
 import PwaBanner from './pwa/PwaBanner';
+import ShareDialog from './pwa/ShareDialog';
 import ProjectMenu from './features/sync/ProjectMenu';
 import { APP_VERSION } from './features/report/ReportPanel';
 
@@ -30,6 +31,7 @@ const TAB_LABEL: Record<Tab, string> = { camadas: 'Camadas', pk: 'PK', medicoes:
 export default function App() {
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [tab, setTab] = useState<Tab>('camadas');
+  const [shareOpen, setShareOpen] = useState(false);
   const selectedMeasure = useMeasureStore((s) => s.selectedId);
   const selectedRef = useRefUi((s) => s.selectedRefId);
   const selectedPhoto = usePhotoStore((s) => s.selectedId);
@@ -94,7 +96,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.21.0 · inventário e relatórios</span>
+          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.22.0 · inventário e relatórios</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
@@ -123,7 +125,12 @@ export default function App() {
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">{tab === 'camadas' ? <LayersPanel /> : tab === 'pk' ? <PkRefsPanel /> : tab === 'fotos' ? <PhotosPanel /> : tab === 'inventario' ? <ElementsPanel /> : <MeasurePanel />}</div>
             {/* versão sempre visível (no telemóvel o cabeçalho não tem espaço): confirma se a atualização foi aplicada */}
-            <div className="shrink-0 border-t border-slate-700 px-3 py-1 text-[10px] text-slate-500">RoadMeasure {APP_VERSION}</div>
+            <div className="flex shrink-0 items-center border-t border-slate-700 px-3 py-1 text-[10px] text-slate-500">
+              RoadMeasure {APP_VERSION}
+              <button onClick={() => setShareOpen(true)} className="ml-auto rounded px-2 py-1 text-xs text-sky-300 hover:bg-slate-800" title="Código QR e link para outra pessoa abrir a aplicação">
+                Partilhar a aplicação
+              </button>
+            </div>
           </aside>
         )}
         <main className="relative min-w-0 flex-1">
@@ -140,6 +147,7 @@ export default function App() {
       </div>
 
       <StatusBar />
+      {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
     </div>
   );
 }

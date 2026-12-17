@@ -19,6 +19,8 @@ Data: 2026-12-12. Limites dos planos gratuitos: ver [PLANO_CLOUD_GRATUITA.md](PL
 | shpjs / shapefile | 6.2 / 0.6 | MIT / BSD-3 | ✅ | Shapefile |
 | @tmcw/togeojson | 7.1 | BSD-2-Clause | ✅ | KML |
 | sql.js | 1.17 | MIT | ✅ | GeoPackage |
+| qrcode-generator | 2.0.4 | MIT | ✅ | QR de partilha da aplicação (gerado no aparelho) |
+| jsqr (só testes) | 1.4.0 | Apache-2.0 | ✅ | Ler o QR de volta nos testes |
 | fake-indexeddb (testes) | 6.2 | Apache-2.0 | ✅ | |
 | **@arcgis/core** | 5.2 | **Proprietária (Esri)** | Biblioteca gratuita; serviços pagos | Só na página experimental; **não é dependência de execução** da app principal. Recomenda-se isolar/remover |
 | PostgreSQL / PostGIS | ≥ 15 / ≥ 3.3 | PostgreSQL / GPL-2.0 | ✅ | A GPL do PostGIS não afeta a app (serviço separado) |

@@ -46,6 +46,9 @@ jobs:
           RM_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # opcional: endereço preferido (ex.: endereço próprio). Com ele, este site mostra o aviso
+          # "endereço novo" e o QR de partilha aponta para lá. Ver docs/ACESSO.md.
+          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist

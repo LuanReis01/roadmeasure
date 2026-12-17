@@ -1,0 +1,10 @@
+# Cabeçalhos para alojamentos que os leem (Cloudflare Pages, Netlify). O GitHub Pages ignora este ficheiro.
+# O service worker, a página e o manifesto têm de ser sempre pedidos de novo, para as versões novas chegarem.
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
