@@ -1,6 +1,6 @@
 # Acesso à aplicação sem o link do GitHub
 
-Endereço atual: **https://luanreis01.github.io/roadmeasure/**
+Endereço atual: **https://roadmeasure.engluanreis.workers.dev/** (desde 17/12/2026). O endereço antigo, https://luanreis01.github.io/roadmeasure/, continua a funcionar e mostra o aviso com o link novo.
 
 Há três formas de facilitar a entrada. Podem usar-se todas ao mesmo tempo.
 
