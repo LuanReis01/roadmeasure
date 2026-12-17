@@ -1161,3 +1161,8 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **O quê:** botão **⤓ Instalar a aplicação** sempre visível no fundo do menu lateral, ao lado de **Partilhar a aplicação** (`InstallDialog.tsx`). Com o pedido de instalação do navegador disponível: **Instalar agora**, com a mensagem de instalada ("feche o navegador e abra pelo ícone") ou de cancelada. Sem ele: passos para o aparelho detetado (`installPlatform`: iPhone/iPad Safari ou outro navegador, Android Chrome, Samsung Internet ou Firefox, computador), e os dos outros aparelhos em "Outro aparelho ou navegador". Aberta pelo ícone, diz que já está instalada. Antes, `install()` sem pedido do navegador não fazia nada; agora há sempre passos.
 - **Verificação:** no servidor de desenvolvimento, em tamanho de telemóvel (Android) e de computador: passos certos; com o pedido de instalação simulado, "Instalar agora" chama-o, e as mensagens de instalada e de cancelada aparecem.
 - **Testes:** +1 (`acesso.test.ts`: escolha dos passos por aparelho e navegador).
+
+### 5.38 Registo — passos de instalação no iPhone com iOS 26 (2026-12-17, v0.23.1)
+
+- **Problema relatado:** o botão Partilhar junto à barra do endereço não aparece no telemóvel. No Safari do iOS 26, o Partilhar (□↑) deixou de estar na barra e passou para o menu **⋯** ao lado do endereço.
+- **Correção:** os passos do iPhone/iPad (janela Instalar, faixa e documentação) indicam **⋯ → Partilhar → Adicionar ao ecrã principal** (com "Ver mais" e "Abrir como app web"), e mantêm o caminho □↑ das versões anteriores. Para Chrome/Edge no iOS, se o □↑ não estiver visível, o caminho é ⋯ → Partilhar.

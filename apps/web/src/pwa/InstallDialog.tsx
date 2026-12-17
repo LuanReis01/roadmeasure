@@ -11,16 +11,16 @@ const STEPS: Record<InstallPlatform, { title: string; steps: ReactNode[] }> = {
   'ios-safari': {
     title: 'iPhone / iPad (Safari)',
     steps: [
-      <>Toque no botão <b>Partilhar</b> (o quadrado com a seta para cima, □↑), na barra de baixo ou de cima.</>,
-      <>Deslize e toque em <b>Adicionar ao ecrã principal</b>.</>,
-      <>Toque em <b>Adicionar</b>. O ícone do RoadMeasure aparece no ecrã principal.</>,
+      <>Toque nos <b>três pontos ⋯</b> ao lado da barra do endereço (em baixo) e depois em <b>Partilhar</b>. Em versões anteriores do iOS, o botão <b>Partilhar</b> (□↑) está diretamente na barra de baixo (no iPad, em cima à direita).</>,
+      <>Na lista que abre, deslize para baixo (ou toque em <b>Ver mais</b>) e toque em <b>Adicionar ao ecrã principal</b>.</>,
+      <>Deixe ligado <b>Abrir como app web</b>, se aparecer, e toque em <b>Adicionar</b>. O ícone do RoadMeasure aparece no ecrã principal.</>,
     ],
   },
   'ios-outro': {
     title: 'iPhone / iPad (Chrome, Edge ou outro)',
     steps: [
-      <>Toque no botão <b>Partilhar</b> (□↑), junto à barra do endereço.</>,
-      <>Toque em <b>Adicionar ao ecrã principal</b>. Se não aparecer, abra este endereço no <b>Safari</b> e siga os passos do Safari.</>,
+      <>Toque no botão <b>Partilhar</b> (□↑) na barra do endereço. Se não o vir, abra o menu <b>⋯</b> e toque em <b>Partilhar</b>.</>,
+      <>Toque em <b>Adicionar ao ecrã principal</b> (pode estar em <b>Ver mais</b>). Se não aparecer, abra este endereço no <b>Safari</b> e siga os passos do Safari.</>,
     ],
   },
   android: {

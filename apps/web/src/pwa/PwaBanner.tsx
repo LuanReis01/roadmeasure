@@ -41,7 +41,7 @@ export default function PwaBanner() {
         <span className="flex flex-wrap items-center gap-2 text-slate-200">
           {ios ? (
             <span>
-              Instale o RoadMeasure no ecrã principal: toque em <b>Partilhar</b> (□↑) e depois em <b>Adicionar ao ecrã principal</b>.
+              Instale o RoadMeasure no ecrã principal: toque em <b>⋯</b> junto ao endereço → <b>Partilhar</b> (ou diretamente em □↑) → <b>Adicionar ao ecrã principal</b>.
             </span>
           ) : (
             <>

@@ -202,7 +202,7 @@ O GPS e a instalação no telemóvel só funcionam em **HTTPS**. A aplicação e
 | # | O que fazer | O que deve acontecer |
 |---|---|---|
 | 6.0 | Cabeçalho | Mostra o botão **Entrar** (com contorno azul); ao tocar abre o formulário de e-mail e palavra-passe, dentro do ecrã |
-| 6.1 | Android/Chrome: menu ⋮ → **Instalar aplicação**; iPhone/Safari: Partilhar → **Adicionar ao ecrã principal** | Ícone no ecrã principal |
+| 6.1 | Android/Chrome: menu ⋮ → **Instalar aplicação**; iPhone/Safari: **⋯** junto ao endereço → Partilhar → **Adicionar ao ecrã principal** (no iOS anterior ao 26, □↑ na barra de baixo) | Ícone no ecrã principal |
 | 6.0b | Barra flutuante à direita: **Medir**, **GPS**, **PK**, **+**/**−** | Botões grandes; **Medir** abre o menu com todas as ferramentas (Linha, 2 pontos, Área, Contar, Percurso a pé/de carro), que fecha ao escolher ou ao tocar fora |
 | 6.0c | Medir → **2 pontos** → tocar num ponto de uma estrada nacional (EN/IC/IP/A) → tocar noutro ponto da mesma estrada, depois de uma curva ou rotunda | Ao **2.º toque** a medição conclui sozinha; a linha **acompanha a estrada** (curvas, rotunda) e fica guardada como "Pela estrada N (EN…)" |
 | 6.0d | Repetir com um ponto numa rua municipal (longe de estradas nacionais) | Guardada em **linha reta**, com o aviso do motivo ("a mais de 40 m de uma estrada da rede nacional") |
