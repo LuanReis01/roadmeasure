@@ -38,6 +38,8 @@ function matrixFromSvg(svg: string): boolean[][] {
 }
 
 const SITE = 'https://luanreis01.github.io/roadmeasure/';
+/** Endereço principal desde 17/12/2026 (Cloudflare); o SITE antigo continua a funcionar. */
+const SITE_NOVO = 'https://roadmeasure.engluanreis.workers.dev/';
 
 describe('código QR', () => {
   it('o QR da aplicação lê-se e dá o endereço exato', () => {
@@ -51,9 +53,9 @@ describe('código QR', () => {
     expect(decode(matrixFromSvg(svg))).toBe(SITE);
   });
 
-  it('o QR para imprimir (docs/acesso) aponta para o site publicado', () => {
+  it('o QR para imprimir (docs/acesso) aponta para o endereço principal (Cloudflare)', () => {
     const svg = readFileSync(resolve(__dirname, '../../../docs/acesso/qr-roadmeasure.svg'), 'utf8');
-    expect(decode(matrixFromSvg(svg))).toBe(SITE);
+    expect(decode(matrixFromSvg(svg))).toBe(SITE_NOVO);
   });
 });
 
