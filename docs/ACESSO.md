@@ -42,6 +42,7 @@ O código já está preparado. Os passos com conta ou pagamento são feitos pelo
    - `VITE_SUPABASE_ANON_KEY` = a chave **publishable** (`sb_publishable_…`), a mesma do GitHub. **Nunca** a chave secreta.
    - `VITE_APP_URL` = `https://<nome>.pages.dev/`
 6. **Save and Deploy**. Cada envio para o ramo `main` volta a publicar sozinho.
+   - Nota: a compilação precisa de mais de 2 GB de memória, por causa da página experimental ArcGIS (`@arcgis/core`). Por isso o `npm run build` já sobe o limite do Node para 4 GB. O Cloudflare dá 8 GB à compilação. Sem esse limite, o erro é `JavaScript heap out of memory`.
 7. Abrir o endereço novo, entrar com uma conta de teste e sincronizar. Como a entrada é por e-mail e palavra-passe, **não é preciso mudar nada no Supabase**.
 
 ### 3b. Domínio próprio (opcional, com custo)
