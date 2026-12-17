@@ -4,9 +4,11 @@ Endereço atual: **https://luanreis01.github.io/roadmeasure/**
 
 Há três formas de facilitar a entrada. Podem usar-se todas ao mesmo tempo.
 
-## 1. Instalar no telemóvel (v0.22.0)
+## 1. Instalar no telemóvel (v0.22.0; botão próprio na v0.23.0)
 
 Cada pessoa abre o endereço **uma vez** e instala a aplicação. A partir daí entra pelo ícone no ecrã principal, como numa app.
+
+- **Sempre disponível:** menu lateral (☰) → **⤓ Instalar a aplicação** (no fundo). Se o navegador permitir, o botão **Instalar agora** abre logo a instalação. Senão (ou se antes a pessoa recusou), mostra os passos para o aparelho e o navegador em uso: iPhone/iPad (Safari ou outro), Android (Chrome, Samsung Internet, Firefox) ou computador (Chrome/Edge). Os passos dos outros aparelhos estão em "Outro aparelho ou navegador". Aberta pelo ícone, indica que já está instalada.
 
 - **Android (Chrome):** aparece uma faixa "Instale o RoadMeasure" com o botão **Instalar**. Se a pessoa tocar em "Agora não", a faixa volta 30 dias depois. Também se pode instalar em menu ⋮ → **Instalar aplicação**.
 - **iPhone/iPad (Safari):** a faixa explica o caminho: **Partilhar** (□↑) → **Adicionar ao ecrã principal**. No iPhone, só o Safari instala.

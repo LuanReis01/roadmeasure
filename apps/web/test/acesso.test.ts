@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import jsQR from 'jsqr';
-import { INSTALL_SNOOZE_MS, installSnoozed, isIosSafari, movedTo, normalizeUrl, qrMatrix, qrSvg, snoozeInstall } from '../src/pwa/access';
+import { INSTALL_SNOOZE_MS, installPlatform, installSnoozed, isIosSafari, movedTo, normalizeUrl, qrMatrix, qrSvg, snoozeInstall } from '../src/pwa/access';
 
 /** Lê um QR a partir da matriz de módulos (imagem com margem branca de 4 módulos, 6 px por módulo). */
 function decode(m: boolean[][]): string | null {
@@ -87,6 +87,20 @@ describe('instalação', () => {
     expect(isIosSafari(IPAD_DESKTOP, 0)).toBe(false); // Mac com rato
     expect(isIosSafari(CHROME_IOS, 5)).toBe(false);
     expect(isIosSafari(ANDROID, 5)).toBe(false);
+  });
+
+  it('escolhe os passos de instalação pelo aparelho e navegador', () => {
+    const SAMSUNG = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0 Mobile Safari/537.36';
+    const FIREFOX_ANDROID = 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0';
+    const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0';
+    expect(installPlatform(IPHONE, 5)).toBe('ios-safari');
+    expect(installPlatform(IPAD_DESKTOP, 5)).toBe('ios-safari');
+    expect(installPlatform(CHROME_IOS, 5)).toBe('ios-outro');
+    expect(installPlatform(ANDROID, 5)).toBe('android');
+    expect(installPlatform(SAMSUNG, 5)).toBe('android-samsung');
+    expect(installPlatform(FIREFOX_ANDROID, 5)).toBe('android-firefox');
+    expect(installPlatform(WINDOWS, 0)).toBe('computador');
+    expect(installPlatform(IPAD_DESKTOP, 0)).toBe('computador'); // Mac com rato
   });
 
   it('"Agora não" esconde a sugestão durante 30 dias', () => {

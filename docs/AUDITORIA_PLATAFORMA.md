@@ -1154,3 +1154,10 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Verificação:** janela Partilhar com o QR no servidor de desenvolvimento e na versão compilada, em tamanho de computador e de telemóvel; PNG gerado (30 KB); Esc fecha. Faixa de instalação na versão compilada, com o pedido de instalação simulado (o painel do navegador não o emite) e "Agora não" a escondê-la.
 - **Testes:** +7 (`acesso.test.ts`: os QR da aplicação e o impresso são lidos de volta com `jsqr` e dão o endereço exato; normalização; aviso de mudança só no endereço antigo e nunca em localhost; deteção do Safari do iPhone/iPad; "Agora não" 30 dias).
 - **Falta (utilizador):** V27; criar a conta no Cloudflare Pages e, se quiser, comprar o domínio (`docs/ACESSO.md`).
+
+### 5.37 Registo — botão "Instalar a aplicação" (2026-12-17, v0.23.0)
+
+- **Pedido:** uma opção para instalar a aplicação no telemóvel. A faixa da v0.22.0 só aparecia quando o navegador oferecia a instalação, e não voltava depois de "Agora não".
+- **O quê:** botão **⤓ Instalar a aplicação** sempre visível no fundo do menu lateral, ao lado de **Partilhar a aplicação** (`InstallDialog.tsx`). Com o pedido de instalação do navegador disponível: **Instalar agora**, com a mensagem de instalada ("feche o navegador e abra pelo ícone") ou de cancelada. Sem ele: passos para o aparelho detetado (`installPlatform`: iPhone/iPad Safari ou outro navegador, Android Chrome, Samsung Internet ou Firefox, computador), e os dos outros aparelhos em "Outro aparelho ou navegador". Aberta pelo ícone, diz que já está instalada. Antes, `install()` sem pedido do navegador não fazia nada; agora há sempre passos.
+- **Verificação:** no servidor de desenvolvimento, em tamanho de telemóvel (Android) e de computador: passos certos; com o pedido de instalação simulado, "Instalar agora" chama-o, e as mensagens de instalada e de cancelada aparecem.
+- **Testes:** +1 (`acesso.test.ts`: escolha dos passos por aparelho e navegador).

@@ -90,3 +90,17 @@ export function installSnoozed(now = Date.now()): boolean {
 export function snoozeInstall(now = Date.now()) {
   localStorage.setItem(DISMISS_KEY, String(now));
 }
+
+/** Aparelho e navegador, para mostrar os passos certos de instalação. */
+export type InstallPlatform = 'ios-safari' | 'ios-outro' | 'android-samsung' | 'android-firefox' | 'android' | 'computador';
+
+export function installPlatform(ua = navigator.userAgent, maxTouch = navigator.maxTouchPoints ?? 0): InstallPlatform {
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouch > 1);
+  if (ios) return isIosSafari(ua, maxTouch) ? 'ios-safari' : 'ios-outro';
+  if (/Android/.test(ua)) {
+    if (/SamsungBrowser/.test(ua)) return 'android-samsung';
+    if (/Firefox/.test(ua)) return 'android-firefox';
+    return 'android';
+  }
+  return 'computador';
+}
