@@ -1194,4 +1194,4 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
   - Navegador, telemóvel (375×812): menu com as duas ferramentas, 6 pontos → 72,57 m (esperado ≈ 72,4 m pela escala do ecrã); Concluir bloqueado pela falha da DGT.
   - Tablet (768×1024): meia volta com 5 pontos → 71,42 m (esperado 71,45 m).
   - Versão compilada: rotunda guardada desenhada (círculo, pontos, 87,96 m) e detalhe com imagem, zoom e incerteza; registo de teste apagado.
-- **Por fazer — não concluída:** **validação com a ortofoto real** (impossível hoje por causa do certificado da DGT) e comparação com rotundas de dimensão conhecida (V28); aplicar a 0011 no Supabase; confirmar por escrito com a DGT a licença do Ortos2021 para uso comercial.
+- **Por fazer — não concluída:** **validação com a ortofoto real** (impossível hoje por causa do certificado da DGT) e comparação com rotundas de dimensão conhecida (V28); 0011 aplicada pelo utilizador a 2026-12-17; falta confirmar por escrito com a DGT a licença do Ortos2021 para uso comercial.

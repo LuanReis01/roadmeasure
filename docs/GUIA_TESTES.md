@@ -114,7 +114,7 @@ A migração **não é destrutiva** e pode ser aplicada mais de uma vez:
 
 Sem a 0010, tudo funciona como até aqui: só quem é membro dos dois levantamentos vê o elemento em ambos.
 
-### 0.10 Aplicar a migração 0011 no Supabase (rotundas na ortofoto, v0.24.0)
+### 0.10 Aplicar a migração 0011 no Supabase (rotundas na ortofoto, v0.24.0) — **aplicada (2026-12-17)**, não repetir
 O que muda: o servidor passa a aceitar as medições **Rotunda** e **Meia rotunda**.
 
 A migração **não é destrutiva** e pode ser aplicada mais de uma vez:
