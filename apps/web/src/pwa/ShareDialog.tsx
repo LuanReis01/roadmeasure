@@ -115,7 +115,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <p className="mt-3 border-t border-slate-700 pt-2 text-[11px] text-slate-500">
-          Instalar: Android/Chrome — menu ⋮ → “Instalar aplicação”; iPhone/Safari — Partilhar → “Adicionar ao ecrã principal”. Para sincronizar, cada pessoa precisa de uma conta criada pelo administrador.
+          Instalar: Android/Chrome — menu ⋮ → “Instalar aplicação”; iPhone/Safari — botão Partilhar do próprio Safari (ícone ≡ ou ⋯ junto ao endereço → Partilhar) → “Adicionar ao ecrã principal”. O “Partilhar…” desta janela serve só para enviar o link: não tem a opção de instalar. Para sincronizar, cada pessoa precisa de uma conta criada pelo administrador.
         </p>
       </div>
     </div>

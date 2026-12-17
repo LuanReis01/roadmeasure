@@ -11,7 +11,7 @@ Cada pessoa abre o endereço **uma vez** e instala a aplicação. A partir daí 
 - **Sempre disponível:** menu lateral (☰) → **⤓ Instalar a aplicação** (no fundo). Se o navegador permitir, o botão **Instalar agora** abre logo a instalação. Senão (ou se antes a pessoa recusou), mostra os passos para o aparelho e o navegador em uso: iPhone/iPad (Safari ou outro), Android (Chrome, Samsung Internet, Firefox) ou computador (Chrome/Edge). Os passos dos outros aparelhos estão em "Outro aparelho ou navegador". Aberta pelo ícone, indica que já está instalada.
 
 - **Android (Chrome):** aparece uma faixa "Instale o RoadMeasure" com o botão **Instalar**. Se a pessoa tocar em "Agora não", a faixa volta 30 dias depois. Também se pode instalar em menu ⋮ → **Instalar aplicação**.
-- **iPhone/iPad (Safari):** a faixa explica o caminho: **⋯** (ao lado do endereço, no iOS 26) → **Partilhar** → **Adicionar ao ecrã principal** (pode estar em "Ver mais"). Em versões anteriores do iOS, o **Partilhar** (□↑) está diretamente na barra de baixo. No iPhone, só o Safari instala.
+- **iPhone/iPad (Safari):** a faixa explica o caminho: **≡** ou **⋯** (ao lado do endereço, no iOS 26) → **Partilhar** → **Adicionar ao ecrã principal** (pode estar em "Ver mais"). Em versões anteriores do iOS, o **Partilhar** (□↑) está diretamente na barra de baixo. Tem de ser o Partilhar **do Safari**: o "Partilhar…" da aplicação (janela Partilhar a aplicação) abre a lista de partilha do sistema, que no iPhone nunca inclui "Adicionar ao ecrã principal". No iPhone, só o Safari instala.
 - Quem já instalou não volta a ver a faixa.
 
 ## 2. Código QR

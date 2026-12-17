@@ -1166,3 +1166,8 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 
 - **Problema relatado:** o botão Partilhar junto à barra do endereço não aparece no telemóvel. No Safari do iOS 26, o Partilhar (□↑) deixou de estar na barra e passou para o menu **⋯** ao lado do endereço.
 - **Correção:** os passos do iPhone/iPad (janela Instalar, faixa e documentação) indicam **⋯ → Partilhar → Adicionar ao ecrã principal** (com "Ver mais" e "Abrir como app web"), e mantêm o caminho □↑ das versões anteriores. Para Chrome/Edge no iOS, se o □↑ não estiver visível, o caminho é ⋯ → Partilhar.
+
+### 5.39 Registo — iPhone: instalar pelo Partilhar do Safari (2026-12-17, v0.23.2)
+
+- **Problema (vídeo do utilizador, iPhone com iOS 26):** foi usado o botão "Partilhar…" da janela Partilhar a aplicação (Web Share). A lista do sistema mostrou contactos e ações, mas não "Adicionar ao ecrã principal": o iOS não inclui essa opção na partilha aberta por uma página. Neste iPhone, a barra do Safari mostra ‹ › [≡ endereço ↻] ⧉, sem □↑ à vista.
+- **Correção:** os passos (janela Instalar, faixa, janela Partilhar e documentação) dizem que tem de ser o Partilhar do Safari (ícone ≡ ou ⋯ junto ao endereço → Partilhar → Adicionar ao ecrã principal) e que o "Partilhar…" da aplicação só envia o link.

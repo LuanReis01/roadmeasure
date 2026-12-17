@@ -11,7 +11,8 @@ const STEPS: Record<InstallPlatform, { title: string; steps: ReactNode[] }> = {
   'ios-safari': {
     title: 'iPhone / iPad (Safari)',
     steps: [
-      <>Toque nos <b>três pontos ⋯</b> ao lado da barra do endereço (em baixo) e depois em <b>Partilhar</b>. Em versões anteriores do iOS, o botão <b>Partilhar</b> (□↑) está diretamente na barra de baixo (no iPad, em cima à direita).</>,
+      <>Use o <b>Partilhar do Safari</b>, não o da aplicação: o "Partilhar…" do RoadMeasure só envia o link e não tem a opção de instalar.</>,
+      <>Na barra de baixo, toque no ícone <b>≡</b> à esquerda do endereço (ou nos <b>três pontos ⋯</b>, conforme a disposição) e depois em <b>Partilhar</b>. Em versões anteriores do iOS, o botão <b>Partilhar</b> (□↑) está diretamente na barra de baixo (no iPad, em cima à direita).</>,
       <>Na lista que abre, deslize para baixo (ou toque em <b>Ver mais</b>) e toque em <b>Adicionar ao ecrã principal</b>.</>,
       <>Deixe ligado <b>Abrir como app web</b>, se aparecer, e toque em <b>Adicionar</b>. O ícone do RoadMeasure aparece no ecrã principal.</>,
     ],
