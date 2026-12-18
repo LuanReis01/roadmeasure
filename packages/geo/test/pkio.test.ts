@@ -52,7 +52,7 @@ describe('Extração de marcos e eixos', () => {
     ];
     const mapping = detectFields(['ref', 'pk', 'pk_ini', 'pk_fim']);
     const r = extractPkData(fc, { mapping, pkUnit: 'm' });
-    expect(r.axes).toEqual([{ road: 'A25', pkStart: 1000, pkEnd: 3000, coords: [[-8, 40.6], [-7.98, 40.6]] }]);
+    expect(r.axes).toEqual([expect.objectContaining({ road: 'A25', pkStart: 1000, pkEnd: 3000, coords: [[-8, 40.6], [-7.98, 40.6]] })]);
     expect(r.markers[0].pk).toBe(1500);
     expect(r.issues[0].message).toContain('Polygon');
   });

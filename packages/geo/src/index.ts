@@ -16,3 +16,6 @@ export * from './trackConfidence';
 export * from './roadRoute';
 export * from './mapMatch';
 export * from './trackReference';
+export * from './crsRegistry';
+export * from './recalibrate';
+export * from './roadMatch';
