@@ -300,7 +300,7 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 | Melhoria | Estado |
 |---|---|
 | 01 Cartografia atualizada sem reinstalar | Publicada e a funcionar com dados reais. Falta o teste V29 no telemóvel |
-| 02 Notificações de partilha | Código publicado. Falta aplicar a 0012, configurar o push e os testes V30 a V32 |
+| 02 Notificações de partilha | Código publicado. 0012 aplicada. Falta configurar o push e os testes V30 a V32 |
 
 Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.42 e §5.43, [INTEGRACOES](INTEGRACOES.md) §13, [NOTIFICACOES](NOTIFICACOES.md).
 
@@ -312,8 +312,12 @@ Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.42 e §5.43, [INTEG
 | B Importação e proveniência | Publicada. Falta testar com um ficheiro real de concessionária (V35) |
 | C Mapa e identificação por GPS | Publicada. Falta a validação em estrada (V33) |
 | D Confirmação, recalibração e histórico | Publicada. Falta a validação em estrada (V34) |
-| E Sem rede e sincronização | Publicada. Falta aplicar a 0013 e o teste V36 |
+| E Sem rede e sincronização | Publicada. 0013 aplicada. Falta o teste V36 |
 
-Decidido (2026-12-18): os conjuntos importados partilham-se só com os membros de um projeto, por escolha de quem importou (v0.28.0). Falta aplicar a 0014 e o teste V37.
+Decidido (2026-12-18): os conjuntos importados partilham-se só com os membros de um projeto, por escolha de quem importou (v0.28.0). 0014 aplicada; falta o teste V37.
 
 Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.45 e [INTEGRACOES](INTEGRACOES.md) §14 e §15.
+
+## 20. Registo — Mais PK com os mesmos marcos → v0.29.0 (2026-12-18)
+
+PK em ≈ 1 665 km e 76 estradas, sempre como fonte não oficial. Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.47.

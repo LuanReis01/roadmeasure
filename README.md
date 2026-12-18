@@ -35,7 +35,7 @@ Os dados abertos da IP não têm PK. A app tem uma **base própria de referênci
 2. Com 2 ou mais referências válidas na mesma estrada, os PK intermédios são **calculados** a cada 100 m, ao longo do eixo oficial — sempre identificados como "calculado", nunca como observados, e **sem extrapolação** fora do intervalo entre referências.
 3. Separador **PK** do painel lateral: cobertura por estrada, filtros, correção (com motivo e histórico), validação/rejeição (nada é apagado), exportação CSV/GeoJSON, importação e **pacotes de sincronização** entre utilizadores.
 
-**Marcos do OpenStreetMap** (fonte **não oficial**, ≈ 1 436 km, sobretudo autoestradas): ligados por omissão em Camadas → PK. Basta registar **um** PK para a ferramenta recalcular os troços à volta (substitui o marco OSM do mesmo quilómetro e prolonga a cobertura). Ver [docs/INTEGRACOES.md](docs/INTEGRACOES.md) §11.
+**Marcos do OpenStreetMap** (fonte **não oficial**, ≈ 1 665 km, sobretudo autoestradas): ligados por omissão em Camadas → PK. Basta registar **um** PK para a ferramenta recalcular os troços à volta (substitui o marco OSM do mesmo quilómetro e prolonga a cobertura). Ver [docs/INTEGRACOES.md](docs/INTEGRACOES.md) §11.
 
 Continua disponível a importação de dados autorizados (painel **Camadas → Importar dados de PK…**, formato em [docs/INTEGRACOES.md](docs/INTEGRACOES.md#8-importação-de-dados-de-pk-fase-2)).
 

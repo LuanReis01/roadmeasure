@@ -154,7 +154,7 @@ Base própria no dispositivo (IndexedDB `roadmeasure-pk` v2, tabelas `refs` e `r
 - **Processamento:** `npm run data:osm-pk` → `scripts/build-osm-pk.mjs` faz **uma** consulta à Overpass API e gera `apps/web/public/data/osm-pk.json` (≈ 76 KB). Normaliza `A 1`→`A1`, `N 2`→`EN2`, `R 222`→`ER222`; aceita `12,5`, `12.5 km`, `100+250`; rejeita o resto (contado no ficheiro). Atualização manual (sugestão: mensal). `--input ficheiro.json` reprocessa uma resposta guardada sem rede.
 - **A aplicação nunca consulta a Overpass em funcionamento** — usa só o ficheiro estático (incluído na cache sem rede).
 - **No motor de PK:** os marcos passam pela mesma validação das referências observadas (sequência, duplicados, afastamento ao eixo ≤ 50 m, escala PK/geometria). PK **calculado só entre marcos, nunca extrapolado**; classificado **Não oficial**; rótulo "(não oficial)" nas marcas de 100 m; o cartão de identificação mostra a qualidade do troço e os marcos que o delimitam. As referências observadas e os dados oficiais têm prioridade.
-- **Dados de 12/12/2026:** 1 764 marcos → 1 624 com estrada e PK válidos → 722 usados na calibração; ≈ 1 436 km com PK em 49 estradas (sobretudo A1, A4, A22, A25, A17, A29). Muitos marcos são rejeitados por duplicados (os dois sentidos) ou longe do eixo da RRN.
+- **Dados de 18/12/2026:** 1 764 marcos → 1 639 com estrada e PK válidos → 985 usados na calibração; ≈ 1 665 km com PK em 76 estradas (antes da v0.29.0: 722 marcos, 1 436 km, 49 estradas) (sobretudo A1, A4, A22, A25, A17, A29). Muitos marcos são rejeitados por duplicados (os dois sentidos) ou longe do eixo da RRN.
 - **Atualização manual (v0.10.1):** basta registar **um** PK (botão PK) para a ferramenta recalcular tudo o que for possível: a referência registada entra nos troços OSM, **substitui o marco OSM do mesmo quilómetro** (diferença de PK < 500 m) e prolonga a cobertura até ela (sem extrapolar além). Com 2 ou mais referências na mesma estrada forma-se também o troço "observado", que tem prioridade. Os marcos OSM nunca são editados — o ficheiro estático mantém-se; referências rejeitadas ou com erro de validação são ignoradas.
 - **Desligar:** separador Camadas → "Marcos quilométricos do OpenStreetMap".
 
@@ -165,7 +165,7 @@ Todas foram consultadas com pedidos reais. Um serviço que só serve para ver no
 | Fonte | Tem | Cobertura e escala | CRS | Formato | Atualização | Licença | Estado |
 |---|---|---|---|---|---|---|---|
 | IP — Rede Rodoviária Nacional (dados.gov.pt) | Eixos e designação, **sem PK** | Rede nacional do Continente | EPSG:3763 | Shapefile | 15/04/2026 | CC-BY | **Integrada** (§5) |
-| OpenStreetMap — `highway=milestone` | **PK, não oficial** | 1624 marcos válidos, 722 usados; ≈ 1436 km em 49 estradas | EPSG:4326 | JSON | 12/12/2026 | ODbL | **Integrada** (§11) |
+| OpenStreetMap — `highway=milestone` | **PK, não oficial** | 1639 marcos válidos, 985 usados; ≈ 1665 km em 76 estradas | EPSG:4326 | JSON | 18/12/2026 | ODbL | **Integrada** (§11) |
 | IP — Autoestradas 1:10 000 (INSPIRE) | Só eixos | Autoestradas | declarado no serviço | WFS | 21/01/2025 | CC-BY | Não integrada: nada acrescenta à RRN |
 | DGT — `estradas` (OGC API) | Só eixos | Continente, 48 399 linhas, 1:200 000 | EPSG:4326 na API | GeoJSON | não indicada | CC-BY | Não integrada: escala grosseira para estimar PK |
 | DGT — `srup_rede_viaria` | Polígonos de servidão | Parcial | — | GeoJSON | não indicada | CC-BY | Não serve: sem eixos nem PK |
@@ -177,7 +177,7 @@ Todas foram consultadas com pedidos reais. Um serviço que só serve para ver no
 
 - Não se encontrou nenhuma fonte **oficial, aberta e com PK**. Pesquisas em dados.gov.pt por "marcos quilométricos", "ponto quilométrico", "sublanços" e "sinistralidade": sem dados utilizáveis.
 - Não verificadas: EuroGlobalMap, Overture e TEN-T (escala ou conteúdo sem interesse para PK).
-- Consequência: fora das 49 estradas com marcos OSM só há PK com ficheiros cedidos ou com PK confirmados no local.
+- Consequência: fora das 76 estradas com marcos OSM só há PK com ficheiros cedidos ou com PK confirmados no local.
 
 ## 15. Importação de eixos e PK (v0.27.0)
 

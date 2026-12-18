@@ -127,7 +127,7 @@ A migração **não é destrutiva** e pode ser aplicada mais de uma vez:
 
 Sem a 0011, as rotundas ficam guardadas no aparelho e na fila de envio, com o motivo da recusa. Nada se perde: são enviadas na sincronização seguinte à aplicação da migração.
 
-### 0.11 Aplicar a migração 0012 no Supabase (notificações, v0.26.0) — **por aplicar**
+### 0.11 Aplicar a migração 0012 no Supabase (notificações, v0.26.0) — **aplicada (2026-12-18)**, não repetir
 Não é destrutiva e pode ser aplicada mais de uma vez: só acrescenta tabelas, funções e um gatilho.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0012_notificacoes.sql`](../db/migrations/0012_notificacoes.sql) → **Run**. → "Success".
@@ -136,7 +136,7 @@ Não é destrutiva e pode ser aplicada mais de uma vez: só acrescenta tabelas, 
 
 Sem a 0012, tudo o resto funciona; o sino diz que as notificações ainda não estão ativas.
 
-### 0.12 Aplicar a migração 0013 no Supabase (histórico das calibrações de PK, v0.27.0) — **por aplicar**
+### 0.12 Aplicar a migração 0013 no Supabase (histórico das calibrações de PK, v0.27.0) — **aplicada (2026-12-18)**, não repetir
 Não é destrutiva, pode ser aplicada mais de uma vez e não depende da 0012.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0013_calibracoes_pk.sql`](../db/migrations/0013_calibracoes_pk.sql) → **Run**. → "Success".
@@ -144,7 +144,7 @@ Não é destrutiva, pode ser aplicada mais de uma vez e não depende da 0012.
 
 Sem a 0013, os PK confirmados sincronizam na mesma. Só o histórico das calibrações espera no aparelho.
 
-### 0.13 Aplicar a migração 0014 no Supabase (partilhar conjuntos de PK, v0.28.0) — **por aplicar**
+### 0.13 Aplicar a migração 0014 no Supabase (partilhar conjuntos de PK, v0.28.0) — **aplicada (2026-12-18)**, não repetir
 Não é destrutiva, pode ser aplicada mais de uma vez e não depende da 0012 nem da 0013.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0014_partilha_conjuntos.sql`](../db/migrations/0014_partilha_conjuntos.sql) → **Run**. → "Success".

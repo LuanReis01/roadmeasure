@@ -23,7 +23,7 @@ O aviso guardado na base (1) é o que conta: quem estiver sem rede encontra-o ao
 
 ## 2. Configuração (só o administrador)
 
-### Passo 1: migração 0012 (obrigatório)
+### Passo 1: migração 0012 (obrigatório) — aplicada em 2026-12-18
 Supabase → **SQL Editor** → novo separador → colar `db/migrations/0012_notificacoes.sql` → **Run** → "Success".
 
 Só com este passo já funcionam a central e o tempo real.

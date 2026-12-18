@@ -1250,3 +1250,14 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Privacidade do histórico.** O registo das calibrações, que toda a equipa lê, deixou de levar o nome dos conjuntos importados. Continua a levar o PK anterior naquele ponto.
 - **Limites.** Um aparelho que não volte a sincronizar mantém a cópia. Quem recebe pode copiar o que vê. Quem sai do projeto não retira a sua própria partilha: tem de ser o dono. Se quem partilha apagar os dados do navegador, recebe uma cópia, sem o ficheiro original.
 - **Verificação.** 7 testes de permissões e 6 de sincronização com as migrações reais; ecrãs em 375×812, 768×1024 e 1280×800 com sessão simulada. **Por confirmar no Supabase verdadeiro** (V37).
+
+### 5.47 Registo — mais PK com os mesmos marcos, e reverter no telemóvel (2026-12-18, v0.29.0)
+
+- **Migrações 0012, 0013 e 0014.** Aplicadas pelo utilizador. Com a chave pública e sem sessão, as funções novas existem no Supabase verdadeiro e respondem "permission denied"; as tabelas também. O uso com sessão falta (V30 a V32, V36 e V37).
+- **Erro corrigido.** A leitura dos marcos tirava o hífen: a EN12-4 passava a EN124, que é outra estrada.
+- **Estradas que mudaram de classe.** O marco diz EN240 e a rede da IP diz ER240. O marco passa a usar o nome da IP quando passa no local (até 30 m) uma estrada EN, ER ou EM com o **mesmo número** e nenhuma com o nome original (até 50 m). O nome do OSM fica guardado no marco. São 225 marcos.
+- **Resultado.** 985 marcos usados (eram 722), ≈ 1 665 km (eram 1 436) e 76 estradas (eram 49). Continuam **não oficiais**. O motor de PK não mudou.
+- **Pesquisa.** "N240 12+300" encontra a ER240 quando não há PK com o nome escrito.
+- **Reverter.** O motivo escreve-se no próprio cartão, em vez da janela do navegador.
+- **Posto de lado.** Usar eixos do OpenStreetMap onde a IP não tem a estrada: só acrescentava 14 km em 3 estradas (EM543, EM588 e EN304).
+- **Verificação.** Pesquisa e motivo da reversão em 375×812, reverter em 768×1024 e repor em ecrã de computador. Em estrada, por fazer.
