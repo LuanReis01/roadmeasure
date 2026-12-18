@@ -140,8 +140,12 @@ export const useCartoStore = create<CartoState>((set) => ({
   },
 }));
 
-export function setRecentVisible(map: MlMap, on: boolean) {
-  for (const id of RECENT_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+/** As linhas só se desenham no modo Mapa: sobre a imagem tapariam as marcações a medir. Os nomes também no Híbrido. */
+export function setRecentVisible(map: Pick<MlMap, 'getLayer' | 'setLayoutProperty'>, on: boolean, mode: 'map' | 'hybrid' | 'satellite') {
+  for (const id of RECENT_LAYERS) {
+    const show = on && (mode === 'map' || (mode === 'hybrid' && id === RECENT_LAYERS[2]));
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
+  }
 }
 
 let running: Promise<void> | null = null;

@@ -22,7 +22,7 @@ export default function CartographyInfo() {
           <div>
             <dt className="text-slate-400">Alterações mais recentes em Portugal</dt>
             <dd className="text-slate-200">
-              Até {day(c.recent.osmTimestamp)}: {c.recent.counts.novas} vias novas e {c.recent.counts.alteradas} alteradas
+              Até {day(c.recent.osmTimestamp)}: {(c.recent.counts.novas + c.recent.counts.alteradas).toLocaleString('pt-PT')} troços novos ou alterados
             </dd>
           </div>
         )}

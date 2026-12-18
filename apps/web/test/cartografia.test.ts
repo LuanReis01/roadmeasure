@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 // @ts-expect-error script sem tipos
 import { keepHighway, recentRoads, snapshotDate as scriptSnapshot, unescapeOpl } from '../../../scripts/osm-recente.mjs';
-import { LOCAL_NAME, PLANET_URL, RECENT_SOURCE, checkCartography, isRecentDoc, loadRecent, preferLocalNames, snapshotDate, tileVersion, useCartoStore } from '../src/map/cartography';
+import { LOCAL_NAME, PLANET_URL, RECENT_SOURCE, checkCartography, isRecentDoc, loadRecent, preferLocalNames, setRecentVisible, snapshotDate, tileVersion, useCartoStore } from '../src/map/cartography';
 import { loadSw } from './sw-env';
 import { isMapIndex, mapTile, routeOf } from '../src/pwa/swLogic';
 
@@ -152,6 +152,17 @@ describe('atualização com a aplicação aberta', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ erro: 1 })));
     expect((await loadRecent())!.metadata.counts.novas).toBe(2);
     expect(isRecentDoc({ type: 'FeatureCollection', features: [] })).toBe(false);
+  });
+  it('as linhas recentes nunca tapam a imagem onde se mede', () => {
+    const shown = (mode: 'map' | 'hybrid' | 'satellite', on = true) => {
+      const out: string[] = [];
+      setRecentVisible({ getLayer: () => ({}), setLayoutProperty: (id: string, _: string, v: string) => v === 'visible' && out.push(id) } as never, on, mode);
+      return out;
+    };
+    expect(shown('map')).toHaveLength(3);
+    expect(shown('hybrid')).toEqual(['osm-recente-nome']);
+    expect(shown('satellite')).toEqual([]);
+    expect(shown('map', false)).toEqual([]);
   });
   it('nomes em português em vez dos ingleses do estilo', () => {
     const set = vi.fn();

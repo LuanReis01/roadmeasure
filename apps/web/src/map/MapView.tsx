@@ -328,8 +328,7 @@ export default function MapView() {
   }, [map, styleReady]);
   const showRecent = useCartoStore((s) => s.showRecent);
   useEffect(() => {
-    // só na vista de satélite (imagem sem nomes) ficam escondidas
-    if (map && styleReady) setRecentVisible(map, showRecent && baseMode !== 'satellite');
+    if (map && styleReady) setRecentVisible(map, showRecent, baseMode);
   }, [map, styleReady, showRecent, baseMode]);
 
   const imageryDown = useMapStore((s) => s.imageryDown);
