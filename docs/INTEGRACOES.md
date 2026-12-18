@@ -28,7 +28,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 - **Código:** `apps/web/src/map/basemaps.ts`
 - **Offline (Fase 5):** permitido guardar mosaicos em cache (sem restrições declaradas).
 - **Medições sobre a imagem (v0.24.0):** é a única imagem usada pelas ferramentas Rotunda e Meia rotunda (25 cm, 2021). A licença formal do produto (por exemplo, CC BY 4.0) não aparece no serviço; o GetCapabilities declara apenas "sem restrições" e "sem taxas". **A confirmar por escrito com a DGT** antes de uso comercial.
-- **Incidente (17/12/2026, ≈ 12:54 de Lisboa):** os certificados TLS de `cartografia.dgterritorio.gov.pt` e `ortos.dgterritorio.gov.pt` expiraram (válidos até 17/12/2026 12:54:30 GMT). O navegador recusa os mosaicos e a imagem não carrega. A aplicação deteta-o (≥ 3 mosaicos recusados em 20 s), mostra um aviso ("o serviço da DGT não está a responder") e impede concluir rotundas sem imagem. Fica resolvido quando a DGT renovar o certificado. Não há forma segura de contornar.
+- **Incidente (17/12/2026, ≈ 12:54 de Lisboa):** os certificados TLS de `cartografia.dgterritorio.gov.pt` e `ortos.dgterritorio.gov.pt` expiraram (válidos até 17/12/2026 12:54:30 GMT). O navegador recusa os mosaicos e a imagem não carrega. A aplicação deteta-o (≥ 3 mosaicos recusados em 20 s), mostra um aviso ("o serviço da DGT não está a responder") e impede concluir rotundas sem imagem. **Atualização (18/12/2026):** Certificado renovado a 17/12/2026. A 18/12/2026 a camada de 2021 devolve **imagem em branco** de Santarém e Portalegre para sul (testados 19 locais: 9 bons a norte, 10 em branco); a de 2023 funciona. O servidor responde 200, por isso a aplicação não o reconhece como falha. Depende da DGT.
 
 ## 2. DGT — OrtoSat 2023 (WMS)
 

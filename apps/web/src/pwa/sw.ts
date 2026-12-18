@@ -3,7 +3,7 @@
  * Service worker do RoadMeasure (compilado à parte para dist/sw.js pelo plugin em vite.config.ts,
  * que injeta a lista de ficheiros e as versões). Regras em swLogic.ts.
  */
-import { AREAS_CACHE, CACHED_AT_HEADER, INDEX_TIMEOUT_MS, TILE_LIMITS, cacheName, isMapIndex, mapTile, needsRefresh, obsoleteCaches, overLimit, routeOf, type Route } from './swLogic';
+import { AREAS_CACHE, CACHED_AT_HEADER, INDEX_TIMEOUT_MS, TILE_LIMITS, cacheName, isMapIndex, mapTile, needsRefresh, notificationUrl, obsoleteCaches, overLimit, pushNotification, routeOf, type Route } from './swLogic';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __PRECACHE__: string[];
@@ -47,6 +47,30 @@ self.addEventListener('fetch', (e) => {
   if (route === 'network') return;
   if (route === 'app' || route === 'data') e.respondWith(fromCache(route, e.request));
   else e.respondWith(tile(route, e));
+});
+
+self.addEventListener('push', (e) => {
+  const { title, options } = pushNotification(e.data?.text(), __BASE__);
+  e.waitUntil(
+    (async () => {
+      await self.registration.showNotification(title, options);
+      for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'AVISO' });
+    })(),
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const d = e.notification.data as { id?: string; projectId?: string } | null;
+  e.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: 'window' });
+      if (!open) return void (await self.clients.openWindow(notificationUrl(__BASE__, d)));
+      // já aberta: não recarrega (pode haver um percurso a gravar)
+      if (d?.id && d.projectId) open.postMessage({ type: 'ABRIR_PROJETO', id: d.id, projectId: d.projectId });
+      await open.focus();
+    })(),
+  );
 });
 
 async function fromCache(route: 'app' | 'data', req: Request): Promise<Response> {

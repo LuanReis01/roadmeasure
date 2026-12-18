@@ -12,7 +12,7 @@
     "build": "npm run build -w @roadmeasure/web",
     "preview": "npm run preview -w @roadmeasure/web",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/geo && tsc -p apps/web --noEmit",
+    "typecheck": "tsc -p packages/geo && tsc -p apps/web --noEmit && tsc -p apps/push",
     "data:rrn": "node scripts/build-rrn.mjs",
     "data:osm-pk": "node scripts/build-osm-pk.mjs",
     "db:rrn-sql": "node scripts/rrn-to-sql.mjs",

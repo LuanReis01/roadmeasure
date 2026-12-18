@@ -23,6 +23,8 @@ import SyncButton from './features/sync/SyncButton';
 import PwaBanner from './pwa/PwaBanner';
 import ShareDialog from './pwa/ShareDialog';
 import InstallDialog from './pwa/InstallDialog';
+import NotificationBell, { NotificationToast } from './features/notify/NotificationBell';
+import { useNotifyStore } from './features/notify/notifyStore';
 import ProjectMenu from './features/sync/ProjectMenu';
 import { APP_VERSION } from './features/report/ReportPanel';
 
@@ -78,6 +80,15 @@ export default function App() {
     }
   }, [selectedMeasure]);
 
+  // projeto aberto a partir de uma notificação: mostra as medições dele
+  const openedProject = useNotifyStore((s) => s.opened);
+  useEffect(() => {
+    if (openedProject) {
+      setTab('medicoes');
+      setPanelOpen(true);
+    }
+  }, [openedProject]);
+
   // Dados de PK guardados localmente + geometria oficial (identificação estrada/PK).
   // Só depois de o mapa base estar desenhado e o navegador livre: o cálculo do motor de PK
   // ocupa o processador e não deve atrasar o aparecimento do mapa (sobretudo em telemóveis).
@@ -98,12 +109,13 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="text-[10px] uppercase tracking-wider text-slate-500">v0.25.0 · inventário e relatórios</span>
+          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.26.0 · inventário e relatórios</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
         </div>
         <ProjectMenu />
+        <NotificationBell />
         <SyncButton />
       </header>
       <PwaBanner />
@@ -158,6 +170,7 @@ export default function App() {
           <RegisterRefDialog />
           <PhotoPickBanner />
           <ElementPickBanner />
+          <NotificationToast />
         </main>
       </div>
 

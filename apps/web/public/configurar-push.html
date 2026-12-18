@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>RoadMeasure: configurar as notificações</title>
+    <style>
+      body { margin: 0; background: #0f172a; color: #e2e8f0; font: 16px/1.5 system-ui, sans-serif; }
+      main { max-width: 44rem; margin: 0 auto; padding: 1.25rem; }
+      h1 { font-size: 1.35rem; } h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+      section { border: 1px solid #334155; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+      .row { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; flex-wrap: wrap; }
+      .row > span { min-width: 8.5rem; }
+      code { background: #1e293b; padding: .15rem .4rem; border-radius: .3rem; }
+      button { background: #0284c7; color: #fff; border: 0; border-radius: .4rem; padding: .6rem 1rem; font: inherit; font-weight: 600; cursor: pointer; }
+      button.ok { background: #059669; }
+      .warn { color: #fcd34d; }
+      ol { padding-left: 1.2rem; } li { margin: .35rem 0; }
+      #estado { font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Configurar as notificações com a aplicação fechada</h1>
+      <p>Só para o administrador. Os valores são criados agora, neste navegador, e não são enviados para lado nenhum.</p>
+      <p class="warn">Faça os 2 passos seguidos, sem fechar nem recarregar esta página: ao recarregar, os valores mudam e têm de ser postos todos de novo.</p>
+
+      <section>
+        <h2>Passo 1: Cloudflare</h2>
+        <ol>
+          <li>Noutro separador, abra o Cloudflare → <b>Workers &amp; Pages</b> → <b>roadmeasure</b> → <b>Settings</b> → <b>Variables and Secrets</b> → <b>Add</b>.</li>
+          <li>Em <b>Type</b>, escolha <b>Secret</b>. Copie daqui o nome e o valor:
+            <div class="row"><span>Primeiro segredo</span><button data-copy="n1">Copiar nome</button><button data-copy="v1">Copiar valor</button></div>
+          </li>
+          <li>Acrescente outro, também do tipo <b>Secret</b>:
+            <div class="row"><span>Segundo segredo</span><button data-copy="n2">Copiar nome</button><button data-copy="v2">Copiar valor</button></div>
+          </li>
+          <li>Carregue em <b>Deploy</b>.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Passo 2: Supabase</h2>
+        <ol>
+          <li>Abra o Supabase → <b>SQL Editor</b> → novo separador (+).</li>
+          <li>Cole este texto e carregue em <b>Run</b>:
+            <div class="row"><button data-copy="sql">Copiar o texto</button></div>
+          </li>
+          <li>Tem de aparecer <code>Envio de notificações configurado.</code> Depois, feche esse separador sem guardar.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Confirmar</h2>
+        <div class="row"><button id="testar">Verificar o Cloudflare</button></div>
+        <p id="estado" role="status"></p>
+        <p>Por fim, na aplicação: sino → <b>Ativar notificações neste aparelho</b> → <b>Enviar um ensaio</b>.</p>
+      </section>
+    </main>
+    <script type="module">
+      const b64url = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      const { kty, crv, x, y, d } = await crypto.subtle.exportKey('jwk', pair.privateKey);
+      const publicKey = b64url(await crypto.subtle.exportKey('raw', pair.publicKey));
+      const secret = b64url(crypto.getRandomValues(new Uint8Array(32)));
+      const api = new URL('api/push', location.href).href;
+      const values = {
+        n1: 'VAPID_JWK',
+        v1: JSON.stringify({ kty, crv, x, y, d }),
+        n2: 'PUSH_SECRET',
+        v2: secret,
+        sql: `select rm.configure_push('${api}', '${secret}');`,
+      };
+      for (const b of document.querySelectorAll('[data-copy]')) {
+        const label = b.textContent;
+        b.onclick = async () => {
+          await navigator.clipboard.writeText(values[b.dataset.copy]);
+          b.textContent = 'Copiado ✓';
+          b.className = 'ok';
+          setTimeout(() => ((b.textContent = label), (b.className = '')), 2500);
+        };
+      }
+      document.getElementById('testar').onclick = async () => {
+        const out = document.getElementById('estado');
+        out.textContent = 'A verificar…';
+        const key = await fetch(`${api}/key`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => j.key).catch(() => null);
+        out.textContent = !key
+          ? 'O Cloudflare ainda não tem o primeiro segredo. Confirme o passo 1 e espere um minuto.'
+          : key === publicKey
+            ? '✓ O primeiro segredo está certo no Cloudflare.'
+            : 'O Cloudflare tem outros valores (de uma configuração anterior ou de antes de recarregar a página). Repita o passo 1 com os valores desta página.';
+      };
+    </script>
+  </body>
+</html>

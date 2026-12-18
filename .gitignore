@@ -9,3 +9,5 @@ db/seed/out/
 
 # configuracao local do editor/agente (caminhos deste PC)
 .claude/
+.wrangler/
+.dev.vars

@@ -6,6 +6,7 @@
  * decidido pelo RLS da base com o token da sessão do utilizador. Nunca colocar aqui a service_role.
  */
 import type { SurveyMeta } from '../measure/db';
+import type { AppNotification } from '../notify/notifyStore';
 
 export interface ServerOp {
   op_id: string;
@@ -296,6 +297,36 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
       }
     },
   };
+
+  // ── notificações (migração 0012) ──
+  /** Para a ligação Realtime (a chave pública já vai na aplicação). */
+  get realtime() {
+    return { url: this.cfg.url, anonKey: this.cfg.anonKey };
+  }
+
+  accessToken() {
+    return this.token();
+  }
+
+  myNotifications() {
+    return this.rpc<AppNotification[]>('my_notifications', {});
+  }
+
+  markNotificationsRead(id: string) {
+    return this.rpc<number>('mark_notifications_read', { p_id: id });
+  }
+
+  async registerPush(s: { endpoint: string; p256dh: string; auth: string }) {
+    await this.rpc('register_push', { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth });
+  }
+
+  async unregisterPush(endpoint: string) {
+    await this.rpc('unregister_push', { p_endpoint: endpoint });
+  }
+
+  testPush() {
+    return this.rpc<string>('test_push', {});
+  }
 
   members(project: string) {
     return this.rpc<Member[]>('project_members_list', { p_project: project });

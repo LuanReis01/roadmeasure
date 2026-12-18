@@ -73,6 +73,32 @@ export function routeOf(url: URL, selfOrigin: string, method: string, precache: 
   return 'network';
 }
 
+/** Notificação a mostrar para uma mensagem push (o conteúdo vem da base central, por apps/push). */
+export function pushNotification(raw: string | undefined, base: string) {
+  let d: { id?: unknown; projectId?: unknown; title?: unknown; body?: unknown } = {};
+  try {
+    d = (JSON.parse(raw ?? '{}') as typeof d | null) ?? {};
+  } catch {
+    /* mensagem ilegível: mostra-se o aviso genérico (os navegadores obrigam a mostrar sempre um) */
+  }
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    title: str(d.title) || 'RoadMeasure',
+    options: {
+      body: str(d.body) || 'Tem uma notificação nova.',
+      icon: `${base}icons/icon-192.png`,
+      tag: str(d.id) || 'roadmeasure', // o mesmo aviso nunca aparece duas vezes
+      lang: 'pt-PT',
+      data: { id: str(d.id), projectId: str(d.projectId) },
+    },
+  };
+}
+
+/** Endereço que abre o projeto do aviso (lido por features/notify/notifyStore.ts). */
+export function notificationUrl(base: string, d: { id?: string; projectId?: string } | null | undefined): string {
+  return d?.id && d.projectId ? `${base}?notificacao=${encodeURIComponent(d.id)}&projeto=${encodeURIComponent(d.projectId)}` : base;
+}
+
 /** Caches a apagar ao ativar uma versão nova (as de mosaicos ficam). */
 export function obsoleteCaches(names: string[], keep: string[]): string[] {
   return names.filter((n) => n.startsWith(CACHE_PREFIX) && /^roadmeasure-(app|data)-/.test(n) && !keep.includes(n));

@@ -1194,7 +1194,7 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
   - Navegador, telemóvel (375×812): menu com as duas ferramentas, 6 pontos → 72,57 m (esperado ≈ 72,4 m pela escala do ecrã); Concluir bloqueado pela falha da DGT.
   - Tablet (768×1024): meia volta com 5 pontos → 71,42 m (esperado 71,45 m).
   - Versão compilada: rotunda guardada desenhada (círculo, pontos, 87,96 m) e detalhe com imagem, zoom e incerteza; registo de teste apagado.
-- **Por fazer — não concluída:** **validação com a ortofoto real** (impossível hoje por causa do certificado da DGT) e comparação com rotundas de dimensão conhecida (V28); 0011 aplicada pelo utilizador a 2026-12-17; falta confirmar por escrito com a DGT a licença do Ortos2021 para uso comercial.
+- **Por fazer — não concluída:** **validação com a ortofoto real** (a 18/12/2026 a DGT já renovou o certificado, mas a camada de 2021 vem em branco de Santarém para sul; possível só a norte) e comparação com rotundas de dimensão conhecida (V28); 0011 aplicada pelo utilizador a 2026-12-17; falta confirmar por escrito com a DGT a licença do Ortos2021 para uso comercial.
 
 ### 5.42 Registo — cartografia atualizada (2026-12-18, v0.25.0)
 
@@ -1208,3 +1208,14 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Medições e PK.** O mapa é só desenho. As medições pela estrada e os PK usam a Rede Rodoviária Nacional (`data/rrn.geojson`, IP, 15/04/2026: continua a ser a última publicada), que só muda com a aplicação. Um teste impede que esses módulos passem a depender do mapa.
 - **Interface.** Camadas → Atualização do mapa: data dos dados, alterações recentes, última verificação, "Verificar agora" e "Comunicar erro ao OpenStreetMap".
 - **Limites.** Uma rua que ninguém corrigiu no OSM continua errada. Nas vias com traçado alterado, o traçado antigo pode ver-se por baixo até à versão semanal seguinte; vias apagadas no OSM também só desaparecem nessa altura. As imagens aéreas (2021 e 2023) não mudam com isto.
+
+### 5.43 Registo — notificações de partilha (2026-12-18, v0.26.0)
+
+- **Auditoria.** A partilha existia (0004: só o dono adiciona), sem qualquer aviso: o colega só via o projeto novo na lista depois de sincronizar. Não havia Realtime, push nem central.
+- **Servidor (migração 0012, não destrutiva).** Gatilho em `rm.project_members`: cria o aviso seja qual for o caminho da partilha, nunca impede a partilha, e só admite um aviso por ler por pessoa e projeto. Leitura só do próprio e só com acesso atual ao projeto; criação e alteração só por funções do servidor.
+- **Aplicação.** Sino com contador e histórico (cópia local por conta, leituras sem rede enviadas depois), aviso por cima do mapa, abertura do projeto com confirmação de acesso no servidor. Cliente Realtime próprio, sem SDK, usado só como sinal para voltar a pedir a lista.
+- **Push.** Web Push com VAPID e cifra aes128gcm em `apps/push` (Cloudflare Workers, sem bibliotecas). A permissão só é pedida com um toque. Detalhe, compatibilidade e configuração: [NOTIFICACOES.md](NOTIFICACOES.md).
+- **Decisão mantida.** O pedido fala em "proprietário ou editor"; hoje só o dono pode adicionar pessoas. A permissão não foi alargada.
+- **Verificação.** 11 testes da base, 6 do serviço de envio (incluindo o exemplo do RFC 8291), 14 da aplicação; ecrãs em 375×812, 768×1024 e computador; envio real pelo serviço da Microsoft até um Edge isolado.
+- **Por fazer — não concluída:** aplicar a 0012, configurar o push e validar em aparelhos reais (V30 a V32).
+- **Cartografia (seguimento da 5.42).** Primeira execução real: 5465 troços novos ou alterados entre 06/12 e 17/12/2026, 560 KB comprimidos. No modo Híbrido as linhas deixaram de se desenhar, para não taparem a imagem onde se mede.

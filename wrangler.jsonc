@@ -1,4 +1,6 @@
-// Cloudflare Workers (plano gratuito): só ficheiros estáticos, sem código no servidor.
+// Cloudflare Workers (plano gratuito): a aplicação são ficheiros estáticos. O único código no servidor é
+// o envio das notificações push (apps/push/worker.ts), chamado só em /api/*. Os segredos VAPID_JWK e
+// PUSH_SECRET ficam no painel do Cloudflare, nunca aqui (docs/NOTIFICACOES.md).
 // A compilação ("npm run build") gera apps/web/dist; o "npx wrangler deploy" publica essa pasta.
 // O GitHub Pages ignora este ficheiro. Ver docs/ACESSO.md §3a.
 //
@@ -9,7 +11,10 @@
 {
   "name": "roadmeasure",
   "compatibility_date": "2026-12-01",
+  "main": "./apps/push/worker.ts",
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "directory": "./apps/web/dist",
     "html_handling": "none",
     "not_found_handling": "single-page-application"

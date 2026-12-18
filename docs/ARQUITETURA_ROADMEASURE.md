@@ -32,7 +32,8 @@ Base: [AUDITORIA_ESTADO_ATUAL.md](AUDITORIA_ESTADO_ATUAL.md).
 │  Storage: ficheiros (fotografias, percursos GPS brutos, PDF)  │
 └───────────────────────────────────────────────────────────────┘
 ┌───────────────────────────────────────────────────────────────┐
-│ Cloudflare Pages (Free) — aloja os ficheiros estáticos da app │
+│ Cloudflare Workers (Free) — ficheiros estáticos da app e      │
+│ envio de notificações push (apps/push, só /api/*)             │
 │ GitHub (privado) — código + backup agendado da base (pg_dump) │
 └───────────────────────────────────────────────────────────────┘
 ```

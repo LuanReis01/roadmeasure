@@ -65,6 +65,10 @@ interface SyncState {
 
 const cfg = remoteConfig();
 const remote = cfg ? new SupabaseRemote(cfg) : null;
+/** Ligação partilhada com as notificações (features/notify). */
+export const centralRemote = remote;
+/** A fazer antes de terminar a sessão, enquanto ainda há autorização (ex.: desligar o push). */
+export const beforeSignOut = new Set<() => Promise<unknown>>();
 
 function statusOf(s: Pick<SyncState, 'configured' | 'user' | 'counts' | 'lastError'>): SyncStatus {
   if (!s.configured) return 'local';
@@ -126,6 +130,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   },
 
   async signOut() {
+    // no máximo 4 s: sair da conta não pode ficar preso por falta de rede
+    if (get().user) await Promise.race([Promise.all([...beforeSignOut].map((f) => f())), new Promise((r) => setTimeout(r, 4000))]);
     await remote?.signOut();
     set({ user: null, last: null, lastError: null });
     await get().refreshCounts();

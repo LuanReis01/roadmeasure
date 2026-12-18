@@ -295,3 +295,11 @@ Testes de integração e segurança (chaves: só a chave pública “anon” no 
 **Recálculo da percentagem**: Etapa 4 0 → 70 %; Etapa 5 80 → 85 %. Total ≈ 86 %.
 
 **Pendente**: ver ENTREGA.md §4.
+## 18. Registo — Cartografia atualizada e notificações → v0.26.0 (2026-12-18)
+
+| Melhoria | Estado |
+|---|---|
+| 01 Cartografia atualizada sem reinstalar | Publicada e a funcionar com dados reais. Falta o teste V29 no telemóvel |
+| 02 Notificações de partilha | Código publicado. Falta aplicar a 0012, configurar o push e os testes V30 a V32 |
+
+Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.42 e §5.43, [INTEGRACOES](INTEGRACOES.md) §13, [NOTIFICACOES](NOTIFICACOES.md).

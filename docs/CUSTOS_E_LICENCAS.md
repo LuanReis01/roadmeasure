@@ -20,6 +20,7 @@ Data: 2026-12-12. Limites dos planos gratuitos: ver [PLANO_CLOUD_GRATUITA.md](PL
 | @tmcw/togeojson | 7.1 | BSD-2-Clause | ✅ | KML |
 | sql.js | 1.17 | MIT | ✅ | GeoPackage |
 | qrcode-generator | 2.0.4 | MIT | ✅ | QR de partilha da aplicação (gerado no aparelho) |
+| osmium-tool / pyosmium | — | GPL-3.0 / BSD-2-Clause | ✅ | Só no GitHub Actions; não são distribuídos com a app |
 | jsqr (só testes) | 1.4.0 | Apache-2.0 | ✅ | Ler o QR de volta nos testes |
 | fake-indexeddb (testes) | 6.2 | Apache-2.0 | ✅ | |
 | **@arcgis/core** | 5.2 | **Proprietária (Esri)** | Biblioteca gratuita; serviços pagos | Só na página experimental; **não é dependência de execução** da app principal. Recomenda-se isolar/remover |
@@ -36,7 +37,10 @@ Data: 2026-12-12. Limites dos planos gratuitos: ver [PLANO_CLOUD_GRATUITA.md](PL
 | Supabase | Base, Auth, Storage | ✅ | 500 MB base, 1 GB ficheiros, 5 GB tráfego, pausa após 7 dias, sem backups | Média (Auth e API) | Plano pago **só com autorização** | Neon + Auth própria; servidor próprio |
 | Neon | Plano B da base | ✅ | 1 GB/projeto, 100 CU-h/mês | Baixa | Idem | Servidor próprio |
 | GitHub | Código, backups | ✅ | Minutos de Actions em privados | Baixa | — | GitLab, cópias locais |
-| DGT WMS | Ortofotomapas | ✅ | Sem SLA (certificado expirado a 17/12/2026: imagem indisponível até a DGT renovar) | Baixa | — | OpenFreeMap / imagens próprias |
+| DGT WMS | Ortofotomapas | ✅ | Sem SLA. Certificado renovado a 17/12/2026. A 18/12/2026 a camada de 2021 devolve **imagem em branco** de Santarém e Portalegre para sul (testados 19 locais: 9 bons a norte, 10 em branco); a de 2023 funciona | Baixa | — | OpenFreeMap / imagens próprias |
+| Cloudflare Workers | Alojar a app e enviar notificações push | ✅ | 100 000 pedidos/dia, 10 ms de CPU por pedido | Baixa | Só com plano pago (não ativado) | Servidor próprio |
+| Serviços de push (Google, Apple, Microsoft, Mozilla) | Notificações com a app fechada | ✅ | Sem garantia de entrega | Baixa (norma Web Push) | — | Central na aplicação |
+| Geofabrik | Extrato OSM de Portugal e diffs, 1 vez por dia no GitHub Actions | ✅ | Uso razoável | Baixa | — | planet.osm.org |
 | OpenFreeMap | Mapa vetorial | ✅ | Uso razoável | Baixa | — | Mosaicos próprios (PMTiles) |
 | Nominatim público | Pesquisa de localidades | ✅ | 1 pedido/s | Baixa | Instância própria (servidor) | Desativar pesquisa de moradas |
 | IP — RRN | Eixos | ✅ CC-BY 4.0 | — | Baixa | — | OpenStreetMap |
