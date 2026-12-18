@@ -132,7 +132,7 @@ export default function IdentifyCard() {
               {road.estado || '—'} · {road.n_vias || '—'}
             </dd>
             <dt className="text-slate-400">Traçado</dt>
-            <dd className="text-slate-100">{road.sit === 'osm' ? 'OpenStreetMap, mais recente que o da IP' : 'Infraestruturas de Portugal'}</dd>
+            <dd className="text-slate-100">{road.sit === 'osm' ? 'OpenStreetMap, mais recente que o da IP' : road.cat === 'Eixo importado' ? 'Eixo importado' : 'Infraestruturas de Portugal'}</dd>
             <dt className="text-slate-400">Distância ao eixo</dt>
             <dd className="text-slate-100">{ident!.road!.distance.toFixed(1)} m</dd>
           </dl>
@@ -174,7 +174,7 @@ export default function IdentifyCard() {
           Copiar coordenadas
         </button>
       </div>
-      {road && <div className="px-3 pb-2 text-[10px] text-slate-500">Estrada: {road.cat === 'Eixo importado' ? ident!.axis?.dataset : 'Infraestruturas de Portugal, S.A. — CC-BY 4.0'}</div>}
+      {road && <div className="px-3 pb-2 text-[10px] text-slate-500">Estrada: {road.cat === 'Eixo importado' ? ident!.axis?.dataset : 'Infraestruturas de Portugal, S.A. — CC-BY 4.0'}{road.sit === 'osm' && ' · Traçado: © contribuidores OpenStreetMap (ODbL)'}</div>}
     </div>
   );
 }
