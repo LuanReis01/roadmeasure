@@ -23,11 +23,14 @@ const OUT = join(ROOT, 'apps/web/public/data/osm-pk.json');
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const QUERY = '[out:json][timeout:90];area["ISO3166-1"="PT"][admin_level=2]->.pt;(node["highway"="milestone"](area.pt););out body;';
 
-/** "A 1" → "A1", "N 2" / "EN 2" → "EN2", "IC 19" → "IC19"; vários (";") → o primeiro. */
+/**
+ * "A 1" → "A1", "N 2" / "EN 2" → "EN2", "EN 109-4" → "EN109-4"; vários (";") → o primeiro.
+ * O hífen faz parte da designação: sem ele, a EN12-4 confundia-se com a EN124, que é outra estrada.
+ */
 export function normalizeOsmRef(raw) {
   if (!raw) return null;
-  const first = String(raw).split(/[;,/]/)[0].replace(/\s+/g, '').replace(/-/g, '').toUpperCase();
-  const m = first.match(/^(A|IP|IC|EN|N|ER|R|EM|M|VR|VCI)(\d+[A-Z]?(?:\.\d+)?)$/);
+  const first = String(raw).split(/[;,/]/)[0].replace(/\s+/g, '').replace(/ª/g, '').toUpperCase();
+  const m = first.match(/^(A|IP|IC|EN|N|ER|R|EM|M|VR|VCI)-?(\d+[A-Z]?(?:\.\d+)?(?:-\d+)?)$/);
   if (!m) return null;
   const pre = m[1] === 'N' ? 'EN' : m[1] === 'R' ? 'ER' : m[1] === 'M' ? 'EM' : m[1];
   return pre + m[2];

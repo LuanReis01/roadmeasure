@@ -42,6 +42,11 @@ describe('marcos quilométricos do OpenStreetMap (fonte não oficial)', () => {
     expect(normalizeOsmRef('EN 125')).toBe('EN125');
     expect(normalizeOsmRef('IC 1;A 28')).toBe('IC1');
     expect(normalizeOsmRef('R 222')).toBe('ER222');
+    // o hífen faz parte do nome: a EN12-4 não é a EN124
+    expect(normalizeOsmRef('EN 109-4')).toBe('EN109-4');
+    expect(normalizeOsmRef('N12-4')).toBe('EN12-4');
+    expect(normalizeOsmRef('ER 1-1ª')).toBe('ER1-1');
+    expect(normalizeOsmRef('E-N')).toBeNull();
     expect(normalizeOsmRef('Rua X')).toBeNull();
     expect(normalizeOsmRef(undefined)).toBeNull();
     expect(parseOsmDistance('277')).toBe(277_000);
