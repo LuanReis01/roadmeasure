@@ -6,6 +6,8 @@
  * decidido pelo RLS da base com o token da sessão do utilizador. Nunca colocar aqui a service_role.
  */
 import type { SurveyMeta } from '../measure/db';
+import type { CatalogItem } from '../producao/model';
+import type { ServerDoc, ServerHistory, ServerImage, ServerSettings } from '../producao/types';
 import type { AppNotification } from '../notify/notifyStore';
 
 export interface ServerOp {
@@ -69,6 +71,8 @@ export interface Remote {
   files?: FileStore;
   /** Histórico das calibrações de PK (migração 0013); opcional. */
   calibrations?: CalibrationApi;
+  /** Folhas de medições, diários e catálogo de pintura (migração 0015); opcional. */
+  production?: ProductionApi;
   /** Conjuntos de PK partilhados por projeto (migração 0014); opcional. */
   datasets?: DatasetApi;
 }
@@ -88,6 +92,20 @@ export interface DatasetApi {
   list(): Promise<SharedDataset[]>;
   share(project: string, dataset: string, meta: object): Promise<unknown>;
   unshare(project: string, dataset: string): Promise<unknown>;
+}
+
+export interface ProductionApi {
+  catalogPull(since: number): Promise<{ cursor: number; manager: boolean; items: CatalogItem[] }>;
+  catalogHistory(id: string): Promise<(CatalogItem & { reason: string })[]>;
+  catalogSave(item: CatalogItem, base: number | null, reason: string): Promise<{ id: string; version: number }>;
+  imageGet(hash: string): Promise<ServerImage | null>;
+  imagePut(i: ServerImage): Promise<string>;
+  pull(project: string, since: number): Promise<{ cursor: number; docs: ServerDoc[]; settings: ServerSettings }>;
+  save(doc: object, base: number | null, op: string, reason: string): Promise<{ status: 'aplicada' | 'conflito'; doc: ServerDoc }>;
+  transition(doc: string, action: string, rev: number, notes: string, reason: string): Promise<{ status: string; doc: ServerDoc }>;
+  history(doc: string): Promise<ServerHistory>;
+  saveSettings(project: string, data: object): Promise<ServerSettings>;
+  setFunctions(project: string, user: string, funcs: string[]): Promise<ServerSettings>;
 }
 
 export interface CalibrationApi {
@@ -283,6 +301,20 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
     list: () => this.rpc('my_shared_datasets', {}),
     share: (project, dataset, meta) => this.rpc('share_dataset', { p_project: project, p_dataset: dataset, p_meta: meta }),
     unshare: (project, dataset) => this.rpc('unshare_dataset', { p_project: project, p_dataset: dataset }),
+  };
+
+  readonly production: ProductionApi = {
+    catalogPull: (since) => this.rpc('paint_catalog_pull', { p_since: since }),
+    catalogHistory: (id) => this.rpc('paint_catalog_history', { p_id: id }),
+    catalogSave: (item, base, reason) => this.rpc('paint_catalog_save', { p_item: item, p_base: base, p_reason: reason }),
+    imageGet: (hash) => this.rpc('paint_image_get', { p_hash: hash }),
+    imagePut: (i) => this.rpc('paint_image_put', { p_hash: i.hash, p_mime: i.mime, p_data: i.data, p_png: i.png, p_width: i.width, p_height: i.height, p_origin: i.origin, p_source: i.source }),
+    pull: (project, since) => this.rpc('prod_pull', { p_project: project, p_since: since }),
+    save: (doc, base, op, reason) => this.rpc('prod_save', { p_doc: doc, p_base: base, p_op: op, p_reason: reason }),
+    transition: (doc, action, rev, notes, reason) => this.rpc('prod_transition', { p_doc: doc, p_action: action, p_rev: rev, p_notes: notes, p_reason: reason }),
+    history: (doc) => this.rpc('prod_history', { p_doc: doc }),
+    saveSettings: (project, data) => this.rpc('prod_settings_save', { p_project: project, p_data: data }),
+    setFunctions: (project, user, funcs) => this.rpc('prod_set_functions', { p_project: project, p_user: user, p_funcs: funcs }),
   };
 
   readonly calibrations: CalibrationApi = {

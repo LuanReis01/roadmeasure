@@ -16,6 +16,8 @@
  * O `id` é um UUID para evitar conflitos entre dispositivos.
  */
 import Dexie, { type EntityTable } from 'dexie';
+import type { CatalogItem } from '../producao/model';
+import type { PaintImage, ProdDoc, ProdLogRow, ProdSettings } from '../producao/types';
 import { CALC_VERSION, measure, type LonLat, type MeasureKind, type MeasureResult, type PkQuality, type TrackFilterOptions, type TrackMode, type TrackPoint } from '@roadmeasure/geo';
 
 /**
@@ -398,6 +400,11 @@ export interface ElementHistoryRow {
 export class MeasureDb extends Dexie {
   photos!: EntityTable<PhotoRow, 'id'>;
   photoFiles!: EntityTable<PhotoFileRow, 'id'>;
+  prodDocs!: EntityTable<ProdDoc, 'id'>;
+  prodLog!: EntityTable<ProdLogRow, 'id'>;
+  prodSettings!: EntityTable<ProdSettings, 'projectId'>;
+  paintCatalog!: EntityTable<CatalogItem, 'id'>;
+  paintImages!: EntityTable<PaintImage, 'hash'>;
   elements!: EntityTable<ElementRow, 'id'>;
   elementHistory!: EntityTable<ElementHistoryRow, 'id'>;
   measurements!: EntityTable<Measurement, 'id'>;
@@ -473,6 +480,8 @@ export class MeasureDb extends Dexie {
     this.version(5).stores({ photos: 'id, projectId, takenAt, measurementId, refId, trackId', photoFiles: 'id, photoId' });
     // v6 (E9): inventário de elementos (tabelas novas) e índice das fotografias por elemento
     this.version(6).stores({ elements: 'id, projectId, category, updatedAt', elementHistory: 'id, elementId, at', photos: 'id, projectId, takenAt, measurementId, refId, trackId, elementId' });
+    // v7 (Fase 2): produção de sinalização horizontal (só tabelas novas)
+    this.version(7).stores({ prodDocs: 'id, projectId, kind, status', prodLog: 'id, docId, at', prodSettings: 'projectId', paintCatalog: 'id, type', paintImages: 'hash' });
     this.on('populate', (tx) => {
       void tx.table('projects').add({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: new Date().toISOString() });
     });

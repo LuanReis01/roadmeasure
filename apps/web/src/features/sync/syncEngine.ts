@@ -26,6 +26,7 @@ import { decodeRaw, encodeRaw, rawPath, RAW_BUCKET, RAW_MIME } from '../track/ra
 import { syncCalibrations, type CalibReport } from './calibSync';
 import { emptyDatasetReport, syncDatasets, type DatasetReport } from './datasetShare';
 import { applyRefChanges, pushRefs, refCounts, type RefReport } from './refSync';
+import { emptyProdReport, prodCounts, syncProduction, type ProdReport } from '../producao/prodSync';
 import type { OpResult, PullResult, Remote, ServerOp } from './remote';
 
 export interface SyncReport {
@@ -41,6 +42,8 @@ export interface SyncReport {
   refs: RefReport;
   calibrations: CalibReport;
   datasets: DatasetReport;
+  /** Fase 2: folhas, diários e catálogo de pintura */
+  production: ProdReport;
   /** ficheiros de posições GPS enviados / recebidos / com falha (a falha não impede o resto) */
   rawUploaded: number;
   rawDownloaded: number;
@@ -664,6 +667,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
     refs: { sent: 0, applied: 0, conflicts: 0, refused: 0, received: 0, waiting: 0 },
     calibrations: { sent: 0, received: 0, unavailable: false },
     datasets: emptyDatasetReport(),
+    production: emptyProdReport(),
     rawUploaded: 0,
     rawDownloaded: 0,
     rawFailed: 0,
@@ -700,6 +704,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
   localStorage.setItem(cursorKey(userId), pulled.cursor);
   await syncCalibrations(remote, userId, report.calibrations);
   await syncDatasets(remote, report.datasets);
+  await syncProduction(remote, userId, report.production, (id) => publishProject(remote, id));
   await downloadRawTracks(remote, report);
   if (remote.files) await receivePhotos(remote.files, PHOTO_BUCKET, await measureDb.projects.toArray(), report);
   return report;
@@ -792,11 +797,12 @@ export async function resolveUseServer(seq: number) {
 /** Resumo para a interface. */
 export async function syncCounts(userId?: string | null) {
   const ops = await measureDb.outbox.toArray();
+  const prod = await prodCounts();
   const r = userId ? await refCounts(userId) : { pending: 0, waiting: 0, conflicts: 0, refused: 0 };
   return {
-    pending: ops.filter((o) => !o.conflict && !o.error).length + r.pending,
-    conflicts: ops.filter((o) => o.conflict).length,
-    refused: ops.filter((o) => o.error && !o.conflict).length + r.refused,
+    pending: ops.filter((o) => !o.conflict && !o.error).length + r.pending + prod.pending,
+    conflicts: ops.filter((o) => o.conflict).length + prod.conflicts,
+    refused: ops.filter((o) => o.error && !o.conflict).length + r.refused + prod.refused,
     refConflicts: r.conflicts,
     refsWaiting: r.waiting,
   };
