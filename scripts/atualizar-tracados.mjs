@@ -167,8 +167,8 @@ export function updateRoads(features, ways) {
           // o corte recua até ao ponto em que a linha da IP toca na estrada atual
           let a = Math.max(0, i - 1);
           let b = Math.min(d.length - 1, j + 1);
-          while (a > 0 && d[a - 1] < d[a]) a--;
-          while (b < d.length - 1 && d[b + 1] < d[b]) b++;
+          while (a > 0 && i - a < 12 && d[a - 1] < d[a]) a--;
+          while (b < d.length - 1 && b - j < 12 && d[b + 1] < d[b]) b++;
           if (there / (j - i + 1) < 0.3) runs.push({ fi, pi, key, ref: f.properties.ref, i: a, j: b, max, startsOn: i > 0, endsOn: j < d.length - 1, pts });
         }
         i = j + 1;
@@ -274,7 +274,7 @@ export function updateRoads(features, ways) {
     const parent = chosen.map((_, i) => i);
     const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
     for (let a = 0; a < chosen.length; a++) for (let b = a + 1; b < chosen.length; b++) if (touch(chosen[a], chosen[b])) parent[root(a)] = root(b);
-    const at = (p) => new Set(chosen.flatMap((s, i) => (s.coords.some((q) => dist(p, q) < 60) ? [root(i)] : [])));
+    const at = (p) => new Set(chosen.flatMap((s, i) => (s.coords.some((q) => dist(p, q) < SNAP) ? [root(i)] : [])));
     const ok = chosen.length > 0 && g.every((r) => {
       const A = r.startsOn ? at(r.pts[r.i].p) : null;
       const B = r.endsOn ? at(r.pts[r.j].p) : null;
