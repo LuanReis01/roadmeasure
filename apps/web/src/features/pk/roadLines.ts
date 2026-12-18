@@ -4,9 +4,18 @@
  */
 import type { LonLat } from '@roadmeasure/geo';
 
-export type RrnFeature = { properties: { ref: string; cls: string }; geometry: { type: string; coordinates: LonLat[] | LonLat[][] } };
+/**
+ * Situação do traçado (scripts/atualizar-tracados.mjs): ausente = linha da IP em vigor; 'antigo' = linha da IP
+ * que já não corresponde à estrada; 'osm' = traçado atual, do OpenStreetMap.
+ */
+export type RoadSituation = 'antigo' | 'osm';
+export type RrnFeature = { properties: { ref: string; cls: string; sit?: RoadSituation }; geometry: { type: string; coordinates: LonLat[] | LonLat[][] } };
 
-export const isCalibLine = (p: { ref: string; cls: string }) => !!p.ref && p.cls !== 'RAMO';
+/** Calibração de PK: sempre as linhas originais da IP, para os PK não mudarem quando um traçado é atualizado. */
+export const isCalibLine = (p: { ref: string; cls: string; sit?: RoadSituation }) => !!p.ref && p.cls !== 'RAMO' && p.sit !== 'osm';
+
+/** Mapa, encaixe, GPS e medição pela estrada: só o traçado atual. */
+export const isCurrentLine = (p: { sit?: RoadSituation }) => p.sit !== 'antigo';
 
 export function roadLinesOf(features: RrnFeature[]): Map<string, LonLat[][]> {
   const roadLines = new Map<string, LonLat[][]>();

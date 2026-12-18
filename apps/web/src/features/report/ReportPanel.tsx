@@ -16,7 +16,7 @@ import { PDF_PHOTO_LIMIT } from './photoLimits';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
 import { layerCounts, PK_NOTICE } from './gpkgExport';
 
-export const APP_VERSION = 'v0.30.0';
+export const APP_VERSION = 'v0.31.0';
 const KINDS: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
 function download(bytes: Uint8Array, name: string, type: string) {
@@ -43,8 +43,8 @@ async function backgroundFor(coords: LonLat[]): Promise<LonLat[][]> {
     const pad = Math.max(e - w, n - s, 0.005) * 0.6;
     [w, s, e, n] = [w - pad, s - pad, e + pad, n + pad];
     const out: LonLat[][] = [];
-    for (const lines of rrn.roadLines.values()) {
-      for (const l of lines) if (l.some(([x, y]) => x >= w && x <= e && y >= s && y <= n)) out.push(l);
+    for (const { coords: l, props } of rrn.index.lines) {
+      if (props.ref && props.cls !== 'RAMO' && l.some(([x, y]) => x >= w && x <= e && y >= s && y <= n)) out.push(l);
       if (out.length > 400) break;
     }
     return out;

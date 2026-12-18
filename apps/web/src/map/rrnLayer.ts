@@ -21,6 +21,9 @@ export const RRN_CLASS_COLORS: Record<string, { color: string; label: string }> 
   OUTRA: { color: '#64748b', label: 'Outra / desclassificada' },
 };
 
+/** Os troços que a estrada já não segue ficam no ficheiro (calibração de PK), mas não se desenham. */
+const CURRENT: ExpressionSpecification = ['!=', ['get', 'sit'], 'antigo'];
+
 const colorExpr: ExpressionSpecification = [
   'match',
   ['get', 'cls'],
@@ -57,6 +60,7 @@ export function addRrnLayers(map: MlMap, beforeId?: string) {
     id: 'rrn-casing',
     type: 'line',
     source: RRN_SOURCE,
+    filter: CURRENT,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': '#0f172a', 'line-width': widthExpr(2), 'line-opacity': 0.55 },
   }, before);
@@ -64,6 +68,7 @@ export function addRrnLayers(map: MlMap, beforeId?: string) {
     id: 'rrn-line',
     type: 'line',
     source: RRN_SOURCE,
+    filter: CURRENT,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': colorExpr, 'line-width': widthExpr(), 'line-opacity': 0.9 },
   }, before);
@@ -80,7 +85,7 @@ export function addRrnLayers(map: MlMap, beforeId?: string) {
     type: 'symbol',
     source: RRN_SOURCE,
     minzoom: 9,
-    filter: ['!=', ['get', 'cls'], 'RAMO'],
+    filter: ['all', ['!=', ['get', 'cls'], 'RAMO'], CURRENT],
     layout: {
       'symbol-placement': 'line',
       'symbol-spacing': 350,
@@ -106,5 +111,5 @@ export function setRrnVisible(map: MlMap, visible: boolean) {
 
 export function highlightRoad(map: MlMap, ref: string | null) {
   if (!map.getLayer('rrn-highlight')) return;
-  map.setFilter('rrn-highlight', ['==', ['get', 'ref'], ref ?? '']);
+  map.setFilter('rrn-highlight', ['all', ['==', ['get', 'ref'], ref ?? ''], CURRENT]);
 }

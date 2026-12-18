@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { polylineLength, type LonLat } from '@roadmeasure/geo';
 import { loadArcgisOperators, createRouteLength, pointsAtPk, locateOnRoute, arcgisLengths } from '../src/features/arcgis/lrArcgis';
 import { runComparison, type CompareResult } from '../src/features/arcgis/lrCompare';
+import { isCalibLine } from '../src/features/pk/roadLines';
 import { axisStructure, buildCases } from '../src/features/arcgis/compareCases';
 
 let roadLines: Map<string, LonLat[][]>;
@@ -19,7 +20,7 @@ beforeAll(async () => {
   };
   roadLines = new Map();
   for (const f of fc.features) {
-    if (!f.properties.ref || f.properties.cls === 'RAMO') continue;
+    if (!isCalibLine(f.properties)) continue;
     const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates) as LonLat[][];
     for (const c of parts) if (c.length > 1) roadLines.set(f.properties.ref, [...(roadLines.get(f.properties.ref) ?? []), c]);
   }

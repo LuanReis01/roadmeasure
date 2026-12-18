@@ -131,6 +131,8 @@ export default function IdentifyCard() {
             <dd className="text-slate-100">
               {road.estado || '—'} · {road.n_vias || '—'}
             </dd>
+            <dt className="text-slate-400">Traçado</dt>
+            <dd className="text-slate-100">{road.sit === 'osm' ? 'OpenStreetMap, mais recente que o da IP' : 'Infraestruturas de Portugal'}</dd>
             <dt className="text-slate-400">Distância ao eixo</dt>
             <dd className="text-slate-100">{ident!.road!.distance.toFixed(1)} m</dd>
           </dl>

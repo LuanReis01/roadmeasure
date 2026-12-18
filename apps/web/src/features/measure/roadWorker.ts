@@ -4,8 +4,9 @@
  * (1–4 s num telemóvel) sem congelar a interface; depois responde aos pedidos de caminho.
  */
 import { RoadGraph, matchTrack, roadPathBetween, type LonLat, type MatchPoint, type MatchResult, type RoadPath, type RoadPathFailure } from '@roadmeasure/geo';
+import { isCurrentLine, type RoadSituation } from '../pk/roadLines';
 
-type Props = { ref: string; cls: string };
+type Props = { ref: string; cls: string; sit?: RoadSituation };
 export type RoadWorkerIn =
   | { type: 'init'; url: string }
   | { type: 'route'; id: number; a: LonLat; b: LonLat; snapTol: number }
@@ -40,6 +41,7 @@ self.onmessage = async (e: MessageEvent<RoadWorkerIn>) => {
     const fc = (await res.json()) as { features: { properties: Props; geometry: { type: string; coordinates: LonLat[] | LonLat[][] } }[] };
     const lines: { coords: LonLat[]; props: Props }[] = [];
     for (const f of fc.features) {
+      if (!isCurrentLine(f.properties)) continue;
       const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates) as LonLat[][];
       for (const coords of parts) if (coords.length >= 2) lines.push({ coords, props: f.properties });
     }

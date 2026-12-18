@@ -8,7 +8,7 @@ import { formatLength, type LonLat, type MeasureKind, type RoadPath, type RoadPa
 import { ROAD_NOTE_PREFIX, type RouteMeta } from './db';
 
 /** Rede usada no cálculo pela estrada (fica nos metadados da medição). */
-export const ROAD_NETWORK = 'Rede Rodoviária Nacional (Infraestruturas de Portugal), eixos — data/rrn.geojson';
+export const ROAD_NETWORK = 'Rede Rodoviária Nacional (Infraestruturas de Portugal), eixos, com traçados atualizados pelo OpenStreetMap — data/rrn.geojson';
 
 export const ROAD_SNAP_M = 40;
 

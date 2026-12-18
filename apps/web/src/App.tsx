@@ -110,7 +110,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.30.0 · inventário e relatórios</span>
+          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.31.0 · inventário e relatórios</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />

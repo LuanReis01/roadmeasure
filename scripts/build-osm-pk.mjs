@@ -89,8 +89,8 @@ export function ipRoadName(lines, road, lonLat) {
 function ipLines() {
   const out = new Map();
   for (const f of JSON.parse(readFileSync(join(ROOT, 'apps/web/public/data/rrn.geojson'), 'utf8')).features) {
-    const { ref, cls } = f.properties;
-    if (!ref || cls === 'RAMO') continue;
+    const { ref, cls, sit } = f.properties;
+    if (!ref || cls === 'RAMO' || sit === 'osm') continue;
     if (!out.has(ref)) out.set(ref, []);
     out.get(ref).push(...(f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates));
   }

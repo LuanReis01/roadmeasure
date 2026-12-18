@@ -4,7 +4,7 @@
  */
 import { SegmentIndex, type LonLat } from '@roadmeasure/geo';
 import { RRN_URL } from '../../map/rrnLayer';
-import { isCalibLine } from './roadLines';
+import { isCalibLine, isCurrentLine, type RoadSituation } from './roadLines';
 
 export interface RrnProps {
   ref: string;
@@ -14,6 +14,9 @@ export interface RrnProps {
   gestao: string | null;
   estado: string | null;
   n_vias: string | null;
+  sit?: RoadSituation;
+  /** Número da estrada no OpenStreetMap (só em sit 'osm'). */
+  osmRef?: string;
 }
 
 export interface RrnData {
@@ -37,7 +40,7 @@ export function loadRrnData(): Promise<RrnData> {
       const parts = (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates) as LonLat[][];
       for (const coords of parts) {
         if (coords.length < 2) continue;
-        lines.push({ coords, props: f.properties });
+        if (isCurrentLine(f.properties)) lines.push({ coords, props: f.properties });
         if (isCalibLine(f.properties)) {
           const arr = roadLines.get(f.properties.ref) ?? [];
           arr.push(coords);
