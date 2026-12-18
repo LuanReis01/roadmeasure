@@ -48,6 +48,12 @@ export async function searchRoads(query: string, limit = 6): Promise<SearchResul
   }));
 }
 
+/** A mesma estrada com outra classe: a placa pode dizer N240 e a rede da IP chamar-lhe ER240. */
+function sameNumber(road: string): string[] {
+  const m = road.match(/^(EN|ER|EM)(\d.*)$/);
+  return m ? ['EN', 'ER', 'EM'].filter((p) => p !== m[1]).map((p) => p + m[2]) : [];
+}
+
 /** Localiza "estrada + PK" nos dados de PK ativos. Nunca devolve posições inventadas. */
 export async function searchPk(road: string, pk: number): Promise<SearchResult> {
   let { engine } = usePkStore.getState();
@@ -56,12 +62,18 @@ export async function searchPk(road: string, pk: number): Promise<SearchResult> 
     engine = usePkStore.getState().engine;
   }
   if (!engine) throw new Error('Dados de PK indisponíveis.');
-  const hit = engine.findPk(road, pk);
+  let hit = engine.findPk(road, pk);
+  let name = road;
+  for (const other of hit ? [] : sameNumber(road)) {
+    hit = engine.findPk(other, pk);
+    name = other;
+    if (hit) break;
+  }
   if (hit) {
     return {
       kind: 'pk',
-      label: `${road} — PK ${formatPk(pk)}`,
-      sublabel: `${QUALITY_LABEL[hit.result.quality]} · ${hit.result.sourceName}`,
+      label: `${name} — PK ${formatPk(pk)}`,
+      sublabel: `${name === road ? '' : `Na rede da IP, a ${road} chama-se aqui ${name} · `}${QUALITY_LABEL[hit.result.quality]} · ${hit.result.sourceName}`,
       lonLat: hit.point,
     };
   }

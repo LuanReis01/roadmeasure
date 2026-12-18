@@ -18,8 +18,8 @@ export interface OsmPkData {
   attribution: string;
   osmTimestamp: string | null;
   generatedAt: string;
-  /** [lon, lat, estrada, pk (m), id OSM] */
-  markers: [number, number, string, number, number][];
+  /** [lon, lat, estrada, pk (m), id OSM, nome no OSM se a rede da IP lhe chamar outro (EN240 → ER240)] */
+  markers: [number, number, string, number, number, string?][];
 }
 
 let promise: Promise<OsmPkData | null> | null = null;
