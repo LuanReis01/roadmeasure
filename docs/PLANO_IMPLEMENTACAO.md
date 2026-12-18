@@ -334,7 +334,7 @@ Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.49 e [INTEGRACOES](
 
 | Etapa | Estado |
 |---|---|
-| 2.1 Catálogo | Publicado. Faltam os desenhos técnicos (87) e os códigos das tracejadas |
+| 2.1 Catálogo | Publicado. Desenhos à escala incluídos (v0.33.0). Faltam os códigos das tracejadas |
 | 2.2 Folha de medições | Publicada |
 | 2.3 Diário de produção | Publicado |
 | 2.4 Validação e revisões | Publicada. Só funciona depois da 0015; falta a prova com contas reais |

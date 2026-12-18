@@ -1286,4 +1286,4 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Mudança.** Catálogo de 87 elementos com os fatores da empresa, folhas, diários, validação por passos, revisões, painel e exportações. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
 - **Erros corrigidos durante os testes.** O catálogo não aparecia na primeira abertura; associar uma folha gravava uma ligação vazia; num telemóvel deitado, os botões do mapa passavam por cima da barra de baixo.
 - **Excel.** Aberto no Microsoft Excel: fórmulas recalculadas, imagens presentes, uma página de largura.
-- **Por fazer.** Aplicar a 0015, desenhos técnicos e códigos em falta, e prova com contas reais (V38 a V41).
+- **Por fazer.** Aplicar a 0015, códigos em falta (os desenhos entraram na v0.33.0), e prova com contas reais (V38 a V41).

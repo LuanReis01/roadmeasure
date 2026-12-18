@@ -70,7 +70,7 @@ function SprayRow({ c, onAdd }: { c: CatalogItem; onAdd: Add }) {
   };
   return (
     <form className="flex items-center gap-2 px-2 py-1.5" onSubmit={(e) => (e.preventDefault(), void go())}>
-      {(needsImage(c) || c.images[0]?.hash) && <MarkImage hash={c.images[0]?.hash ?? null} alt={c.name} className="h-10 w-12" />}
+      {(needsImage(c) || c.images[0]?.hash) && <MarkImage hash={c.images[0]?.hash ?? null} of={c.id} alt={c.name} className="h-10 w-12" />}
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-tight">{c.name}</span>
         <span className="block text-xs text-slate-400">
@@ -99,9 +99,9 @@ function ManualCard({ c, open, onOpen, onAdd }: { c: CatalogItem; open: boolean;
     <div className={`rounded-xl border p-2 ${open ? 'col-span-full border-sky-600 bg-slate-800/60' : 'border-slate-700'}`}>
       <button className={`flex w-full gap-3 text-left ${open ? 'items-center' : 'flex-col'}`} onClick={onOpen} aria-expanded={open}>
         {variants.length > 1 && !open ? (
-          <span className="grid w-full grid-cols-4 gap-1">{variants.map((v) => <MarkImage key={v.label} hash={v.hash} alt={v.label} className="h-14 w-full" />)}</span>
+          <span className="grid w-full grid-cols-4 gap-1">{variants.map((v) => <MarkImage key={v.label} hash={v.hash} of={c.id} variant={v.label} alt={v.label} className="h-14 w-full" />)}</span>
         ) : (
-          (needsImage(c) || hash) && <MarkImage hash={hash} alt={c.name} className={open ? 'h-20 w-28' : 'h-16 w-full'} />
+          (needsImage(c) || hash) && <MarkImage hash={hash} of={c.id} variant={variant} alt={c.name} className={open ? 'h-20 w-28' : 'h-16 w-full'} />
         )}
         <span className="min-w-0">
           <span className="block text-xs text-slate-400">{[c.code || 'sem código', c.group].join(' · ')}</span>
@@ -115,7 +115,7 @@ function ManualCard({ c, open, onOpen, onAdd }: { c: CatalogItem; open: boolean;
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label="Símbolo">
               {variants.map((v) => (
                 <button type="button" key={v.label} role="radio" aria-checked={variant === v.label} onClick={() => setVariant(v.label)} className={`flex items-center gap-2 rounded-lg border p-1.5 text-left text-xs ${variant === v.label ? 'border-sky-500 bg-sky-950' : 'border-slate-600'}`}>
-                  <MarkImage hash={v.hash} alt={v.label} className="h-9 w-12" />
+                  <MarkImage hash={v.hash} of={c.id} variant={v.label} alt={v.label} className="h-9 w-12" />
                   {v.label}
                 </button>
               ))}

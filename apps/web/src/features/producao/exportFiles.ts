@@ -4,6 +4,7 @@ import { userName } from '../pk/identity';
 import { pdfPhotoThumbs } from '../report/photoThumbs';
 import { jpegInfo } from '../report/pdfDoc';
 import { APP_VERSION } from '../report/ReportPanel';
+import { lineImageKey, markArt, type MarkArt } from './markArt';
 import { docNumber } from './docRepo';
 import { buildPeriodXlsx, buildProdPdf, buildProdXlsx, type ExportImage, type ExportInput, type XlsxRow } from './prodExport';
 import type { ProdLine } from './model';
@@ -23,11 +24,35 @@ async function toJpeg(png: Uint8Array): Promise<Uint8Array | undefined> {
   return b ? new Uint8Array(await b.arrayBuffer()) : undefined;
 }
 
+/** Desenho que vem com a aplicação → PNG (o PDF e o Excel não leem SVG). */
+async function artPng(a: MarkArt): Promise<ExportImage | undefined> {
+  const url = URL.createObjectURL(new Blob([a.svg], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext('2d')!.drawImage(img, 0, 0);
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+    return b ? { png: new Uint8Array(await b.arrayBuffer()), width: c.width, height: c.height } : undefined;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 async function lineImages(lines: ProdLine[], jpeg: boolean): Promise<Map<string, ExportImage>> {
   const out = new Map<string, ExportImage>();
   for (const h of new Set(lines.flatMap((l) => (l.imageHash ? [l.imageHash] : [])))) {
     const i = await measureDb.paintImages.get(h);
     if (i) out.set(h, { png: i.png, width: i.width, height: i.height, jpeg: jpeg ? await toJpeg(i.png).catch(() => undefined) : undefined });
+  }
+  for (const l of lines) {
+    const key = lineImageKey(l);
+    if (l.imageHash || !key || out.has(key)) continue;
+    const i = await artPng(markArt(l.elementId, l.variant)!).catch(() => undefined);
+    if (i) out.set(key, { ...i, jpeg: jpeg ? await toJpeg(i.png).catch(() => undefined) : undefined });
   }
   return out;
 }

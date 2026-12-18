@@ -2,7 +2,7 @@
 
 Catálogo de marcações, folhas de medições, diários de produção, validação e painel. Abre-se no botão **Pintura**, à direita do mapa.
 
-> Estado (2026-12-18): funciona no aparelho, com e sem rede. Enviar, submeter e validar precisam da **migração 0015** na base central (GUIA_TESTES §0.14). As linhas não levam imagem (decisão do utilizador). As restantes marcações manuais (29) **ainda não têm desenho técnico**: aparecem como "imagem pendente".
+> Estado (2026-12-18): funciona no aparelho, com e sem rede. Enviar, submeter e validar precisam da **migração 0015** na base central (GUIA_TESTES §0.14). As linhas não levam imagem (decisão do utilizador). As outras 29 marcações têm desenho à escala, que vem com a aplicação (§7).
 
 ## 1. O que se reutilizou
 
@@ -71,6 +71,19 @@ Estados: Rascunho, Submetido, Em validação, Devolvido para correção, Validad
 
 - Ficam guardadas na base e no aparelho, com o original (SVG ou PNG) e uma versão PNG. Não há ligações externas.
 - **Linhas sem imagem:** tudo o que se mede em metros lineares ou cujo nome começa por "Linha" não mostra nem pede imagem (`needsImage`, em `model.ts`).
+- **Desenhos que vêm com a aplicação** (`markArt.ts`, `markGlyphs.ts`): 32 desenhos para as 29 marcações que não são linhas. Não precisam de rede nem de migração, e a medição continua a ser enviada com `imageHash` vazio. Uma imagem carregada no catálogo tem prioridade. Elementos novos ficam com "imagem pendente".
+- **De onde vêm:**
+
+  | Desenhos | Fonte |
+  |---|---|
+  | Setas, triângulos, raias, yellow box, bandas, letras e algarismos | RST, quadro L ([Declaração de Retificação n.º 60-A/2019](https://diariodarepublica.pt/dr/detalhe/declaracao-retificacao/60-a-2019-127498156)) |
+  | Passadeiras, ciclistas, lomba e símbolo de acessibilidade | RST, quadros XXXVIII e XLIII (mesmo diploma) |
+  | Setas triplas | InIR, *Marcas Rodoviárias — Características Dimensionais*, fig. 5.2 (não constam do RST em vigor) |
+  | Grávidas, crianças de colo, idosos e elétricos | Pictogramas do RST (painéis 11q e 11l, sinal A15), com o contorno do [Catálogo S.N.S.V. 2026](https://snsv.pt/wp-content/uploads/2026/02/CatalogoSNSV_2026.pdf). **O RST não define versão para o pavimento**: confirmar com o desenho que a empresa pinta |
+
+- São redesenhos à escala, não digitalizações, e cada um diz a sua fonte no catálogo.
+- **Controlo:** as áreas pelas cotas oficiais ficam a menos de 4% dos fatores da empresa nas setas e nos triângulos, exceto a seta tripla de 7,50 m (3,84 contra 3,63) e a M16b (cerca de 2,02 contra 1,87). O triângulo "3,22 m²" é o oficial de 6,00 m. Os fatores não foram alterados.
+- **Códigos a confirmar:** no RST em vigor, as bandas cromáticas são M20 (catálogo: M19), as guias M19 (catálogo: M18) e M21 são as marcas de segurança (catálogo: símbolos). O yellow box é M17b (catálogo: sem código).
 - Uma imagem nunca é substituída por cima: entra uma nova e as medições antigas mantêm a sua.
 - Quem carrega indica se é desenho oficial ou da empresa, e de onde vem.
 - SVG com programas ou ligações externas são recusados.
@@ -100,7 +113,7 @@ Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destr
 ## 12. Limitações
 
 - **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41).
-- Faltam os desenhos técnicos das 29 marcações que não são linhas e os códigos RST das linhas tracejadas. Não foram inventados.
+- Faltam os códigos RST das linhas tracejadas, que não foram inventados, e confirmar os códigos e os quatro pictogramas indicados no §7.
 - As validações exigem rede.
 - Os avisos (sino e push) não incluem ainda a produção: quem valida vê "à espera da sua validação" ao abrir o ecrã.
 - Uma fotografia de um colega só entra no PDF depois de chegar a este aparelho; caso contrário, o PDF diz que não está disponível.

@@ -9,6 +9,7 @@ import {
   ACTION_LABEL, EQUIP_LABEL, FUNC_LABEL, STATUS_LABEL, TEXT_SECTIONS, TYPE_LABEL, byGroup, fmt, fmtDay, fmtFactor, lineArea, lineName, needsImage, totals, uniqueLines, workedHours,
   type MarkType, type ProdFunc, type ProdLine, type TextSection,
 } from './model';
+import { lineImageKey } from './markArt';
 import { docNumber, docTitle } from './docRepo';
 import { PLACEHOLDER, placeholderPixels, placeholderPng } from './placeholderPng';
 import type { ProdDoc } from './types';
@@ -151,11 +152,12 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
         for (const l of g.lines) {
           const name = wrap(lineName(l), COLS[2] - 6, 8.5);
           const extra = [l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
-          const pic = needsImage(l) || (l.imageHash && i.images.get(l.imageHash)?.jpeg);
+          const key = lineImageKey(l);
+          const pic = needsImage(l) || (key && i.images.get(key)?.jpeg);
           const h = Math.max(pic ? 36 : 20, name.length * 10.5 + extra.length * 9 + 8);
           ensure(h, lineHead);
           if (pic) {
-            const im = imageOf(l.imageHash);
+            const im = imageOf(key);
             const b = fitBox(im.width, im.height, COLS[0] - 6, 32);
             doc.image(im.name, X[0] + (COLS[0] - b.w) / 2, y + (h - b.h) / 2, b.w, b.h);
           }
@@ -218,7 +220,7 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
     sumRow('Total Manual', t.manual);
     sumRow('Total geral', t.total, true);
     if (t.pending) para('Atenção', `${t.pending} medição(ões) com o fator por confirmar não estão incluídas nas somas.`);
-    if (all.some((l) => needsImage(l) && !l.imageHash)) para('Imagens', 'As marcações com "imagem pendente" ainda não têm desenho técnico validado no catálogo.');
+    if (all.some((l) => needsImage(l) && !lineImageKey(l))) para('Imagens', 'As marcações com "imagem pendente" ainda não têm desenho técnico validado no catálogo.');
     para('Cálculo', 'Área efetiva = fator do catálogo × quantidade. O fator é o da versão do catálogo em vigor quando a medição foi registada.');
   }
 
@@ -311,7 +313,8 @@ export function measureSheets(rows: XlsxRow[], images: Map<string, ExportImage>)
   const heights = new Map<number, number>();
   const body = rows.map(({ line: l, doc: d, project }, k): (Cell | null)[] => {
     const r = k + 2;
-    const im = (l.imageHash && images.get(l.imageHash)) || (needsImage(l) ? ph : null);
+    const key = lineImageKey(l);
+    const im = (key && images.get(key)) || (needsImage(l) ? ph : null);
     if (im) {
       const b = fitBox(im.width, im.height, IMG.w, IMG.h);
       pics.push({ row: k + 1, col: 4, bytes: im.png, ext: 'png', width: b.w, height: b.h, alt: im === ph ? `Imagem pendente: ${lineName(l)}` : lineName(l) });

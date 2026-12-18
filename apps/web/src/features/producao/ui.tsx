@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { measureDb } from '../measure/db';
 import { photoBytes } from '../photos/photoRepo';
 import { STATUS_LABEL, type DocStatus } from './model';
+import { markArt } from './markArt';
 import { placeholderPng } from './placeholderPng';
 
 export const btn = 'rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:min-h-11';
@@ -91,12 +92,13 @@ const urlOf = (key: string, bytes: Uint8Array, mime: string) => {
   if (!u) urls.set(key, (u = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }))));
   return u;
 };
-/** Imagem da marcação guardada no aparelho; sem desenho validado, a imagem "pendente". */
-export function MarkImage({ hash, alt, className = 'h-12 w-16' }: { hash: string | null; alt: string; className?: string }) {
+/** Imagem da marcação: a carregada no catálogo; senão, o desenho que vem com a aplicação; senão, "pendente". */
+export function MarkImage({ hash, of, variant, alt, className = 'h-12 w-16' }: { hash: string | null; of: string; variant?: string; alt: string; className?: string }) {
+  const art = hash ? null : markArt(of, variant);
   const img = useLive(() => (hash ? measureDb.paintImages.get(hash) : Promise.resolve(undefined)), [hash]);
   // <img> não executa programas que um SVG pudesse trazer
-  const src = img ? urlOf(img.hash, img.data, img.mime) : urlOf('pendente', placeholderPng(), 'image/png');
-  return <img src={src} alt={img ? alt : `Imagem pendente: ${alt}`} title={img ? `${img.origin === 'oficial' ? 'Desenho oficial' : 'Desenho da empresa'} — ${img.source}` : 'Imagem pendente: ainda não há desenho técnico validado'} className={`${className} shrink-0 rounded bg-white object-contain`} />;
+  const src = img ? urlOf(img.hash, img.data, img.mime) : art ? urlOf(art.key, new TextEncoder().encode(art.svg), 'image/svg+xml') : urlOf('pendente', placeholderPng(), 'image/png');
+  return <img src={src} alt={img || art ? alt : `Imagem pendente: ${alt}`} title={art ? `Desenho à escala — ${art.source}` : img ? `${img.origin === 'oficial' ? 'Desenho oficial' : 'Desenho da empresa'} — ${img.source}` : 'Imagem pendente: ainda não há desenho técnico validado'} className={`${className} shrink-0 rounded ${art ? 'bg-[#33383d]' : 'bg-white'} object-contain`} />;
 }
 
 export function PhotoThumb({ id, alt, className }: { id: string; alt: string; className: string }) {

@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useSyncStore } from '../sync/syncStore';
 import { api, readMarkImage, saveCatalogItem, uploadImage } from './actions';
 import { listCatalog } from './catalogRepo';
+import { markArt } from './markArt';
 import { TYPE_LABEL, UNITS, fmtFactor, needsImage, parseQty, searchCatalog, type CatalogItem, type MarkType, type MarkUnit } from './model';
 import { isManagerOf } from './prodSync';
 import type { PaintImage } from './types';
@@ -10,7 +11,7 @@ import { MarkImage, Note, btn, btnMain, input, useLive } from './ui';
 
 const BLANK = (): CatalogItem => ({ id: crypto.randomUUID(), version: 0, type: 'spray', code: '', group: '', name: '', width: null, ratio: '', factor: null, unit: 'ml', source: '', active: true, images: [{ label: '', hash: null }] });
 
-const lacksImage = (c: CatalogItem) => needsImage(c) && c.images.some((i) => !i.hash);
+const lacksImage = (c: CatalogItem) => needsImage(c) && c.images.some((i) => !i.hash && !markArt(c.id, i.label));
 
 export default function CatalogTab() {
   const user = useSyncStore((s) => s.user);
@@ -42,7 +43,7 @@ export default function CatalogTab() {
       <div className="grid gap-2 sm:grid-cols-2">
         {list.map((c) => (
           <button key={c.id} onClick={() => setEdit(c)} className={`flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 p-2 text-left hover:border-slate-500 ${c.active ? '' : 'opacity-60'}`}>
-            {(needsImage(c) || c.images[0]?.hash) && <MarkImage hash={c.images[0]?.hash ?? null} alt={c.name} className="h-14 w-[4.5rem]" />}
+            {(needsImage(c) || c.images[0]?.hash) && <MarkImage hash={c.images[0]?.hash ?? null} of={c.id} variant={c.images[0]?.label} alt={c.name} className="h-14 w-[4.5rem]" />}
             <span className="min-w-0">
               <span className="block text-sm font-medium leading-tight">{c.name}</span>
               <span className="block text-xs text-slate-400">{[c.code || 'sem código RST', c.group, TYPE_LABEL[c.type]].join(' · ')}</span>
@@ -119,12 +120,12 @@ function CatalogForm({ item, groups, manager, onClose }: { item: CatalogItem; gr
 
       {(needsImage(c) || c.images.some((i) => i.hash)) && <div className="space-y-2 rounded-xl border border-slate-700 p-3">
         {c.images.map((i, k) => (
-          <div key={k} className="flex flex-wrap items-center gap-3">
-            <MarkImage hash={i.hash} alt={i.label || c.name} className="h-24 w-32" />
+          <div key={k} className="flex items-center gap-3">
+            <MarkImage hash={i.hash} of={c.id} variant={i.label} alt={i.label || c.name} className="h-24 w-32" />
             <div className="space-y-2 text-sm">
               {i.label && <p>{i.label}</p>}
-              {!i.hash && <p className="text-xs text-amber-300">Imagem pendente</p>}
-              {manager && <button className={btn} disabled={busy || source.trim().length < 3} onClick={() => ((slot.current = k), file.current?.click())}>{i.hash ? 'Substituir imagem' : 'Carregar imagem'}</button>}
+              {!i.hash && (markArt(c.id, i.label) ? <p className="max-w-md text-xs text-slate-400">Desenho à escala. {markArt(c.id, i.label)!.source}.</p> : <p className="text-xs text-amber-300">Imagem pendente</p>)}
+              {manager && <button className={btn} disabled={busy || source.trim().length < 3} onClick={() => ((slot.current = k), file.current?.click())}>{i.hash || markArt(c.id, i.label) ? 'Substituir imagem' : 'Carregar imagem'}</button>}
             </div>
           </div>
         ))}
