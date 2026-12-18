@@ -1,11 +1,61 @@
-import { useEffect, useMemo } from 'react';
+import { Fragment, useEffect, useMemo } from 'react';
 import { formatDms, formatPk, lonLatToPtTm06 } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { RRN_CLASS_COLORS, highlightRoad } from '../../map/rrnLayer';
 import { usePkStore } from './pkStore';
 import { PkBlock, QualityBadge } from './PkInfo';
+import type { ImportedAxisProps, PkEngine } from './pkEngine';
 import RefDetail from './RefDetail';
 import { useRefUi } from './refUiStore';
+
+/** Eixo importado: proveniência, troço, sentido e atributos do ficheiro. */
+function AxisInfo({ axis }: { axis: ImportedAxisProps }) {
+  const attrs = Object.entries(axis.attrs ?? {}).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object');
+  return (
+    <div className="rounded border border-purple-800 p-2 text-xs">
+      <p className="text-slate-100">
+        Eixo de "{axis.dataset}"{axis.hasPk ? '' : ' (sem PK)'}
+      </p>
+      {(axis.section || axis.direction) && (
+        <p className="text-slate-300">
+          {axis.section ? `Troço: ${axis.section}` : ''}
+          {axis.section && axis.direction ? ' · ' : ''}
+          {axis.direction ? `Sentido: ${axis.direction}` : ''}
+        </p>
+      )}
+      {attrs.length > 0 && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-slate-400">Atributos do ficheiro ({attrs.length})</summary>
+          <dl className="mt-1 grid max-h-40 grid-cols-[auto_1fr] gap-x-3 overflow-y-auto">
+            {attrs.map(([k, v]) => (
+              <Fragment key={k}>
+                <dt className="text-slate-400">{k}</dt>
+                <dd className="break-words text-slate-100">{String(v)}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const KIND = { confirmado: 'confirmado no terreno', original: 'marco importado', osm: 'marco OpenStreetMap' } as const;
+
+/** Referências de PK mais próximas em linha reta (tocar mostra-as no mapa). */
+export function NearbyRefs({ refs }: { refs: ReturnType<PkEngine['nearbyRefs']> }) {
+  if (!refs.length) return null;
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-slate-400">Referências próximas ({refs.length})</summary>
+      {refs.map((r, i) => (
+        <button key={i} className="block w-full rounded py-1 text-left text-slate-200 hover:bg-slate-800" onClick={() => useMapStore.getState().map?.flyTo({ center: r.point, zoom: 17 })}>
+          <b>{r.label}</b> · {Math.round(r.distance)} m · <span className="text-slate-400">{KIND[r.kind]}</span>
+        </button>
+      ))}
+    </details>
+  );
+}
 
 /** Ficha de identificação do ponto clicado: estrada oficial (IP), PK e coordenadas. */
 export default function IdentifyCard() {
@@ -88,6 +138,9 @@ export default function IdentifyCard() {
           engine && <p className="text-xs text-slate-400">Nenhuma estrada da rede nacional a menos de {Math.round(picked.maxDist)} m.</p>
         )}
 
+        {ident?.axis && <AxisInfo axis={ident.axis} />}
+        {engine && <NearbyRefs refs={engine.nearbyRefs(ll, road?.ref || null)} />}
+
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-slate-700 pt-2 text-xs">
           <dt className="text-slate-400">WGS84</dt>
           <dd className="font-mono text-slate-100">
@@ -119,7 +172,7 @@ export default function IdentifyCard() {
           Copiar coordenadas
         </button>
       </div>
-      {road && <div className="px-3 pb-2 text-[10px] text-slate-500">Estrada: Infraestruturas de Portugal, S.A. — CC-BY 4.0</div>}
+      {road && <div className="px-3 pb-2 text-[10px] text-slate-500">Estrada: {road.cat === 'Eixo importado' ? ident!.axis?.dataset : 'Infraestruturas de Portugal, S.A. — CC-BY 4.0'}</div>}
     </div>
   );
 }

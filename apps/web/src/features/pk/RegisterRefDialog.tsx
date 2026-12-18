@@ -31,7 +31,7 @@ export default function RegisterRefDialog() {
   const gps = useGpsStore();
   const engine = usePkStore((s) => s.engine);
   const refs = usePkStore((s) => s.refs);
-  const refresh = usePkStore((s) => s.refresh);
+  const calibrate = usePkStore((s) => s.calibrate);
 
   const [pkText, setPkText] = useState('');
   const [direction, setDirection] = useState<KmDirection | ''>('');
@@ -166,8 +166,8 @@ export default function RegisterRefDialog() {
     try {
       setUserName(user);
       const { id: _id, createdAt: _c, updatedAt: _u, rev: _r, deviceId: _d, conflict: _x, status: _s, ...rest } = candidate;
-      const ref = await createReference(rest);
-      await refresh();
+      let ref: PkReference | null = null;
+      await calibrate('confirmacao', async () => (ref = await createReference(rest)));
       setSaved(ref);
       setPkText('');
       setNotes('');

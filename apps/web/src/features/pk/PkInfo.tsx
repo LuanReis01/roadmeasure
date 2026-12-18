@@ -1,5 +1,5 @@
 import { formatPk, type PkResult } from '@roadmeasure/geo';
-import { CALIB_COLOR, CALIB_LABEL, QUALITY_COLOR, QUALITY_LABEL, type Identification } from './pkEngine';
+import { CALIB_COLOR, CALIB_LABEL, QUALITY_COLOR, QUALITY_LABEL, STATE_COLOR, STATE_LABEL, type Identification, type PkState } from './pkEngine';
 import { usePkStore } from './pkStore';
 import { OSM_SOURCE_ID } from './osmPk';
 
@@ -17,6 +17,15 @@ export function QualityBadge({ quality }: { quality: PkResult['quality'] }) {
 /** Etiqueta "PK calculado" — valor obtido por interpolação, nunca uma referência observada. */
 export function CalculatedBadge() {
   return <span className="rounded border border-cyan-400 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-200">PK calculado</span>;
+}
+
+/** De onde vem o PK: original da fonte, estimado, recalibrado ou confirmado no terreno. */
+export function StateBadge({ state }: { state: PkState }) {
+  return (
+    <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white" style={{ background: STATE_COLOR[state] }}>
+      {STATE_LABEL[state]}
+    </span>
+  );
 }
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('pt-PT');
@@ -57,13 +66,30 @@ export function PkBlock({ ident }: { ident: Identification | null }) {
         <span className="font-mono text-lg font-bold text-white">
           {pk.road} — PK {formatPk(pk.pk)}
         </span>
-        <CalculatedBadge />
+        {ident.state ? <StateBadge state={ident.state} /> : <CalculatedBadge />}
         {pk.quality !== 'observado' && <QualityBadge quality={pk.quality} />}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+        {ident.confidence && (
+          <>
+            <dt className="text-slate-400">Confiança</dt>
+            <dd className="text-slate-100">{ident.confidence}</dd>
+          </>
+        )}
+        {ident.original && (
+          <>
+            <dt className="text-slate-400">PK original</dt>
+            <dd className="text-slate-100">
+              {formatPk(ident.original.pk)} ({ident.original.source}) · correção {pk.pk - ident.original.pk >= 0 ? '+' : '−'}
+              {Math.round(Math.abs(pk.pk - ident.original.pk))} m
+            </dd>
+          </>
+        )}
         <dt className="text-slate-400">Tipo</dt>
         <dd className="text-slate-100">
-          {pk.quality === 'observado'
+          {ident.original
+            ? 'Fonte importada, corrigida com PK confirmados no terreno'
+            : pk.quality === 'observado'
             ? 'Interpolado entre referências observadas'
             : pk.sourceId === OSM_SOURCE_ID
               ? 'Interpolado entre marcos do OpenStreetMap (não oficial, aproximado)'

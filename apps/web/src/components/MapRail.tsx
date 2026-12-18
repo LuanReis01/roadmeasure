@@ -13,6 +13,7 @@ import { useMapStore } from '../store/mapStore';
 import { useMeasureStore } from '../features/measure/measureStore';
 import { useTrackStore } from '../features/track/trackStore';
 import { useRefUi } from '../features/pk/refUiStore';
+import { openConfirmHere } from '../features/pk/confirmStore';
 import { GpsButton } from '../features/gps/GpsControl';
 import { useGpsStore } from '../features/gps/gpsStore';
 
@@ -130,10 +131,10 @@ export default function MapRail() {
         <GpsButton className={BTN} />
         <button
           className={`${BTN} text-cyan-300`}
-          onClick={() => useRefUi.getState().openRegister()}
+          onClick={openConfirmHere}
           disabled={refOpen}
-          aria-label="Registar referência PK"
-          title="Registar o PK observado (ex.: na app IPKm) na posição atual"
+          aria-label="Confirmar PK no local"
+          title="Confirmar o PK lido num marco (ou na app IPKm) na posição atual"
         >
           <span className="text-lg leading-none" aria-hidden>
             ◆

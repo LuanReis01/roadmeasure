@@ -4,6 +4,7 @@ import { PkEngine, observedCalib, osmCalibInput, osmCalibKey, type BuildReport, 
 import { calibrateOsmInWorker } from './osmCalib';
 import { loadRrnData } from './rrnData';
 import { loadOsmPk } from './osmPk';
+import { saveRecord, type CalibKind, type CalibrationRecord } from './calibrations';
 import type { PkReference } from './refsModel';
 
 const PREFS_KEY = 'roadmeasure.pkPrefs.v1';
@@ -16,6 +17,8 @@ interface Prefs {
   tickMinZoom: number;
   /** Usar os marcos quilométricos do OpenStreetMap (fonte não oficial). */
   useOsm: boolean;
+  /** Mostrar os eixos dos conjuntos importados. */
+  showAxes: boolean;
 }
 function loadPrefs(): Partial<Prefs> {
   try {
@@ -42,6 +45,10 @@ interface PkState extends Prefs {
   refresh: () => Promise<void>;
   setDatasetEnabled: (id: string, enabled: boolean) => Promise<void>;
   removeDataset: (id: string) => Promise<void>;
+  /** Escolhe o conjunto preferido (só um; null = ordem normal das fontes). */
+  setPreferred: (id: string | null) => Promise<void>;
+  /** Faz uma alteração a um PK confirmado, recalcula e regista a calibração. */
+  calibrate: (kind: CalibKind, change: () => Promise<PkReference | string>, reason?: string) => Promise<CalibrationRecord | null>;
   setPrefs: (p: Partial<Prefs>) => void;
 }
 
@@ -53,6 +60,7 @@ export const usePkStore = create<PkState>((set, get) => ({
   showMarkers: prefs.showMarkers ?? true,
   tickMinZoom: prefs.tickMinZoom ?? 14,
   useOsm: prefs.useOsm ?? true,
+  showAxes: prefs.showAxes ?? true,
   datasets: [],
   refs: [],
   engine: null,
@@ -113,13 +121,30 @@ export const usePkStore = create<PkState>((set, get) => ({
     await get().refresh();
   },
 
+  setPreferred: async (id) => {
+    await pkDb.datasets.toCollection().modify((d) => {
+      d.preferred = d.id === id;
+    });
+    await get().refresh();
+  },
+
+  calibrate: async (kind, change, reason = '') => {
+    const before = get().engine;
+    const r = await change();
+    const refId = typeof r === 'string' ? r : r.id;
+    await get().refresh();
+    const after = get().engine;
+    const ref = after?.refById.get(refId);
+    return after && ref && after !== before ? saveRecord(before, after, ref, kind, reason) : null;
+  },
+
   setPrefs: (p) => {
     const osmChanged = p.useOsm !== undefined && p.useOsm !== get().useOsm;
     set(p);
     if (osmChanged) void get().refresh();
-    const { showTicks, showMarkers, tickMinZoom, useOsm } = get();
+    const { showTicks, showMarkers, tickMinZoom, useOsm, showAxes } = get();
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ showTicks, showMarkers, tickMinZoom, useOsm }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ showTicks, showMarkers, tickMinZoom, useOsm, showAxes }));
     } catch {
       /* preferências não persistem; sem impacto funcional */
     }

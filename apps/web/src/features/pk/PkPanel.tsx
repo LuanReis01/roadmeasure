@@ -1,12 +1,15 @@
 import { Suspense, lazy, useState } from 'react';
 import { usePkStore } from './pkStore';
 import { QualityBadge } from './PkInfo';
+import DatasetList from './DatasetList';
+import { STATE_COLOR } from './pkEngine';
+import { AXIS_COLOR } from '../../map/pkLayer';
 // a janela de importação (leitores de Shapefile/KML/CSV) só é descarregada quando é aberta
 const ImportDialog = lazy(() => import('./ImportDialog'));
 
 /** Secção do painel lateral: camada de PK, conjuntos de dados e importação. */
 export default function PkPanel() {
-  const { datasets, refs, report, status, error, showTicks, showMarkers, tickMinZoom, useOsm, setPrefs, setDatasetEnabled, removeDataset } = usePkStore();
+  const { datasets, refs, report, status, error, showTicks, showMarkers, showAxes, tickMinZoom, useOsm, setPrefs } = usePkStore();
   const [importing, setImporting] = useState(false);
   const [showWarnings, setShowWarnings] = useState(false);
 
@@ -34,6 +37,31 @@ export default function PkPanel() {
         <input type="checkbox" checked={showMarkers} onChange={(e) => setPrefs({ showMarkers: e.target.checked })} className="mt-0.5 accent-sky-500" />
         <span className="text-sm text-slate-100">Referências observadas e marcos (importados e OpenStreetMap)</span>
       </label>
+      {datasets.some((d) => d.axisCount > 0) && (
+        <label className="flex cursor-pointer items-start gap-2 rounded px-2 py-1 hover:bg-slate-800">
+          <input type="checkbox" checked={showAxes} onChange={(e) => setPrefs({ showAxes: e.target.checked })} className="mt-0.5 accent-sky-500" />
+          <span className="text-sm text-slate-100">Eixos importados</span>
+        </label>
+      )}
+      {showTicks && (
+        <p className="px-2 text-[11px] text-slate-400">
+          {(
+            [
+              ['#16a34a', 'PK oficial'],
+              ['#f97316', 'não oficial'],
+              [STATE_COLOR.recalibrado, 'recalibrado'],
+              ['#f59e0b', 'confirmado, por validar'],
+              [STATE_COLOR.confirmado, 'confirmado e validado'],
+              ...(datasets.some((d) => d.axisCount > 0) ? [[AXIS_COLOR, 'eixo importado']] : []),
+            ] as [string, string][]
+          ).map(([c, t]) => (
+            <span key={t} className="mr-2 whitespace-nowrap">
+              <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: c }} />
+              {t}
+            </span>
+          ))}
+        </p>
+      )}
 
       <div className="mt-2 rounded border border-orange-800/60 px-2 py-1.5">
         <label className="flex cursor-pointer items-start gap-2">
@@ -68,36 +96,7 @@ export default function PkPanel() {
             {refs.length} referência(s) observada(s) — gestão no separador PK.
           </p>
         )}
-        {datasets.map((d) => (
-          <div key={d.id} className="rounded border border-slate-700 px-2 py-1.5">
-            <label className="flex cursor-pointer items-start gap-2">
-              <input type="checkbox" checked={d.enabled} onChange={(e) => void setDatasetEnabled(d.id, e.target.checked)} className="mt-0.5 accent-sky-500" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-slate-100" title={d.name}>
-                  {d.name}
-                </span>
-                <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                  <QualityBadge quality={d.classification} />
-                  {d.markerCount} marcos{d.axisCount ? ` · ${d.axisCount} eixos` : ''}
-                </span>
-                {d.classification === 'oficial' && (
-                  <span className="block text-[11px] text-slate-400">
-                    {d.entity} · {d.reference}
-                  </span>
-                )}
-              </span>
-              <button
-                onClick={() => {
-                  if (confirm(`Apagar o conjunto "${d.name}"? Os dados importados são removidos deste dispositivo.`)) void removeDataset(d.id);
-                }}
-                className="text-xs text-slate-500 hover:text-red-300"
-                aria-label={`Apagar ${d.name}`}
-              >
-                Apagar
-              </button>
-            </label>
-          </div>
-        ))}
+        <DatasetList />
         {report && datasets.length > 0 && (
           <p className="px-2 text-[11px] text-slate-400">
             {report.routes} eixo(s) calibrado(s) · {report.markersUsed}/{report.markersTotal} marcos usados
@@ -118,7 +117,7 @@ export default function PkPanel() {
           </div>
         )}
         <button onClick={() => setImporting(true)} className="mt-1 w-full rounded border border-sky-700 py-1.5 text-sm text-sky-300 hover:bg-sky-950">
-          Importar dados de PK…
+          Importar eixos e PK…
         </button>
       </div>
       {importing && (

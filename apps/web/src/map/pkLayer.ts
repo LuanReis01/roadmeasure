@@ -4,13 +4,16 @@
  */
 import type { ExpressionSpecification, GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import type { FeatureCollection, LineString, Point } from 'geojson';
-import { CALIB_COLOR, QUALITY_COLOR } from '../features/pk/pkEngine';
+import { CALIB_COLOR, QUALITY_COLOR, STATE_COLOR } from '../features/pk/pkEngine';
 import { OSM_ATTRIBUTION } from '../features/pk/osmPk';
 
 export const PK_TICKS = 'pk-ticks';
 export const PK_MARKERS = 'pk-markers';
 export const PK_REFS = 'pk-refs';
 export const PK_CALIB = 'pk-calib';
+export const PK_AXES = 'pk-axes';
+const AXIS_LAYERS = ['pk-axis-line', 'pk-axis-label'];
+export const AXIS_COLOR = '#a855f7';
 const TICK_LAYERS = ['pk-calib-line', 'pk-tick-minor', 'pk-tick-major', 'pk-tick-label-minor', 'pk-tick-label-major'];
 const MARKER_LAYERS = ['pk-marker', 'pk-marker-label', 'pk-ref', 'pk-ref-label'];
 /** Ordem de prioridade no clique: referência observada, marco importado, marca calculada. */
@@ -20,21 +23,17 @@ export const PK_CLICKABLE = ['pk-ref', 'pk-marker', 'pk-tick-major', 'pk-tick-mi
  * Rótulo identifica a origem quando não é oficial: calculado a partir de referências observadas
  * ou de fonte não oficial (ex.: marcos do OpenStreetMap). PK oficiais não levam sufixo.
  */
-const CALC_SUFFIX: ExpressionSpecification = ['match', ['get', 'quality'], 'observado', ' (calc.)', 'nao-oficial', ' (não oficial)', ''];
+const isRecal: ExpressionSpecification = ['==', ['get', 'recal'], true];
+const CALC_SUFFIX: ExpressionSpecification = ['case', isRecal, ' (recal.)', ['match', ['get', 'quality'], 'observado', ' (calc.)', 'nao-oficial', ' (não oficial)', '']];
 
 const empty: FeatureCollection<Point> = { type: 'FeatureCollection', features: [] };
 const emptyLines: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
 
 const qualityColor: ExpressionSpecification = [
-  'match',
-  ['get', 'quality'],
-  'oficial',
-  QUALITY_COLOR.oficial,
-  'manual',
-  QUALITY_COLOR.manual,
-  'observado',
-  QUALITY_COLOR.observado,
-  QUALITY_COLOR['nao-oficial'],
+  'case',
+  isRecal,
+  STATE_COLOR.recalibrado,
+  ['match', ['get', 'quality'], 'oficial', QUALITY_COLOR.oficial, 'manual', QUALITY_COLOR.manual, 'observado', QUALITY_COLOR.observado, QUALITY_COLOR['nao-oficial']],
 ];
 
 export function addPkLayers(map: MlMap) {
@@ -44,6 +43,30 @@ export function addPkLayers(map: MlMap) {
   map.addSource(PK_MARKERS, { type: 'geojson', data: empty, attribution: OSM_ATTRIBUTION });
   map.addSource(PK_REFS, { type: 'geojson', data: empty });
   map.addSource(PK_CALIB, { type: 'geojson', data: emptyLines });
+  map.addSource(PK_AXES, { type: 'geojson', data: emptyLines });
+
+  // eixos dos conjuntos importados; a tracejado os que não têm PK
+  map.addLayer({
+    id: 'pk-axis-line',
+    type: 'line',
+    source: PK_AXES,
+    minzoom: 8,
+    layout: { 'line-cap': 'butt' },
+    paint: {
+      'line-color': AXIS_COLOR,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 14, 2.5, 18, 4],
+      'line-opacity': 0.85,
+      'line-dasharray': ['case', ['get', 'hasPk'], ['literal', [1, 0]], ['literal', [3, 1.5]]],
+    },
+  });
+  map.addLayer({
+    id: 'pk-axis-label',
+    type: 'symbol',
+    source: PK_AXES,
+    minzoom: 13,
+    layout: { 'symbol-placement': 'line', 'symbol-spacing': 350, 'text-field': ['get', 'road'], 'text-font': ['Noto Sans Bold'], 'text-size': 11 },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': '#6b21a8', 'text-halo-width': 2 },
+  });
 
   // troços calibrados a partir de referências observadas: cor = qualidade; quebrados = tracejado vermelho
   map.addLayer({
@@ -168,7 +191,7 @@ export function addPkLayers(map: MlMap) {
       'text-anchor': 'bottom',
       'text-allow-overlap': true,
     },
-    paint: { 'text-color': '#ffffff', 'text-halo-color': '#0e7490', 'text-halo-width': 2 },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': ['match', ['get', 'severity'], 'rejeitada', '#475569', '#0e7490'], 'text-halo-width': 2 },
   });
 }
 
@@ -178,21 +201,24 @@ export function setPkData(
   markers: FeatureCollection<Point> | null,
   refs: FeatureCollection<Point> | null = null,
   calib: FeatureCollection<LineString> | null = null,
+  axes: FeatureCollection<LineString> | null = null,
 ) {
   (map.getSource(PK_TICKS) as GeoJSONSource | undefined)?.setData(ticks ?? empty);
   (map.getSource(PK_MARKERS) as GeoJSONSource | undefined)?.setData(markers ?? empty);
   (map.getSource(PK_REFS) as GeoJSONSource | undefined)?.setData(refs ?? empty);
   (map.getSource(PK_CALIB) as GeoJSONSource | undefined)?.setData(calib ?? emptyLines);
+  (map.getSource(PK_AXES) as GeoJSONSource | undefined)?.setData(axes ?? emptyLines);
 }
 
 /**
  * Visibilidade e zoom mínimo. As marcas do km inteiro aparecem 2 níveis antes;
  * os rótulos das marcas de 100 m só a partir do zoom 16 (antes não cabem).
  */
-export function setPkDisplay(map: MlMap, o: { showTicks: boolean; showMarkers: boolean; tickMinZoom: number }) {
+export function setPkDisplay(map: MlMap, o: { showTicks: boolean; showMarkers: boolean; tickMinZoom: number; showAxes: boolean }) {
   const vis = (on: boolean) => (on ? 'visible' : 'none');
   for (const id of TICK_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(o.showTicks));
   for (const id of MARKER_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(o.showMarkers));
+  for (const id of AXIS_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis(o.showAxes));
   const z = o.tickMinZoom;
   if (map.getLayer('pk-tick-minor')) {
     map.setLayerZoomRange('pk-tick-minor', z, 24);

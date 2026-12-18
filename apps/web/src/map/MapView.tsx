@@ -85,6 +85,7 @@ export default function MapView() {
   const showTicks = usePkStore((s) => s.showTicks);
   const showMarkers = usePkStore((s) => s.showMarkers);
   const tickMinZoom = usePkStore((s) => s.tickMinZoom);
+  const showAxes = usePkStore((s) => s.showAxes);
   const baseMode = useMapStore((s) => s.baseMode);
   const imagery = useMapStore((s) => s.imagery);
   const showRrn = useMapStore((s) => s.showRrn);
@@ -318,12 +319,12 @@ export default function MapView() {
   useEffect(() => {
     if (!map || !styleReady) return;
     const engine = usePkStore.getState().engine;
-    setPkData(map, engine?.ticksGeoJSON(100) ?? null, engine?.markersGeoJSON() ?? null, engine?.refsGeoJSON() ?? null, engine?.calibLinesGeoJSON() ?? null);
+    setPkData(map, engine?.ticksGeoJSON(100) ?? null, engine?.markersGeoJSON() ?? null, engine?.refsGeoJSON() ?? null, engine?.calibLinesGeoJSON() ?? null, engine?.axesGeoJSON() ?? null);
   }, [map, styleReady, pkVersion]);
 
   useEffect(() => {
-    if (map && styleReady) setPkDisplay(map, { showTicks, showMarkers, tickMinZoom });
-  }, [map, styleReady, showTicks, showMarkers, tickMinZoom]);
+    if (map && styleReady) setPkDisplay(map, { showTicks, showMarkers, tickMinZoom, showAxes });
+  }, [map, styleReady, showTicks, showMarkers, tickMinZoom, showAxes]);
 
   useEffect(() => {
     if (map && styleReady) setRrnVisible(map, showRrn);

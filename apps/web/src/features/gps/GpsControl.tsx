@@ -5,7 +5,9 @@ import { useMapStore } from '../../store/mapStore';
 import { setGpsData } from '../../map/gpsLayer';
 import { usePkStore } from '../pk/pkStore';
 import { PkBlock, cardinal } from '../pk/PkInfo';
-import { useRefUi } from '../pk/refUiStore';
+import { openConfirmHere } from '../pk/confirmStore';
+import { searchRadius, useRoadMatch } from './roadMatchStore';
+import RoadStrip from './RoadStrip';
 import { GPS_STATUS_LABEL, GPS_STOPPED, assessGps, useGpsStore } from './gpsStore';
 import { GpsStoppedNotice } from './GpsStoppedNotice';
 import { useTrackStore } from '../track/trackStore';
@@ -265,7 +267,10 @@ export default function GpsControl() {
     };
   }, [drive]);
 
-  const ident = useMemo(() => (fix && engine ? engine.identify(fix.lonLat, Math.max(30, fix.accuracy * 1.5)) : null), [fix, engine]);
+  // estrada e PK em tempo real (com continuidade entre posições)
+  const ident = useRoadMatch((s) => s.ident);
+  const match = useRoadMatch((s) => s.match);
+  useEffect(() => useRoadMatch.getState().update(fix, engine), [fix, engine]);
   const q = useMemo(() => (fix ? assessGps(recent, now) : null), [fix, recent, now]);
   const quality = q?.level ?? null;
   const tm = fix ? lonLatToPtTm06(fix.lonLat) : null;
@@ -298,8 +303,9 @@ export default function GpsControl() {
               ×
             </button>
           </div>
+          {fix && <RoadStrip stale={stale} />}
           {(expanded || GPS_STOPPED.includes(status) || status === 'insecure' || status === 'unsupported') && (
-          <div className="max-h-[50dvh] space-y-2 overflow-y-auto px-3 py-2">
+          <div className="max-h-[50dvh] space-y-2 overflow-y-auto border-t border-slate-700 px-3 py-2">
             <GpsStoppedNotice />
             {status === 'insecure' && <p className="text-red-300">A localização só funciona em HTTPS ou localhost.</p>}
             {status === 'unsupported' && <p className="text-red-300">Este browser não suporta geolocalização.</p>}
@@ -359,17 +365,14 @@ export default function GpsControl() {
                       Estrada: <b className="text-white">{ident.road.line.props.ref}</b> ({ident.road.distance.toFixed(0)} m do eixo)
                     </p>
                   ) : (
-                    engine && <p className="mb-1 text-slate-400">Fora da rede rodoviária nacional (raio {Math.round(Math.max(30, fix.accuracy * 1.5))} m).</p>
+                    engine && !match?.ambiguous && <p className="mb-1 text-slate-400">Fora das estradas conhecidas (raio {Math.round(searchRadius(fix.accuracy))} m).</p>
                   )}
                   {ident?.road && <PkBlock ident={ident} />}
                   <button
                     className="mt-2 w-full rounded border border-cyan-600 py-1 text-cyan-200 hover:bg-cyan-900/50"
-                    onClick={() => {
-                      useRefUi.getState().openRegister({ road: ident?.road?.line.props.ref ?? '' });
-                      useRefUi.getState().setPoint(fix.lonLat, 'gps', fix.accuracy, (fix.speed ?? 0) > 1 ? fix.heading : null);
-                    }}
+                    onClick={openConfirmHere}
                   >
-                    ◆ Registar PK observado nesta posição
+                    ◆ Confirmar PK nesta posição
                   </button>
                 </div>
               </>

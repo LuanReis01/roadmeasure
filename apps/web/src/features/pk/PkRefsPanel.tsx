@@ -4,6 +4,7 @@ import { useMapStore } from '../../store/mapStore';
 import { usePkStore } from './pkStore';
 import { useRefUi } from './refUiStore';
 import RefDetail, { StatusBadge } from './RefDetail';
+import CalibrationList from './CalibrationList';
 const ImportDialog = lazy(() => import('./ImportDialog')); // carregada só quando é aberta
 import { exportPackage, importPackage } from './refsDb';
 import { setUserName, userName } from './identity';
@@ -114,6 +115,8 @@ export default function PkRefsPanel() {
           Legenda: <span className="text-cyan-300">◆ observado</span> (registado no terreno/IPKm) · <span className="text-slate-300">• calculado</span> (interpolado entre referências, a cada 100 m).
         </p>
       </div>
+
+      <CalibrationList road={road} />
 
       {coverage.length > 0 && (
         <div>
@@ -301,7 +304,7 @@ export default function PkRefsPanel() {
         </div>
         {syncMsg && <p className={syncMsg.startsWith('Erro') ? 'text-red-300' : 'text-cyan-200'}>{syncMsg}</p>}
         <p className="text-[11px] text-slate-500">
-          A sincronização é feita por troca de pacotes (email, pasta partilhada…): as referências novas são acrescentadas, as corrigidas atualizadas e as alterações simultâneas ficam em conflito para decisão. Nada é apagado. A sincronização automática por servidor, com autenticação, é da Fase 5.
+          Com sessão iniciada, as referências sincronizam-se sozinhas com a equipa. Sem conta, use a troca de pacotes (email, pasta partilhada…): as referências novas são acrescentadas, as corrigidas atualizadas e as alterações simultâneas ficam em conflito para decisão. Nada é apagado.
         </p>
       </div>
       {importing && (

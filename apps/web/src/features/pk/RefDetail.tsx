@@ -5,6 +5,7 @@ import { usePkStore } from './pkStore';
 import { referenceHistory, resolveConflict, setReferenceStatus, updateReference } from './refsDb';
 import { COORD_SOURCE_LABEL, FIELD_LABEL, OBSERVED_IN_LABEL, STATUS_LABEL, type PkReference, type RefHistoryEntry } from './refsModel';
 import { userName } from './identity';
+import type { CalibKind } from './calibrations';
 
 const input = 'mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100';
 const STATUS_CLASS = { 'por-validar': 'bg-amber-500 text-slate-900', validada: 'bg-cyan-600 text-white', rejeitada: 'bg-slate-600 text-slate-200' } as const;
@@ -26,6 +27,7 @@ const fmtVal = (k: string, v: unknown) => (v === null || v === undefined || v ==
 export default function RefDetail({ refId, compact = false }: { refId: string; compact?: boolean }) {
   const engine = usePkStore((s) => s.engine);
   const refresh = usePkStore((s) => s.refresh);
+  const calibrate = usePkStore((s) => s.calibrate);
   const ref = engine?.refById.get(refId);
   const issues = engine?.issuesByRef.get(refId) ?? [];
   const [history, setHistory] = useState<RefHistoryEntry[] | null>(null);
@@ -43,7 +45,8 @@ export default function RefDetail({ refId, compact = false }: { refId: string; c
   }, [showHistory, refId, ref?.rev]);
 
   if (!ref) return <p className="text-xs text-slate-400">Referência não encontrada.</p>;
-  const used = engine!.refCalib.used.has(ref.id);
+  const recal = engine!.recalOf(ref.id);
+  const used = engine!.refCalib.used.has(ref.id) || !!recal?.applied;
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -54,6 +57,19 @@ export default function RefDetail({ refId, compact = false }: { refId: string; c
       setMsg((e as Error).message);
     }
   };
+  const setStatus = (status: PkReference['status'], kind: CalibKind, reason: string, ok: string) =>
+    act(
+      () =>
+        calibrate(
+          kind,
+          async () => {
+            await setReferenceStatus(ref.id, status, reason);
+            return ref.id;
+          },
+          reason,
+        ),
+      ok,
+    );
   const needUser = () => {
     if (!userName()) {
       setMsg('Indique primeiro o seu nome no separador PK (utilizador responsável).');
@@ -81,6 +97,12 @@ export default function RefDetail({ refId, compact = false }: { refId: string; c
         </p>
       )}
       <p className="text-slate-400">{used ? 'Usada no cálculo dos PK intermédios.' : ref.status === 'rejeitada' ? 'Rejeitada — não entra no cálculo (mantida no histórico).' : 'Não usada no cálculo (ver problemas ou falta de outra referência na mesma estrada).'}</p>
+      {recal?.applied && (
+        <p className="text-slate-300">
+          Corrige "{recal.source}" em {Math.round(recal.applied.delta)} m neste local.
+        </p>
+      )}
+      {recal?.message && <p className="text-amber-300">{recal.message}</p>}
       <SyncLine ref_={ref} />
 
       {ref.conflict && (
@@ -119,7 +141,7 @@ export default function RefDetail({ refId, compact = false }: { refId: string; c
           onCancel={() => setEditing(false)}
           onSave={(patch, reason) =>
             act(async () => {
-              await updateReference(ref.id, patch, reason);
+              await calibrate('correcao', () => updateReference(ref.id, patch, reason), reason);
               setEditing(false);
             }, 'Correção guardada (histórico atualizado).')
           }
@@ -175,7 +197,7 @@ export default function RefDetail({ refId, compact = false }: { refId: string; c
             Corrigir
           </button>
           {ref.status !== 'validada' && ref.status !== 'rejeitada' && (
-            <button className="rounded bg-cyan-700 px-2 py-1 text-white hover:bg-cyan-600" onClick={() => needUser() && void act(() => setReferenceStatus(ref.id, 'validada', ''), 'Referência validada.')}>
+            <button className="rounded bg-cyan-700 px-2 py-1 text-white hover:bg-cyan-600" onClick={() => needUser() && void setStatus('validada', 'validacao', '', 'Referência validada.')}>
               Validar
             </button>
           )}
@@ -185,13 +207,13 @@ export default function RefDetail({ refId, compact = false }: { refId: string; c
               onClick={() => {
                 if (!needUser()) return;
                 const reason = prompt('Motivo da rejeição (a referência fica guardada, mas deixa de ser usada):');
-                if (reason !== null) void act(() => setReferenceStatus(ref.id, 'rejeitada', reason), 'Referência rejeitada.');
+                if (reason !== null) void setStatus('rejeitada', 'reversao', reason, 'Referência rejeitada.');
               }}
             >
               Rejeitar
             </button>
           ) : (
-            <button className="rounded px-2 py-1 text-slate-200 hover:bg-slate-700" onClick={() => needUser() && void act(() => setReferenceStatus(ref.id, 'por-validar', 'Reposta'), 'Referência reposta (por validar).')}>
+            <button className="rounded px-2 py-1 text-slate-200 hover:bg-slate-700" onClick={() => needUser() && void setStatus('por-validar', 'reposicao', 'Reposta', 'Referência reposta (por validar).')}>
               Repor
             </button>
           )}
