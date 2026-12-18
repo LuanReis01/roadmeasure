@@ -4,7 +4,8 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 
 | # | Integração | Estado | Última verificação |
 |---|---|---|---|
-| 1 | DGT — WMS Ortos2021 | ✅ Ativa | 11/12/2026 |
+| 0 | DGT — WMS Ortos2025 | ✅ Ativa — **imagem principal** (CC BY 4.0) | 18/12/2026 |
+| 1 | DGT — WMS Ortos2021 | ✅ Ativa (comparação) | 11/12/2026 |
 | 2 | DGT — WMS OrtoSat2023 | ✅ Ativa — **só consulta** (licença sem uso comercial, ver §2) | 17/12/2026 |
 | 3 | OpenFreeMap (estilo `liberty`) | ✅ Ativa | 11/12/2026 |
 | 4 | Nominatim (OSM) | ✅ Ativa | 11/12/2026 |
@@ -18,6 +19,14 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 
 ---
 
+## 0. DGT — Ortofotomapas 2025 (WMS) — imagem principal desde a v0.30.0
+
+- **Endpoint:** `https://cartografia.dgterritorio.gov.pt/wms/ortos2025` · **Camada:** `Ortos2025-RGB` · `EPSG:3857` · `image/jpeg` · CORS `*`.
+- **Dados:** 25 cm, voos de 29/03/2025 a 26/07/2025 ([dados.gov.pt](https://dados.gov.pt/datasets/ortofotos-25-cm-portugal-continental-2025)).
+- **Licença:** CC BY 4.0 (metadados oficiais), com a menção "Fonte: Direção-Geral do Território (DGT)". Permite uso comercial, medir e guardar para uso sem rede.
+- **Cobertura verificada a 18/12/2026:** 21 locais de Viana do Castelo a Faro, todos com imagem. Há pequenas zonas desfocadas na própria origem.
+- **Escala:** em branco abaixo do zoom 13 (limite de 1:50 000) e lento no 13. A aplicação mostra o mapa até ao zoom 14.
+
 ## 1. DGT — Ortofotomapas 2021 (WMS)
 
 - **Endpoint:** `https://cartografia.dgterritorio.gov.pt/wms/ortos2021`
@@ -27,7 +36,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 - **Cobertura:** Portugal Continental. A zoom < 9 o serviço devolve imagem vazia; a app só pede mosaicos a partir do zoom 9.
 - **Código:** `apps/web/src/map/basemaps.ts`
 - **Offline (Fase 5):** permitido guardar mosaicos em cache (sem restrições declaradas).
-- **Medições sobre a imagem (v0.24.0):** é a única imagem usada pelas ferramentas Rotunda e Meia rotunda (25 cm, 2021). A licença formal do produto (por exemplo, CC BY 4.0) não aparece no serviço; o GetCapabilities declara apenas "sem restrições" e "sem taxas". **A confirmar por escrito com a DGT** antes de uso comercial.
+- **Medições sobre a imagem:** usada pelas ferramentas Rotunda e Meia rotunda da v0.24.0 à v0.29.0; desde a v0.30.0 usam a de 2025. A licença formal do produto (por exemplo, CC BY 4.0) não aparece no serviço; o GetCapabilities declara apenas "sem restrições" e "sem taxas". **A confirmar por escrito com a DGT** antes de uso comercial.
 - **Incidente (17/12/2026, ≈ 12:54 de Lisboa):** os certificados TLS de `cartografia.dgterritorio.gov.pt` e `ortos.dgterritorio.gov.pt` expiraram (válidos até 17/12/2026 12:54:30 GMT). O navegador recusa os mosaicos e a imagem não carrega. A aplicação deteta-o (≥ 3 mosaicos recusados em 20 s), mostra um aviso ("o serviço da DGT não está a responder") e impede concluir rotundas sem imagem. **Atualização (18/12/2026):** Certificado renovado a 17/12/2026. A 18/12/2026 a camada de 2021 devolve **imagem em branco** de Santarém e Portalegre para sul (testados 19 locais: 9 bons a norte, 10 em branco); a de 2023 funciona. O servidor responde 200; desde a v0.26.1 a aplicação reconhece a imagem em branco e avisa. A correção depende da DGT.
 
 ## 2. DGT — OrtoSat 2023 (WMS)
@@ -144,6 +153,7 @@ Base própria no dispositivo (IndexedDB `roadmeasure-pk` v2, tabelas `refs` e `r
 
 ## 7. Google Maps Platform
 
+- **Reavaliada a 18/12/2026, a pedido do utilizador ("as mesmas ferramentas do Google Earth"): continua de fora.** As [regras do Map Tiles](https://developers.google.com/maps/documentation/tile/policies) proíbem guardar os mosaicos e decalcar elementos da imagem de satélite, que é o que a aplicação faz. Há 100 000 pedidos grátis por mês e depois paga-se. Só serviria para consulta, com chave e decisão do utilizador.
 - **Não implementada nesta fase**, por três razões: (a) sem chave de API para testar; (b) os Termos proíbem cache/offline e criação de conteúdo derivado (digitalizar sobre as imagens), o que entra em conflito com medir sobre a imagem; (c) os ortofotomapas DGT são abertos e de melhor resolução em Portugal Continental.
 - **Para ativar no futuro:** chave restringida por *HTTP referrer* (chave de browser, nunca chave de servidor no frontend), variável `VITE_GOOGLE_MAPS_API_KEY`, com Map Tiles API (2D) como nova entrada em `basemaps.ts`, apenas para consulta.
 

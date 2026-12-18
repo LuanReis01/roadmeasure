@@ -1261,3 +1261,13 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Reverter.** O motivo escreve-se no próprio cartão, em vez da janela do navegador.
 - **Posto de lado.** Usar eixos do OpenStreetMap onde a IP não tem a estrada: só acrescentava 14 km em 3 estradas (EM543, EM588 e EN304).
 - **Verificação.** Pesquisa e motivo da reversão em 375×812, reverter em 768×1024 e repor em ecrã de computador. Em estrada, por fazer.
+
+### 5.48 Registo — imagem aérea de 2025 (2026-12-18, v0.30.0)
+
+- **Pedido.** O utilizador comparou com o Google Earth e achou os mapas desatualizados. A imagem principal era de 2021.
+- **Mudança.** Ortofotos DGT 2025 (25 cm, CC BY 4.0) como imagem principal, também para rotundas e áreas sem rede. Quem tinha outra imagem guardada passa uma vez para a de 2025 e pode voltar a escolher. A de 2021 e a de 2023 continuam disponíveis.
+- **Erro corrigido.** Entre os zooms 9 e 12 a aplicação pedia imagens que a DGT devolve em branco e tapava o mapa. Agora mostra o mapa até ao zoom 14.
+- **Relatórios.** A nota das rotundas indica o ano da imagem usada em cada medição.
+- **Google.** Não integrado: ver INTEGRACOES §7.
+- **Limite.** A imagem tem a data dos voos (março a julho de 2025). Obras posteriores não aparecem.
+- **Verificação.** 375×812 e 768×1024 com o serviço real.
