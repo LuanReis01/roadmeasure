@@ -42,8 +42,8 @@ function initialCamera() {
 }
 const INITIAL_CAMERA = initialCamera();
 
-/** Zoom a partir do qual a imagem DGT substitui o mapa vetorial nos modos Satélite/Híbrido. */
-const IMAGERY_MIN_ZOOM = 9;
+/** Zoom a partir do qual a imagem escolhida substitui o mapa vetorial nos modos Satélite/Híbrido. */
+const imageryMinZoom = (id: ImageryId) => IMAGERY.find((i) => i.id === id)!.minZoom;
 
 interface LayerOrig {
   visible: boolean;
@@ -70,7 +70,7 @@ function applyBaseMode(map: MlMap, mode: BaseMode, imagery: ImageryId) {
     let maxzoom = o.maxzoom;
     if (mode !== 'map' && !keepOverImagery) {
       // Abaixo do zoom da imagem (e fora da cobertura) mostra-se o mapa vetorial; acima, só a imagem.
-      maxzoom = Math.min(o.maxzoom, IMAGERY_MIN_ZOOM);
+      maxzoom = Math.min(o.maxzoom, imageryMinZoom(imagery));
     }
     map.setLayerZoomRange(layer.id, o.minzoom, maxzoom);
     map.setLayoutProperty(layer.id, 'visibility', o.visible ? 'visible' : 'none');
@@ -139,9 +139,9 @@ export default function MapView() {
       const firstVector = layers.find((l) => l.type !== 'background' && l.type !== 'raster')?.id;
       for (const def of IMAGERY) {
         m.addSource(def.id, watchedSource(def.source));
-        // A zoom < 9 o WMS da DGT devolve imagem vazia (branca) a escalas pequenas: não pedir mosaicos.
+        // A escalas pequenas o WMS da DGT devolve imagem vazia (branca): não pedir mosaicos.
         m.addLayer(
-          { id: imageryLayerId(def.id), type: 'raster', source: def.id, minzoom: IMAGERY_MIN_ZOOM, layout: { visibility: 'none' } },
+          { id: imageryLayerId(def.id), type: 'raster', source: def.id, minzoom: def.minZoom, layout: { visibility: 'none' } },
           firstVector,
         );
       }
@@ -178,7 +178,7 @@ export default function MapView() {
     m.on('idle', () => {
       const s = useMapStore.getState();
       const def = IMAGERY.find((i) => i.id === s.imagery)!;
-      s.setImageryBlank(s.baseMode !== 'map' && m.getZoom() >= IMAGERY_MIN_ZOOM && viewBlank(m, serviceOf(def.source)));
+      s.setImageryBlank(s.baseMode !== 'map' && m.getZoom() >= def.minZoom && viewBlank(m, serviceOf(def.source)));
     });
     m.on('error', (e) => {
       const msg = e.error?.message ?? String(e.error);
@@ -361,9 +361,12 @@ export default function MapView() {
         <div role="alert" className="absolute left-2 right-[4.5rem] top-2 z-20 rounded-lg border border-amber-500/70 bg-slate-900/95 px-3 py-2 text-xs text-amber-100 shadow-xl sm:right-auto sm:max-w-md pointer-coarse:text-sm">
           <b>{IMAGERY.find((i) => i.id === imageryNow)?.label}: sem imagem nesta zona.</b> O serviço da DGT respondeu com a imagem em branco. Os seus dados não são afetados.
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {imageryNow === 'dgt-ortos2021' && (
-              <button onClick={() => useMapStore.getState().setImagery('dgt-ortosat2023')} className="rounded bg-slate-700 px-2.5 py-1.5 font-medium text-slate-100 hover:bg-slate-600">
-                Ver Satélite 2023 (só consulta)
+            {imageryNow !== 'dgt-ortosat2023' && (
+              <button
+                onClick={() => useMapStore.getState().setImagery(imageryNow === 'dgt-ortos2021' ? 'dgt-ortos2025' : 'dgt-ortosat2023')}
+                className="rounded bg-slate-700 px-2.5 py-1.5 font-medium text-slate-100 hover:bg-slate-600"
+              >
+                {imageryNow === 'dgt-ortos2021' ? 'Ver imagem de 2025' : 'Ver Satélite 2023 (só consulta)'}
               </button>
             )}
             <button onClick={() => useMapStore.getState().setBaseMode('map')} className="rounded bg-slate-700 px-2.5 py-1.5 font-medium text-slate-100 hover:bg-slate-600">

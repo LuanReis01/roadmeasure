@@ -4,7 +4,7 @@
  * test/report.test.ts). Os totais somam os valores exatos; só a apresentação arredonda.
  */
 import { formatPk, type LonLat, type MeasureKind, type PkQuality } from '@roadmeasure/geo';
-import { quantities, type ElementState, type Measurement, type MeasureOrigin } from '../measure/db';
+import { isOrthoMeta, quantities, type ElementState, type Measurement, type MeasureOrigin } from '../measure/db';
 import { STATE_LABEL } from '../elements/catalog';
 import { gpsNotes, gpsSummary, inPkInterval, type GpsSummary, type ReportExtras } from './reportExtras';
 
@@ -200,8 +200,10 @@ export function buildReport(list: Measurement[], meta: ReportMeta, extras: Repor
     'Os PK indicados são calculados por interpolação ao longo do eixo entre referências; não são PK oficiais, exceto quando a fonte oficial é indicada.',
   ];
   if (rows.some((r) => r.excluded)) notes.push('Percursos GPS: as pausas e lacunas de sinal não são contabilizadas.');
+  // as imagens usadas em cada medição, não a atual: há rotundas medidas em 2021 e em 2025
+  const orthos = [...new Set(sorted.map((m) => m.route).filter(isOrthoMeta).map(({ imagem: i }) => `DGT ${i.ano}, ${Math.round(i.resolucaoM * 100)} cm`))].sort();
   if (rows.some((r) => r.kind === 'rotunda' || r.kind === 'meia-rotunda'))
-    notes.push('Rotundas e meias rotundas: perímetro / comprimento do arco estimados sobre a ortofoto (DGT 2021, 25 cm), por ajuste de um círculo aos pontos marcados. Estimativa por imagem aérea, sem precisão topográfica.');
+    notes.push(`Rotundas e meias rotundas: perímetro / comprimento do arco estimados sobre a ortofoto${orthos.length ? ` (${orthos.join('; ')})` : ''}, por ajuste de um círculo aos pontos marcados. Estimativa por imagem aérea, sem precisão topográfica.`);
   if (rows.some((r) => r.kind === 'distancia')) notes.push('Distância (2 pontos): linha reta geodésica, não é a distância ao longo da estrada.');
   const gps = gpsSummary(rows, list);
   notes.push(...gpsNotes(gps));

@@ -76,6 +76,8 @@ export default function OfflineAreasPanel() {
   }, [open, kind, surveyKey, s.areas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const projectName = projects.find((p) => p.id === projectId)?.name ?? 'Levantamento';
 
+  const def = IMAGERY.find((d) => d.id === imagery) ?? IMAGERY[0];
+  const minZoom = Math.max(def.minZoom, OFFLINE_LIMITS.minZoom);
   // geometria pedida
   const pkFrom = parsePkValue(fromIn);
   const pkTo = parsePkValue(toIn);
@@ -85,18 +87,18 @@ export default function OfflineAreasPanel() {
   if (kind === 'retangulo') {
     if (map) {
       const b = map.getBounds();
-      geom = { kind, bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as BBox, minZoom: OFFLINE_LIMITS.minZoom, maxZoom };
+      geom = { kind, bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as BBox, minZoom, maxZoom };
     } else geomError = 'Mapa ainda não disponível.';
   } else if (kind === 'levantamento') {
     if (!survey || survey.key !== surveyKey) geomError = 'A ler os dados do levantamento…';
     else if (!survey.geom) geomError = `Não foi possível ler o levantamento: ${survey.error}`;
     else if (!survey.geom.lines.length)
       geomError = 'Este levantamento ainda não tem medições, percursos, elementos ou fotografias com posição. Use "Estrada entre PK" para preparar uma zona antes do trabalho.';
-    else geom = { kind, lines: survey.geom.lines, bufferM: buffer, minZoom: OFFLINE_LIMITS.minZoom, maxZoom };
+    else geom = { kind, lines: survey.geom.lines, bufferM: buffer, minZoom, maxZoom };
   } else if (!engine) geomError = 'O motor PK ainda está a ser preparado.';
   else if (!road.trim() || pkFrom == null || pkTo == null) geomError = 'Indicar a estrada e os PK inicial e final (ex.: EN2, 10+000 e 15+500).';
   else if (!slice) geomError = `Sem PK calculável para ${road.trim().toUpperCase()} entre ${formatPk(pkFrom)} e ${formatPk(pkTo)} (sem referências que cubram o troço).`;
-  else geom = { kind, coords: slice.coords as LonLat[], bufferM: buffer, minZoom: OFFLINE_LIMITS.minZoom, maxZoom };
+  else geom = { kind, coords: slice.coords as LonLat[], bufferM: buffer, minZoom, maxZoom };
 
   const conn = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection;
   const check = useMemo(
@@ -104,7 +106,6 @@ export default function OfflineAreasPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(geom), s.areas, quota],
   );
-  const def = IMAGERY.find((d) => d.id === imagery) ?? IMAGERY[0];
   const busy = !!s.progress;
 
   const start = async () => {

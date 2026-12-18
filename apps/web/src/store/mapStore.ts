@@ -25,10 +25,13 @@ interface Prefs {
   imagery: ImageryId;
   showRrn: boolean;
 }
+/** Muda quando há uma imagem mais recente: quem tinha outra guardada passa uma vez para a nova e pode voltar a escolher. */
+const IMAGERY_EDITION = 2025;
 
 function loadPrefs(): Partial<Prefs> {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs> & { edition?: number };
+    return p.edition === IMAGERY_EDITION ? p : { ...p, imagery: undefined };
   } catch {
     return {};
   }
@@ -62,7 +65,7 @@ const prefs = loadPrefs();
 
 function persist(p: Prefs) {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ ...p, edition: IMAGERY_EDITION }));
   } catch {
     /* armazenamento indisponível: preferências não persistem, sem impacto funcional */
   }
@@ -75,7 +78,7 @@ export const useMapStore = create<MapState>((set, get) => {
   };
   return {
     baseMode: prefs.baseMode ?? 'hybrid',
-    imagery: prefs.imagery ?? 'dgt-ortos2021',
+    imagery: prefs.imagery ?? 'dgt-ortos2025',
     showRrn: prefs.showRrn ?? true,
     map: null,
     styleReady: false,

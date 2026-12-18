@@ -7,7 +7,13 @@ import type { RasterSourceSpecification } from 'maplibre-gl';
 
 export const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
-export type ImageryId = 'dgt-ortos2021' | 'dgt-ortosat2023';
+export type ImageryId = 'dgt-ortos2025' | 'dgt-ortosat2023' | 'dgt-ortos2021';
+
+/**
+ * Zoom em que entram os Ortos2021 e Ortos2025. Até 12 o serviço responde em branco (limite de 1:50 000);
+ * no 13 demora 4 a 10 s por mosaico, no 14 cerca de 1 a 2 s (medido a 18/12/2026).
+ */
+export const ORTHO_TILE_MIN_ZOOM = 14;
 
 export interface ImageryDef {
   id: ImageryId;
@@ -16,6 +22,8 @@ export interface ImageryDef {
   source: RasterSourceSpecification;
   /** Ano da cobertura. */
   year: number;
+  /** Zoom a partir do qual o serviço dá imagem; antes disso mostra-se o mapa. */
+  minZoom: number;
   /** Resolução no terreno (m por píxel da imagem). */
   gsd: number;
   /**
@@ -45,11 +53,27 @@ function dgtWms(base: string, layer: string, attribution: string): RasterSourceS
 
 export const IMAGERY: ImageryDef[] = [
   {
+    id: 'dgt-ortos2025',
+    label: 'Ortofotomapa DGT 2025',
+    description: 'A mais recente: fotografia aérea oficial de março a julho de 2025, 25 cm (Continente). Serve para medir.',
+    year: 2025,
+    gsd: 0.25,
+    minZoom: ORTHO_TILE_MIN_ZOOM,
+    measurable: true,
+    terms: 'CC BY 4.0: uso livre, também comercial, com a menção "Fonte: Direção-Geral do Território (DGT)".',
+    source: dgtWms(
+      'https://cartografia.dgterritorio.gov.pt/wms/ortos2025',
+      'Ortos2025-RGB',
+      'Fonte: <a href="https://www.dgterritorio.gov.pt/" target="_blank" rel="noopener">Direção-Geral do Território (DGT)</a>, ortofotos 2025, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>',
+    ),
+  },
+  {
     id: 'dgt-ortos2021',
     label: 'Ortofotomapa DGT 2021',
-    description: 'Ortofotos oficiais 25 cm (Continente). Melhor para medir marcações.',
+    description: 'Ortofotos oficiais de 2021, 25 cm. Para comparar com 2025; a DGT tem falhas a sul de Santarém.',
     year: 2021,
     gsd: 0.25,
+    minZoom: ORTHO_TILE_MIN_ZOOM,
     measurable: true,
     terms: 'DGT, serviço WMS aberto: sem restrições de acesso nem taxas declaradas; atribuição © DGT.',
     source: dgtWms(
@@ -64,6 +88,7 @@ export const IMAGERY: ImageryDef[] = [
     description: 'Imagem de satélite de muito alta resolução, cor verdadeira (Continente). Só consulta: a licença não permite uso comercial.',
     year: 2023,
     gsd: 0.3,
+    minZoom: 9,
     measurable: false,
     terms: 'Licença Airbus DS / DGT: uso por entidades públicas, sem ganho direto ou indireto (art. 1.2 a).',
     source: dgtWms(
@@ -74,8 +99,8 @@ export const IMAGERY: ImageryDef[] = [
   },
 ];
 
-/** Imagem usada para medir rotundas (a única cobertura aérea com licença compatível). */
-export const MEASURE_IMAGERY: ImageryId = 'dgt-ortos2021';
+/** Imagem usada para medir rotundas: a cobertura aérea mais recente com licença compatível. */
+export const MEASURE_IMAGERY: ImageryId = 'dgt-ortos2025';
 
 export type BaseMode = 'satellite' | 'hybrid' | 'map';
 

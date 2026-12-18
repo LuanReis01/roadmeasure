@@ -137,7 +137,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
 
   startDraw(kind) {
     set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null, twoPoint: null });
-    // rotunda / meia rotunda: medir sobre a ortofoto DGT 2021
+    // rotunda / meia rotunda: medir sobre a ortofoto DGT mais recente
     if (isOrthoKind(kind)) showMeasureImagery();
     // medição por pontos pela estrada: preparar já a rede (em segundo plano) para o 2.º toque ser imediato
     if (kind === 'distancia' && get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});

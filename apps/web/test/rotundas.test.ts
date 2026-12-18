@@ -1,7 +1,7 @@
 /**
  * Rotunda (perímetro) e meia rotunda (arco) sobre a ortofoto (v0.24.0): fluxo na aplicação,
  * metadados guardados (imagem, ano, resolução, zoom, incerteza), regras da imagem (só a ortofoto
- * DGT 2021; a OrtoSat2023 é só consulta), exportação e servidor com a migração 0011.
+ * DGT 2025 ou 2021; a OrtoSat2023 é só consulta), exportação e servidor com a migração 0011.
  */
 import './browser-env';
 import type { PGlite } from '@electric-sql/pglite';
@@ -31,8 +31,9 @@ beforeEach(async () => {
 });
 
 describe('imagens: licença e resolução', () => {
-  it('só a ortofoto DGT 2021 (25 cm) serve para medir; a OrtoSat2023 (licença Airbus/DGT) é só consulta', () => {
+  it('só as ortofotos DGT (25 cm) servem para medir; a OrtoSat2023 (licença Airbus/DGT) é só consulta', () => {
     const o21 = IMAGERY.find((i) => i.id === 'dgt-ortos2021')!;
+    expect(IMAGERY.find((i) => i.id === 'dgt-ortos2025')).toMatchObject({ measurable: true, year: 2025, gsd: 0.25 });
     const s23 = IMAGERY.find((i) => i.id === 'dgt-ortosat2023')!;
     expect(o21).toMatchObject({ measurable: true, year: 2021, gsd: 0.25 });
     expect(s23).toMatchObject({ measurable: false, year: 2023, gsd: 0.3 });
@@ -53,9 +54,9 @@ describe('imagens: licença e resolução', () => {
 });
 
 describe('rotunda na aplicação', () => {
-  it('iniciar põe o mapa na ortofoto DGT 2021 (modo Satélite)', () => {
+  it('iniciar põe o mapa na ortofoto mais recente (modo Satélite)', () => {
     useMeasureStore.getState().startDraw('rotunda');
-    expect(useMapStore.getState()).toMatchObject({ baseMode: 'satellite', imagery: 'dgt-ortos2021' });
+    expect(useMapStore.getState()).toMatchObject({ baseMode: 'satellite', imagery: 'dgt-ortos2025' });
   });
 
   it('guardar: tipo, pontos marcados, perímetro e metadados da estimativa', async () => {
@@ -71,7 +72,7 @@ describe('rotunda na aplicação', () => {
     expect(q.main.formula).toMatch(/perímetro .* m, na ortofoto/);
     expect(isOrthoMeta(saved.route)).toBe(true);
     const meta = saved.route as Extract<Measurement['route'], { metodo: 'ortofoto-circulo' }>;
-    expect(meta).toMatchObject({ estimativa: true, imagem: { id: 'dgt-ortos2021', ano: 2021, resolucaoM: 0.25 }, zoom: 19, incertezaPontoM: 0.25 });
+    expect(meta).toMatchObject({ estimativa: true, imagem: { id: 'dgt-ortos2025', ano: 2025, resolucaoM: 0.25 }, zoom: 19, incertezaPontoM: 0.25 });
     expect(meta.comprimentoM).toBeCloseTo(2 * Math.PI * 14, 2);
     expect(meta.incertezaM).toBeGreaterThan(0);
     expect(meta.anguloGraus).toBeCloseTo(300, 0);
@@ -132,7 +133,7 @@ describe('metadados e exportação', () => {
     expect(geodesicDistance(line[0], line[line.length - 1])).toBeLessThan(0.001);
     for (const p of line) expect(geodesicDistance(C, p)).toBeCloseTo(14, 2);
     expect(f.properties).toMatchObject({ tipo: 'rotunda', unidade: 'm', calculo_estrada: null });
-    expect(f.properties!.ortofoto).toMatchObject({ metodo: 'ortofoto-circulo', imagem: { ano: 2021 } });
+    expect(f.properties!.ortofoto).toMatchObject({ metodo: 'ortofoto-circulo', imagem: { ano: 2025 } });
     expect(f.properties!.pontos_marcados).toHaveLength(4);
   });
 });
