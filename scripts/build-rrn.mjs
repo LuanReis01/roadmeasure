@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import * as shapefile from 'shapefile';
 import proj4 from 'proj4';
 import simplify from '@turf/simplify';
@@ -134,6 +135,9 @@ async function main() {
     containsPk: false,
   };
   writeFileSync(join(OUT_DIR, 'rrn.geojson'), JSON.stringify({ type: 'FeatureCollection', metadata: meta, features }));
+  // rede da IP tal como foi publicada, ponto de partida de scripts/atualizar-tracados.mjs
+  mkdirSync(join(ROOT, 'scripts/dados'), { recursive: true });
+  writeFileSync(join(ROOT, 'scripts/dados/rrn-original.geojson.gz'), gzipSync(JSON.stringify({ type: 'FeatureCollection', metadata: meta, features }), { level: 9 }));
   writeFileSync(
     join(OUT_DIR, 'rrn-index.json'),
     JSON.stringify({ metadata: meta, roads: Object.values(index).map(({ _cats, ...r }) => r).sort((a, b) => a.ref.localeCompare(b.ref, 'pt', { numeric: true })) }),

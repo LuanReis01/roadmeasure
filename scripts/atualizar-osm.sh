@@ -24,3 +24,7 @@ osmium tags-filter "$PBF" w/highway -o "$TMP/vias.osm.pbf"
 osmium cat "$TMP/vias.osm.pbf" -f opl | node "$(dirname "$0")/osm-recente.mjs" --base "$BASE" --osm "$OSM" --out "$TMP/recentes.json"
 mv "$TMP/recentes.json" "$OUT"
 ls -l "$OUT"
+
+# traçados da rede da IP comparados com o OSM (para rever; a aplicação não os usa diretamente). Não pode impedir o resto.
+osmium cat "$TMP/vias.osm.pbf" -f opl | NODE_OPTIONS=--max-old-space-size=8000 node "$(dirname "$0")/atualizar-tracados.mjs" --osm "$OSM" --out "$(dirname "$OUT")" \
+  || echo "::warning::traçados da rede da IP não comparados"

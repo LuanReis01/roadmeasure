@@ -34,7 +34,7 @@ export function snapshotDate(version) {
 export const unescapeOpl = (s) => s.replace(/%([0-9a-fA-F]+)%/g, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 
 /** Campos de uma linha OPL (o primeiro carácter de cada campo diz o que é). */
-function fields(line) {
+export function fields(line) {
   const out = {};
   for (const f of line.split(' ')) if (f) out[f[0]] ??= f.slice(1);
   return out;
@@ -46,7 +46,7 @@ const MAIN = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', '
 export const keepHighway = (t) => t.area !== 'yes' && (MAIN.has(t.highway) || ((t.highway === 'service' || t.highway === 'track') && !!(t.name || t.ref)));
 
 /** Coleção de nós compacta (milhões de nós): ids crescentes e coordenadas inteiras (1e-7 graus). */
-class Nodes {
+export class Nodes {
   n = 0;
   cap = 1 << 20;
   ids = new Float64Array(this.cap);

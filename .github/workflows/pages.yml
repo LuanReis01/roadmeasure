@@ -44,7 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mapa-recente
-          path: saida/recentes.json
+          path: saida/
           retention-days: 3
 
   build:
@@ -87,7 +87,7 @@ jobs:
       - name: Juntar as alterações recentes do mapa
         run: |
           mkdir -p apps/web/dist/mapa
-          if [ -s mapa-recente/recentes.json ]; then cp mapa-recente/recentes.json apps/web/dist/mapa/
+          if [ -s mapa-recente/recentes.json ]; then cp mapa-recente/*json apps/web/dist/mapa/
           else
             echo "::warning::sem dados novos do mapa: mantém-se o ficheiro publicado"
             curl -fsS "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name || 'roadmeasure' }}/mapa/recentes.json" -o apps/web/dist/mapa/recentes.json || rm -f apps/web/dist/mapa/recentes.json
