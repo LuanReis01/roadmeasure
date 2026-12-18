@@ -325,3 +325,7 @@ PK em ≈ 1 665 km e 76 estradas, sempre como fonte não oficial. Detalhe: [AUDI
 ## 21. Registo — Imagem aérea de 2025 → v0.30.0 (2026-12-18)
 
 Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.48 e [INTEGRACOES](INTEGRACOES.md) §0.
+
+## 22. Registo — Traçados atualizados das estradas → v0.31.0 (2026-12-18)
+
+Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.49 e [INTEGRACOES](INTEGRACOES.md) §5.1.

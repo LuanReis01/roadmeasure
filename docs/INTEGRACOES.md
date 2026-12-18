@@ -70,6 +70,17 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 - **Também disponível:** "Rede Nacional de Autoestradas 1:10 000" via WFS INSPIRE — **avaliado em 12/12/2026: também não tem PK** (camadas `tn_rn_roadlink`, `road`, `eroad`; sem MarkerPost nem valores M).
 - **Pesquisa de fontes de PK (12/12/2026):** os 5 conjuntos da IP no dados.gov.pt (RRN, RFN, estações, ecopistas, autoestradas) não têm PK; pesquisas por "marcos quilométricos", "ponto quilométrico" e "pk estrada" no dados.gov.pt sem resultados; a ANSR não publica dados com localização. Fonte não oficial adotada: secção 11. Pedido formal à IP: [PEDIDO_IP_PK.md](PEDIDO_IP_PK.md).
 
+### 5.1 Traçados atualizados com o OpenStreetMap (v0.31.0)
+
+- **Porquê:** a rede da IP (15/04/2026) ainda traz o traçado antigo onde a estrada foi refeita. Exemplo: nó do IC8 com a EN237, em Ansião.
+- **Como:** `scripts/atualizar-tracados.mjs` compara cada estrada com as vias OSM com o mesmo número. Só troca um troço se a estrada atual passar a mais de 15 m (25 m nas autoestradas) e a menos de 400 m, se já não houver outra estrada no traçado antigo e se o novo ligar as duas pontas.
+- **Resultado:** 163 zonas, 35.5 km antigos substituídos por 86.4 km (inclui as duas faixas e os ramos). Dados OSM de 2026-12-17. Mais 285 zonas com diferenças sem prova suficiente ficaram como estavam.
+- **Nada se apaga:** em `rrn.geojson`, `sit: 'antigo'` marca a linha da IP fora de uso e `sit: 'osm'` a nova. A rede tal como a IP a publica está em `scripts/dados/rrn-original.geojson.gz` e é a que segue para a base central.
+- **PK:** calibrados só com as linhas originais da IP. Na parte nova só há PK até 60 m da linha antiga.
+- **Licença:** as linhas `osm` são ODbL, © contribuidores OpenStreetMap.
+- **Atualizar:** a tarefa diária do GitHub publica `mapa/rrn-atual.geojson` e `mapa/rrn-relatorio.json`. Rever, copiar o primeiro para `apps/web/public/data/rrn.geojson` e correr os testes.
+- A Overpass não serve para isto: recusa uso automatizado.
+
 ## 6. IPKm
 
 - App móvel da IP que indica o PK a partir do GPS (rede rodoviária e ferroviária sob gestão da IP).

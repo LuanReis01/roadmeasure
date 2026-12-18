@@ -1271,3 +1271,11 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Google.** Não integrado: ver INTEGRACOES §7.
 - **Limite.** A imagem tem a data dos voos (março a julho de 2025). Obras posteriores não aparecem.
 - **Verificação.** 375×812 e 768×1024 com o serviço real.
+
+### 5.49 Registo — traçados das estradas (2026-12-18, v0.31.0)
+
+- **Pedido.** O utilizador comparou o nó do IC8 com a EN237 (Ansião) com o Google Earth: as linhas da IP mostravam o cruzamento antigo.
+- **Mudança.** 163 zonas com o traçado atual do OpenStreetMap, no mapa, no encaixe, no GPS, na medição pela estrada e no fundo do PDF. A ficha da estrada indica a origem do traçado.
+- **PK.** Sem alteração: 1463 pontos comparados antes e depois, diferença máxima inferior a 1 mm.
+- **Verificação.** Medição pela estrada contínua em 78 de 81 travessias; nas outras 3 a ligação foi vista no mapa (o ponto de ensaio caía fora). Sete zonas e Ansião vistas sobre a ortofoto de 2025. Sem validação no terreno.
+- **Limites.** 285 zonas por confirmar. As medições já guardadas não mudam. O OpenStreetMap é feito por voluntários e pode ter erros.
