@@ -3,12 +3,14 @@ import { useMemo, useRef, useState } from 'react';
 import { useSyncStore } from '../sync/syncStore';
 import { api, readMarkImage, saveCatalogItem, uploadImage } from './actions';
 import { listCatalog } from './catalogRepo';
-import { TYPE_LABEL, UNITS, fmtFactor, parseQty, searchCatalog, type CatalogItem, type MarkType, type MarkUnit } from './model';
+import { TYPE_LABEL, UNITS, fmtFactor, needsImage, parseQty, searchCatalog, type CatalogItem, type MarkType, type MarkUnit } from './model';
 import { isManagerOf } from './prodSync';
 import type { PaintImage } from './types';
 import { MarkImage, Note, btn, btnMain, input, useLive } from './ui';
 
 const BLANK = (): CatalogItem => ({ id: crypto.randomUUID(), version: 0, type: 'spray', code: '', group: '', name: '', width: null, ratio: '', factor: null, unit: 'ml', source: '', active: true, images: [{ label: '', hash: null }] });
+
+const lacksImage = (c: CatalogItem) => needsImage(c) && c.images.some((i) => !i.hash);
 
 export default function CatalogTab() {
   const user = useSyncStore((s) => s.user);
@@ -19,8 +21,8 @@ export default function CatalogTab() {
   const [type, setType] = useState<MarkType | ''>('');
   const [noImage, setNoImage] = useState(false);
   const [edit, setEdit] = useState<CatalogItem | null>(null);
-  const list = useMemo(() => searchCatalog((all ?? []).filter((c) => (manager || c.active) && (!type || c.type === type) && (!noImage || c.images.some((i) => !i.hash))), q), [all, manager, type, noImage, q]);
-  const missing = (all ?? []).filter((c) => c.active && c.images.some((i) => !i.hash)).length;
+  const list = useMemo(() => searchCatalog((all ?? []).filter((c) => (manager || c.active) && (!type || c.type === type) && (!noImage || lacksImage(c))), q), [all, manager, type, noImage, q]);
+  const missing = (all ?? []).filter((c) => c.active && lacksImage(c)).length;
 
   if (edit) return <CatalogForm key={`${edit.id}-${edit.version}`} item={edit} groups={[...new Set((all ?? []).map((c) => c.group))]} manager={manager} onClose={() => setEdit(null)} />;
   return (
@@ -33,14 +35,14 @@ export default function CatalogTab() {
           <option value="spray">Spray</option>
           <option value="manual">Manual</option>
         </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noImage} onChange={(e) => setNoImage(e.target.checked)} /> Só sem imagem</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noImage} onChange={(e) => setNoImage(e.target.checked)} /> Só com imagem em falta</label>
       </div>
       {manager && <button className={btnMain} onClick={() => setEdit(BLANK())}>+ Novo elemento</button>}
       <p className="text-xs text-slate-400">{list.length} elemento(s)</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {list.map((c) => (
           <button key={c.id} onClick={() => setEdit(c)} className={`flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 p-2 text-left hover:border-slate-500 ${c.active ? '' : 'opacity-60'}`}>
-            <MarkImage hash={c.images[0]?.hash ?? null} alt={c.name} className="h-14 w-[4.5rem]" />
+            {(needsImage(c) || c.images[0]?.hash) && <MarkImage hash={c.images[0]?.hash ?? null} alt={c.name} className="h-14 w-[4.5rem]" />}
             <span className="min-w-0">
               <span className="block text-sm font-medium leading-tight">{c.name}</span>
               <span className="block text-xs text-slate-400">{[c.code || 'sem código RST', c.group, TYPE_LABEL[c.type]].join(' · ')}</span>
@@ -115,7 +117,7 @@ function CatalogForm({ item, groups, manager, onClose }: { item: CatalogItem; gr
       {!manager && <Note>Só consulta. Alterar fatores e imagens é reservado a quem gere o catálogo.</Note>}
       {msg && <Note tone={msg.tone}>{msg.text}</Note>}
 
-      <div className="space-y-2 rounded-xl border border-slate-700 p-3">
+      {(needsImage(c) || c.images.some((i) => i.hash)) && <div className="space-y-2 rounded-xl border border-slate-700 p-3">
         {c.images.map((i, k) => (
           <div key={k} className="flex flex-wrap items-center gap-3">
             <MarkImage hash={i.hash} alt={i.label || c.name} className="h-24 w-32" />
@@ -142,7 +144,7 @@ function CatalogForm({ item, groups, manager, onClose }: { item: CatalogItem; gr
             <p className="text-xs text-slate-400 sm:col-span-2">SVG ou PNG até 500 kB, com as proporções originais. As medições já feitas mantêm a imagem que tinham.</p>
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">{text('name', 'Designação')}</div>

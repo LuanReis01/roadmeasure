@@ -2,7 +2,7 @@
 
 Catálogo de marcações, folhas de medições, diários de produção, validação e painel. Abre-se no botão **Pintura**, à direita do mapa.
 
-> Estado (2026-12-18): funciona no aparelho, com e sem rede. Enviar, submeter e validar precisam da **migração 0015** na base central (GUIA_TESTES §0.14). Os 87 elementos do catálogo **ainda não têm desenho técnico**: aparecem como "imagem pendente".
+> Estado (2026-12-18): funciona no aparelho, com e sem rede. Enviar, submeter e validar precisam da **migração 0015** na base central (GUIA_TESTES §0.14). As linhas não levam imagem (decisão do utilizador). As restantes marcações manuais (29) **ainda não têm desenho técnico**: aparecem como "imagem pendente".
 
 ## 1. O que se reutilizou
 
@@ -70,6 +70,7 @@ Estados: Rascunho, Submetido, Em validação, Devolvido para correção, Validad
 ## 7. Imagens
 
 - Ficam guardadas na base e no aparelho, com o original (SVG ou PNG) e uma versão PNG. Não há ligações externas.
+- **Linhas sem imagem:** tudo o que se mede em metros lineares ou cujo nome começa por "Linha" não mostra nem pede imagem (`needsImage`, em `model.ts`).
 - Uma imagem nunca é substituída por cima: entra uma nova e as medições antigas mantêm a sua.
 - Quem carrega indica se é desenho oficial ou da empresa, e de onde vem.
 - SVG com programas ou ligações externas são recusados.
@@ -99,7 +100,7 @@ Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destr
 ## 12. Limitações
 
 - **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41).
-- Faltam os desenhos técnicos dos 87 elementos e os códigos RST das linhas tracejadas. Não foram inventados.
+- Faltam os desenhos técnicos das 29 marcações que não são linhas e os códigos RST das linhas tracejadas. Não foram inventados.
 - As validações exigem rede.
 - Os avisos (sino e push) não incluem ainda a produção: quem valida vê "à espera da sua validação" ao abrir o ecrã.
 - Uma fotografia de um colega só entra no PDF depois de chegar a este aparelho; caso contrário, o PDF diz que não está disponível.

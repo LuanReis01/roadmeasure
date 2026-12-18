@@ -1,12 +1,12 @@
 /**
  * PDF e Excel das folhas de medições e dos diários. Geradores próprios (sem bibliotecas nem rede).
- * A imagem de cada marcação é a guardada com a medição; sem desenho validado vai a imagem
+ * As linhas não levam imagem. Nas outras marcações vai a guardada com a medição; sem desenho validado vai a imagem
  * "pendente", identificada como tal. As proporções nunca são alteradas.
  */
 import { A4, PdfDoc, fit, wrap, type RGB } from '../report/pdfDoc';
 import { S, num, packWorkbook, str, type Cell, type Sheet, type SheetImage } from '../report/xlsx';
 import {
-  ACTION_LABEL, EQUIP_LABEL, FUNC_LABEL, STATUS_LABEL, TEXT_SECTIONS, TYPE_LABEL, byGroup, fmt, fmtDay, fmtFactor, lineArea, lineName, totals, uniqueLines, workedHours,
+  ACTION_LABEL, EQUIP_LABEL, FUNC_LABEL, STATUS_LABEL, TEXT_SECTIONS, TYPE_LABEL, byGroup, fmt, fmtDay, fmtFactor, lineArea, lineName, needsImage, totals, uniqueLines, workedHours,
   type MarkType, type ProdFunc, type ProdLine, type TextSection,
 } from './model';
 import { docNumber, docTitle } from './docRepo';
@@ -64,16 +64,17 @@ const X = COLS.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w], [M]);
 
 export function buildProdPdf(i: ExportInput): Uint8Array {
   const doc = new PdfDoc();
-  const pending = { ...doc.addGray(placeholderPixels(), PLACEHOLDER.width, PLACEHOLDER.height) };
+  let ph: { name: string; width: number; height: number } | undefined;
+  const pending = () => (ph ??= doc.addGray(placeholderPixels(), PLACEHOLDER.width, PLACEHOLDER.height));
   const reg = new Map<string, { name: string; width: number; height: number }>();
   const imageOf = (hash: string | null) => {
-    if (!hash) return pending;
+    if (!hash) return pending();
     const had = reg.get(hash);
     if (had) return had;
     const j = i.images.get(hash)?.jpeg;
     const r = (j && doc.addJpeg(j)) || null;
     if (r) reg.set(hash, r);
-    return r ?? pending;
+    return r ?? pending();
   };
   let y = 0;
   const page = () => {
@@ -150,11 +151,14 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
         for (const l of g.lines) {
           const name = wrap(lineName(l), COLS[2] - 6, 8.5);
           const extra = [l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
-          const h = Math.max(36, name.length * 10.5 + extra.length * 9 + 8);
+          const pic = needsImage(l) || (l.imageHash && i.images.get(l.imageHash)?.jpeg);
+          const h = Math.max(pic ? 36 : 20, name.length * 10.5 + extra.length * 9 + 8);
           ensure(h, lineHead);
-          const im = imageOf(l.imageHash);
-          const b = fitBox(im.width, im.height, COLS[0] - 6, 32);
-          doc.image(im.name, X[0] + (COLS[0] - b.w) / 2, y + (h - b.h) / 2, b.w, b.h);
+          if (pic) {
+            const im = imageOf(l.imageHash);
+            const b = fitBox(im.width, im.height, COLS[0] - 6, 32);
+            doc.image(im.name, X[0] + (COLS[0] - b.w) / 2, y + (h - b.h) / 2, b.w, b.h);
+          }
           const mid = y + h / 2 + 3;
           doc.text(X[1] + 3, mid, fit(l.code || '—', COLS[1] - 6, 8.5), { size: 8.5 });
           name.forEach((t, n) => doc.text(X[2] + 3, y + 11 + n * 10.5, t, { size: 8.5 }));
@@ -214,7 +218,7 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
     sumRow('Total Manual', t.manual);
     sumRow('Total geral', t.total, true);
     if (t.pending) para('Atenção', `${t.pending} medição(ões) com o fator por confirmar não estão incluídas nas somas.`);
-    if (all.some((l) => !l.imageHash)) para('Imagens', 'As marcações com "imagem pendente" ainda não têm desenho técnico validado no catálogo.');
+    if (all.some((l) => needsImage(l) && !l.imageHash)) para('Imagens', 'As marcações com "imagem pendente" ainda não têm desenho técnico validado no catálogo.');
     para('Cálculo', 'Área efetiva = fator do catálogo × quantidade. O fator é o da versão do catálogo em vigor quando a medição foi registada.');
   }
 
@@ -307,10 +311,12 @@ export function measureSheets(rows: XlsxRow[], images: Map<string, ExportImage>)
   const heights = new Map<number, number>();
   const body = rows.map(({ line: l, doc: d, project }, k): (Cell | null)[] => {
     const r = k + 2;
-    const im = (l.imageHash && images.get(l.imageHash)) || ph;
-    const b = fitBox(im.width, im.height, IMG.w, IMG.h);
-    pics.push({ row: k + 1, col: 4, bytes: im.png, ext: 'png', width: b.w, height: b.h, alt: im === ph ? `Imagem pendente: ${lineName(l)}` : lineName(l) });
-    heights.set(k + 1, 45);
+    const im = (l.imageHash && images.get(l.imageHash)) || (needsImage(l) ? ph : null);
+    if (im) {
+      const b = fitBox(im.width, im.height, IMG.w, IMG.h);
+      pics.push({ row: k + 1, col: 4, bytes: im.png, ext: 'png', width: b.w, height: b.h, alt: im === ph ? `Imagem pendente: ${lineName(l)}` : lineName(l) });
+      heights.set(k + 1, 45);
+    }
     const area = lineArea(l);
     return [
       str(TYPE_LABEL[l.type], S.mid), str(l.group, S.mid), str(l.code, S.mid), str(lineName(l), S.mid), null,

@@ -58,6 +58,12 @@ export interface ProdLine {
   by: string;
 }
 
+/**
+ * As linhas não precisam de imagem (decisão do utilizador, 2026-12-18): o que se mede em metros
+ * lineares ou se chama "Linha…". Se alguma já tiver um desenho, continua a ser mostrado.
+ */
+export const needsImage = (x: { unit: MarkUnit; name: string }) => x.unit !== 'ml' && !/^linhas?\b/i.test(x.name.trim());
+
 export interface ProdPhoto {
   id: string;
   /** SHA-256 do original: prova de qual era a fotografia quando o registo foi aprovado */

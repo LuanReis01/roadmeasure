@@ -1,7 +1,7 @@
 /** PDF e Excel das folhas e diários: fórmulas, imagens incorporadas, proporções e avisos. Dados FICTÍCIOS. */
 import { describe, expect, it } from 'vitest';
 import { CATALOG_SEED } from '../src/features/producao/catalogSeed';
-import { newLine, type DocData, type ProdLine } from '../src/features/producao/model';
+import { needsImage, newLine, type DocData, type ProdLine } from '../src/features/producao/model';
 import { encodeGrayPng, placeholderPng } from '../src/features/producao/placeholderPng';
 import { buildProdPdf, buildProdXlsx, type ExportInput } from '../src/features/producao/prodExport';
 import type { ProdDoc } from '../src/features/producao/types';
@@ -47,11 +47,12 @@ describe('Excel', () => {
     expect(media.some((n) => Buffer.from(f.get(n)!).equals(Buffer.from(png)))).toBe(true);
     expect(media.some((n) => Buffer.from(f.get(n)!).equals(Buffer.from(placeholderPng())))).toBe(true);
     const dr = text(f, 'xl/drawings/drawing1.xml');
-    expect(dr.match(/<xdr:pic>/g)).toHaveLength(4);
-    expect(dr).toContain('Imagem pendente: Linha branca contínua 0,10 m');
+    expect(dr.match(/<xdr:pic>/g)).toHaveLength(2); // as duas linhas não levam imagem
+    expect(dr).toContain('Imagem pendente: Símbolo Pessoas Portadoras de Deficiência');
+    expect(dr).not.toContain('Linha branca');
     const ext = [...dr.matchAll(/<xdr:ext cx="(\d+)" cy="(\d+)"/g)].map((m) => Number(m[1]) / Number(m[2]));
-    expect(ext[2]).toBeCloseTo(2, 2);
-    expect(ext[0]).toBeCloseTo(160 / 120, 2);
+    expect(ext[0]).toBeCloseTo(2, 2);
+    expect(ext[1]).toBeCloseTo(160 / 120, 2);
     expect(text(f, 'xl/drawings/_rels/drawing1.xml.rels')).not.toContain('External');
     expect(text(f, '[Content_Types].xml')).toContain('Extension="png"');
     expect(text(f, 'xl/worksheets/sheet2.xml')).toContain('<drawing r:id="rId1"/>');
@@ -87,6 +88,16 @@ describe('PDF', () => {
     expect(Buffer.from(b).toString('latin1')).toContain('/Width 160 /Height 120 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 19200');
   });
 
+  it('só com linhas: nenhum desenho nem aviso de imagem pendente, no PDF e no Excel', () => {
+    const d = doc({}, { lines: [line('lbc-010', 10), line('man-cedencia', 2), line('man-guia-m18', 5)] });
+    expect(pdfHas(buildProdPdf(input({ doc: d })), 'Imagens')).toBe(false);
+    const f = open(buildProdXlsx(input({ doc: d })));
+    expect([...f.keys()].some((n) => n.startsWith('xl/media/') || n.startsWith('xl/drawings/'))).toBe(false);
+    const missing = CATALOG_SEED.filter(needsImage);
+    expect(missing.some((c) => c.type === 'spray')).toBe(false);
+    expect(missing).toHaveLength(CATALOG_SEED.filter((c) => c.type === 'manual').length - 3);
+  });
+
   it('aprovado só se não houver nada por enviar', () => {
     expect(pdfHas(buildProdPdf(input({ doc: { ...folha, status: 'aprovado' } })), 'Aprovado.')).toBe(true);
     expect(pdfHas(buildProdPdf(input({ doc: { ...folha, status: 'aprovado', opId: 'x' } })), 'sem valor de aprovação')).toBe(true);
@@ -101,6 +112,6 @@ describe('PDF', () => {
     });
     const b = buildProdPdf(input({ doc: d }));
     for (const s of ['Seca e limpa', 'falta a zona', 'Encarregado', 'Fotografia não disponível neste aparelho', 'página 1 de']) expect(pdfHas(b, s), s).toBe(true);
-    expect((Buffer.from(b).toString('latin1').match(/\/Type \/Page /g) ?? []).length).toBeGreaterThan(5);
+    expect((Buffer.from(b).toString('latin1').match(/\/Type \/Page /g) ?? []).length).toBeGreaterThan(3); // as linhas, sem imagem, ocupam menos altura
   });
 });

@@ -1,6 +1,6 @@
 /** Memória de cálculo: cada medição com a imagem, o fator × quantidade e a área; subtotais por grupo. */
 import { useState } from 'react';
-import { TYPE_LABEL, byGroup, fmt, fmtFactor, lineArea, lineName, parseQty, totals, type CatalogItem, type MarkType, type ProdLine } from './model';
+import { TYPE_LABEL, byGroup, fmt, fmtFactor, lineArea, lineName, needsImage, parseQty, totals, type CatalogItem, type MarkType, type ProdLine } from './model';
 import { Field, MarkImage, btn, btnDanger } from './ui';
 
 export interface LineActions {
@@ -32,7 +32,7 @@ export default function LinesTable({ lines, actions, catalog, photos }: { lines:
                 {g.lines.map((l) => (
                   <div key={l.id} className="border-t border-slate-800 first:border-t-0">
                     <button disabled={!actions} onClick={() => setSel(sel === l.id ? null : l.id)} aria-expanded={actions ? sel === l.id : undefined} className="flex w-full items-center gap-2 px-2 py-1.5 text-left">
-                      <MarkImage hash={l.imageHash} alt={lineName(l)} className="h-11 w-14" />
+                      {(needsImage(l) || l.imageHash) && <MarkImage hash={l.imageHash} alt={lineName(l)} className="h-11 w-14" />}
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm leading-tight">{lineName(l)}</span>
                         <span className="block text-xs text-slate-400">

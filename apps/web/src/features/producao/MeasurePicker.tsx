@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { userName } from '../pk/identity';
 import { listCatalog } from './catalogRepo';
-import { TYPE_LABEL, fmt, fmtFactor, lineArea, newLine, parseQty, searchCatalog, type CatalogItem, type MarkType, type ProdLine } from './model';
+import { TYPE_LABEL, fmt, fmtFactor, lineArea, needsImage, newLine, parseQty, searchCatalog, type CatalogItem, type MarkType, type ProdLine } from './model';
 import { MarkImage, Note, btnMain, input, useLive } from './ui';
 
 export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promise<boolean> }) {
@@ -70,7 +70,7 @@ function SprayRow({ c, onAdd }: { c: CatalogItem; onAdd: Add }) {
   };
   return (
     <form className="flex items-center gap-2 px-2 py-1.5" onSubmit={(e) => (e.preventDefault(), void go())}>
-      <MarkImage hash={c.images[0]?.hash ?? null} alt={c.name} className="h-10 w-12" />
+      {(needsImage(c) || c.images[0]?.hash) && <MarkImage hash={c.images[0]?.hash ?? null} alt={c.name} className="h-10 w-12" />}
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-tight">{c.name}</span>
         <span className="block text-xs text-slate-400">
@@ -88,6 +88,7 @@ function ManualCard({ c, open, onOpen, onAdd }: { c: CatalogItem; open: boolean;
   const [t, setT] = useState('');
   const [variant, setVariant] = useState('');
   const variants = c.images.filter((i) => i.label);
+  const hash = (variants.length ? c.images.find((i) => i.label === variant) : c.images[0])?.hash ?? null;
   const qty = parseQty(t);
   const whole = c.unit !== 'un' || qty === null || Number.isInteger(qty);
   const area = qty === null ? null : lineArea({ factor: c.factor, qty });
@@ -100,7 +101,7 @@ function ManualCard({ c, open, onOpen, onAdd }: { c: CatalogItem; open: boolean;
         {variants.length > 1 && !open ? (
           <span className="grid w-full grid-cols-4 gap-1">{variants.map((v) => <MarkImage key={v.label} hash={v.hash} alt={v.label} className="h-14 w-full" />)}</span>
         ) : (
-          <MarkImage hash={(variants.length ? c.images.find((i) => i.label === variant) : c.images[0])?.hash ?? null} alt={c.name} className={open ? 'h-20 w-28' : 'h-16 w-full'} />
+          (needsImage(c) || hash) && <MarkImage hash={hash} alt={c.name} className={open ? 'h-20 w-28' : 'h-16 w-full'} />
         )}
         <span className="min-w-0">
           <span className="block text-xs text-slate-400">{[c.code || 'sem código', c.group].join(' · ')}</span>
