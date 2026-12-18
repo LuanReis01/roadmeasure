@@ -257,3 +257,7 @@ Valores estimados por cálculo (tamanho de linha + índice), **não medidos** �
 | Original | Conjuntos importados, no aparelho (`datasets`, `axes`, `markers`, `files` em `roadmeasure-pk`). Nunca é alterado |
 | Confirmado no terreno | `refs` no aparelho, `rm.pk_refs` na base central |
 | Estimado e recalibrado | Não se guardam como dados: são calculados a partir dos dois anteriores. O histórico guarda o valor antes e depois, o troço, o método e as referências usadas |
+
+## Conjuntos de PK partilhados (migração 0014)
+
+`rm.shared_datasets`: projeto, conjunto, resumo, quem partilhou e quando, e quem retirou e quando. Os dados estão no contentor privado `conjuntos-pk`, em `<projeto>/<conjunto>.json.gz`. As permissões do ficheiro vêm de `rm.dataset_file_ok`.

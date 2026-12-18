@@ -289,7 +289,7 @@ export default function ImportDialog({ onClose, target = 'dataset' }: { onClose:
         <div className="space-y-4 overflow-y-auto px-4 py-3 text-sm">
           <fieldset className={box}>
             <legend className={legend}>1. Ficheiro</legend>
-            <p className="mb-2 text-xs text-slate-400">GeoPackage, GeoJSON, Shapefile (num ZIP), DXF, KML ou CSV, até {MAX_FILE_MB} MB. Os dados ficam só neste dispositivo.</p>
+            <p className="mb-2 text-xs text-slate-400">GeoPackage, GeoJSON, Shapefile (num ZIP), DXF, KML ou CSV, até {MAX_FILE_MB} MB. Os dados ficam só neste dispositivo, até decidir partilhá-los com um projeto.</p>
             <input type="file" accept={ACCEPT} onChange={(e) => void onFile(e.target.files?.[0])} className="w-full text-sm text-slate-300 file:mr-3 file:rounded file:border-0 file:bg-sky-700 file:px-3 file:py-1.5 file:text-white" />
             {reading && <p className="mt-2 text-slate-400">A ler o ficheiro…</p>}
             {readError && <p className="mt-2 text-red-400">{readError}</p>}

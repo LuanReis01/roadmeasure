@@ -7,6 +7,15 @@ import type { LonLat, PkQuality } from '@roadmeasure/geo';
 import type { PkReference, RefHistoryEntry } from './refsModel';
 import type { CalibrationRecord } from './calibrations';
 
+/** Projeto em que um conjunto está partilhado (só os membros o recebem). */
+export interface DatasetShare {
+  project: string;
+  projectName: string;
+  by: string;
+  mine: boolean;
+  canRemove: boolean;
+}
+
 export interface PkDataset {
   id: string;
   name: string;
@@ -43,6 +52,10 @@ export interface PkDataset {
   preferred?: boolean;
   importedBy?: string;
   warnings?: string[];
+  // —— partilha por projeto (v0.28.0, sync/datasetShare.ts) ——
+  shares?: DatasetShare[];
+  /** Cópia recebida de um projeto: é retirada quando acaba o acesso. */
+  received?: boolean;
 }
 
 /** Ficheiro original de um conjunto importado. */

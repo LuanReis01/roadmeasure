@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { crsByEpsg, normalizeRoadRef } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { pkDb, type PkDataset } from './db';
 import { isOutdated } from './importPlan';
 import { usePkStore } from './pkStore';
 import { QualityBadge } from './PkInfo';
+import DatasetShareBox from './DatasetShareBox';
+import { clearShareNotices, shareNotices } from '../sync/datasetShare';
 
 const btn = 'rounded border border-slate-600 px-2 py-1 text-xs text-slate-200 hover:bg-slate-700 pointer-coarse:py-2';
 const date = (iso: string) => new Date(iso).toLocaleDateString('pt-PT');
@@ -15,6 +17,8 @@ export default function DatasetList() {
   const map = useMapStore((s) => s.map);
   const [q, setQ] = useState('');
   const [inView, setInView] = useState(false);
+  const [read, setRead] = useState(false);
+  const gone = read ? [] : shareNotices();
 
   const text = q.trim().toLowerCase();
   const road = normalizeRoadRef(q.trim()) ?? q.trim().toUpperCase();
@@ -27,6 +31,20 @@ export default function DatasetList() {
 
   return (
     <>
+      {gone.length > 0 && (
+        <div className="rounded border border-amber-800 p-2 text-xs text-amber-200">
+          <p>Deixou de ter acesso a: {gone.join(', ')}. A cópia foi retirada deste aparelho. As medições mantêm o PK já gravado.</p>
+          <button
+            className={`mt-1.5 ${btn}`}
+            onClick={() => {
+              clearShareNotices();
+              setRead(true);
+            }}
+          >
+            Percebi
+          </button>
+        </div>
+      )}
       {datasets.length > 2 && (
         <div className="space-y-1 px-2 py-1">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar por nome, entidade ou estrada" aria-label="Procurar conjuntos" className="w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-sm text-slate-100" />
@@ -50,7 +68,13 @@ function DatasetCard({ d }: { d: PkDataset }) {
   const [msg, setMsg] = useState<string | null>(null);
   const replaced = datasets.find((x) => x.replaces === d.id);
 
+  const sharedIn = d.shares ?? [];
+  const shareKey = sharedIn.map((s) => s.project).join();
+  useEffect(() => setMsg(null), [shareKey]);
+
   async function remove() {
+    if (sharedIn.length) return setMsg(`Está partilhado em ${sharedIn.map((s) => `"${s.projectName}"`).join(', ')}. Deixe de partilhar primeiro.`);
+
     // o que deixa de ter base: confirmações que corrigem este conjunto e medições com PK calculado por ele
     const refs = engine?.refs.filter((r) => r.status !== 'rejeitada' && engine.recalOf(r.id)?.source === d.name).length ?? 0;
     const { measureDb } = await import('../measure/db');
@@ -83,6 +107,11 @@ function DatasetCard({ d }: { d: PkDataset }) {
             {[d.markerCount && `${d.markerCount.toLocaleString('pt-PT')} marcos`, d.axisCount && `${d.axisCount.toLocaleString('pt-PT')} ${d.axisCount === 1 ? 'eixo' : 'eixos'}`].filter(Boolean).join(' · ')}
             {d.axisCount > 0 && d.axesWithPk === 0 && !d.markerCount ? ' · sem PK' : ''}
           </span>
+          {sharedIn.length > 0 && (
+            <span className="block text-[11px] text-cyan-300">
+              {d.received && !sharedIn[0].mine ? `Partilhado por ${sharedIn[0].by} · ${sharedIn[0].projectName}` : `Partilhado em ${sharedIn.map((s) => s.projectName).join(', ')}`}
+            </span>
+          )}
           {d.preferred && d.enabled && <span className="block text-[11px] text-sky-300">Fonte preferida</span>}
           {replaced && <span className="block text-[11px] text-slate-400">Substituído por "{replaced.name}"</span>}
           {d.enabled && isOutdated(d) && <span className="block text-[11px] text-amber-300">Dados com mais de um ano: confirme se há versão nova.</span>}
@@ -133,13 +162,19 @@ function DatasetCard({ d }: { d: PkDataset }) {
                 {d.preferred ? 'Deixar de preferir' : 'Preferir esta fonte'}
               </button>
             )}
-            <button className={btn} onClick={() => void original()}>
-              Ficheiro original
-            </button>
-            <button className="rounded px-2 py-1 text-xs text-red-300 hover:bg-red-950 pointer-coarse:py-2" onClick={() => void remove()}>
-              Apagar
-            </button>
+            {!d.received && (
+              <>
+                <button className={btn} onClick={() => void original()}>
+                  Ficheiro original
+                </button>
+                <button className="rounded px-2 py-1 text-xs text-red-300 hover:bg-red-950 pointer-coarse:py-2" onClick={() => void remove()}>
+                  Apagar
+                </button>
+              </>
+            )}
           </div>
+          {d.received && <p className="text-slate-400">Cópia recebida do projeto. O ficheiro original está só no aparelho de quem o importou. Para não a usar, desligue-a.</p>}
+          <DatasetShareBox d={d} />
           {msg && <p className="text-amber-300">{msg}</p>}
         </div>
       )}

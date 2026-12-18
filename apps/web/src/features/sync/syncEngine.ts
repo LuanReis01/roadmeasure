@@ -24,6 +24,7 @@ import { normalizeSurvey } from '../measure/projects';
 import { deviceId, userName } from '../pk/identity';
 import { decodeRaw, encodeRaw, rawPath, RAW_BUCKET, RAW_MIME } from '../track/rawFile';
 import { syncCalibrations, type CalibReport } from './calibSync';
+import { emptyDatasetReport, syncDatasets, type DatasetReport } from './datasetShare';
 import { applyRefChanges, pushRefs, refCounts, type RefReport } from './refSync';
 import type { OpResult, PullResult, Remote, ServerOp } from './remote';
 
@@ -39,6 +40,7 @@ export interface SyncReport {
   projectsAdded: number;
   refs: RefReport;
   calibrations: CalibReport;
+  datasets: DatasetReport;
   /** ficheiros de posições GPS enviados / recebidos / com falha (a falha não impede o resto) */
   rawUploaded: number;
   rawDownloaded: number;
@@ -661,6 +663,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
     projectsAdded: 0,
     refs: { sent: 0, applied: 0, conflicts: 0, refused: 0, received: 0, waiting: 0 },
     calibrations: { sent: 0, received: 0, unavailable: false },
+    datasets: emptyDatasetReport(),
     rawUploaded: 0,
     rawDownloaded: 0,
     rawFailed: 0,
@@ -696,6 +699,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
   await applyChanges(pulled.changes, report);
   localStorage.setItem(cursorKey(userId), pulled.cursor);
   await syncCalibrations(remote, userId, report.calibrations);
+  await syncDatasets(remote, report.datasets);
   await downloadRawTracks(remote, report);
   if (remote.files) await receivePhotos(remote.files, PHOTO_BUCKET, await measureDb.projects.toArray(), report);
   return report;

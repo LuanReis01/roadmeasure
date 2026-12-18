@@ -314,6 +314,6 @@ Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.42 e §5.43, [INTEG
 | D Confirmação, recalibração e histórico | Publicada. Falta a validação em estrada (V34) |
 | E Sem rede e sincronização | Publicada. Falta aplicar a 0013 e o teste V36 |
 
-Por decidir: partilhar ou não os conjuntos importados entre aparelhos (hoje ficam só no aparelho, porque podem ser reservados).
+Decidido (2026-12-18): os conjuntos importados partilham-se só com os membros de um projeto, por escolha de quem importou (v0.28.0). Falta aplicar a 0014 e o teste V37.
 
 Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.45 e [INTEGRACOES](INTEGRACOES.md) §14 e §15.

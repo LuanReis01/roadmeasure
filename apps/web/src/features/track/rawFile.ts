@@ -23,7 +23,7 @@ export interface RawTrackFile {
 
 export const rawPath = (remoteProjectId: string, trackId: string) => `${remoteProjectId}/${trackId}.json.gz`;
 
-async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+export async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(t);
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }

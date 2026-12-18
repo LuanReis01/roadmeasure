@@ -69,6 +69,25 @@ export interface Remote {
   files?: FileStore;
   /** Histórico das calibrações de PK (migração 0013); opcional. */
   calibrations?: CalibrationApi;
+  /** Conjuntos de PK partilhados por projeto (migração 0014); opcional. */
+  datasets?: DatasetApi;
+}
+
+export interface SharedDataset {
+  datasetId: string;
+  projectId: string;
+  projectName: string;
+  sharedBy: string;
+  mine: boolean;
+  canRemove: boolean;
+  sharedAt: string;
+  meta: Record<string, unknown>;
+}
+
+export interface DatasetApi {
+  list(): Promise<SharedDataset[]>;
+  share(project: string, dataset: string, meta: object): Promise<unknown>;
+  unshare(project: string, dataset: string): Promise<unknown>;
 }
 
 export interface CalibrationApi {
@@ -82,6 +101,7 @@ export interface FileStore {
   get(bucket: string, path: string): Promise<Uint8Array>;
   /** Ficheiros de uma pasta (nomes relativos à pasta). Opcional: sem ele nada é recebido. */
   list?(bucket: string, folder: string): Promise<{ name: string; updatedAt: string | null }[]>;
+  remove?(bucket: string, path: string): Promise<void>;
 }
 
 /** Gestão de membros (só o dono pode alterar; o servidor verifica). */
@@ -259,6 +279,12 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
     return this.rpc<PullResult>('sync_pull', { since, p_project: project });
   }
 
+  readonly datasets: DatasetApi = {
+    list: () => this.rpc('my_shared_datasets', {}),
+    share: (project, dataset, meta) => this.rpc('share_dataset', { p_project: project, p_dataset: dataset, p_meta: meta }),
+    unshare: (project, dataset) => this.rpc('unshare_dataset', { p_project: project, p_dataset: dataset }),
+  };
+
   readonly calibrations: CalibrationApi = {
     push: (items) => this.rpc('pk_calib_push', { p_items: items }),
     pull: (since) => this.rpc('pk_calib_pull', { p_since: since }),
@@ -290,6 +316,16 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
         throw new RemoteError(`Ficheiro não recebido: ${b?.message ?? b?.error ?? res.status}`, res.status);
       }
       return new Uint8Array(await res.arrayBuffer());
+    },
+    remove: async (bucket, path) => {
+      const res = await fetch(`${this.cfg.url}/storage/v1/object/${bucket}/${encodePath(path)}`, {
+        method: 'DELETE',
+        headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}` },
+      });
+      if (!res.ok) {
+        const b = await json(res);
+        throw new RemoteError(`Ficheiro não apagado: ${b?.message ?? b?.error ?? res.status}`, res.status);
+      }
     },
     list: async (bucket, folder) => {
       const out: { name: string; updatedAt: string | null }[] = [];

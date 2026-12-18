@@ -1240,3 +1240,13 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Corrigido durante os testes no navegador.** Confirmar 5+550 na A25 apagava o marco OSM 6+000 e corrigia 7 km; agora mantém os marcos coerentes e corrige 978 m. Duas fontes na mesma estrada deixaram de mostrar marcas a discordar. A vista da importação deixou de ficar tapada pelo painel no telemóvel.
 - **Limites.** Os conjuntos importados não passam entre aparelhos. As estradas sem marcos OSM nem dados cedidos precisam de dois PK confirmados para terem PK entre eles. Equações de PK só se tratam se vierem nos dados (PK por troço ou valores M).
 - **Verificação.** 667 testes (1 ignorado); ecrãs em 375×812 (GPS, confirmar, desfazer, importar), 768×1024 (PK e histórico) e 1280×800 (importar e apagar com o servidor desligado). Posição GPS **simulada**: a validação em estrada está por fazer (V33 a V36).
+
+### 5.46 Registo — partilhar conjuntos de eixos e PK com um projeto (2026-12-18, v0.28.0)
+
+- **Decisão do utilizador.** Partilha apenas com os membros de um projeto. Importar continua a não partilhar nada.
+- **Servidor (migração 0014, só acrescenta).** Contentor privado `conjuntos-pk` e tabela `rm.shared_datasets`, acessível só por funções. Leem os membros atuais; partilham o dono e os editores; deixa de partilhar quem partilhou ou o dono. Enquanto está partilhado, o ficheiro não se substitui nem se apaga.
+- **O que vai.** Eixos, marcos, atributos e origem. O ficheiro original fica no aparelho de quem importou. Máximo de 20 MB comprimidos.
+- **Fim do acesso.** O servidor recusa logo. A cópia do colega é retirada na sincronização seguinte, com aviso. As medições mantêm o PK já gravado.
+- **Privacidade do histórico.** O registo das calibrações, que toda a equipa lê, deixou de levar o nome dos conjuntos importados. Continua a levar o PK anterior naquele ponto.
+- **Limites.** Um aparelho que não volte a sincronizar mantém a cópia. Quem recebe pode copiar o que vê. Quem sai do projeto não retira a sua própria partilha: tem de ser o dono. Se quem partilha apagar os dados do navegador, recebe uma cópia, sem o ficheiro original.
+- **Verificação.** 7 testes de permissões e 6 de sincronização com as migrações reais; ecrãs em 375×812, 768×1024 e 1280×800 com sessão simulada. **Por confirmar no Supabase verdadeiro** (V37).

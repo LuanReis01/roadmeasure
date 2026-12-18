@@ -144,6 +144,14 @@ Não é destrutiva, pode ser aplicada mais de uma vez e não depende da 0012.
 
 Sem a 0013, os PK confirmados sincronizam na mesma. Só o histórico das calibrações espera no aparelho.
 
+### 0.13 Aplicar a migração 0014 no Supabase (partilhar conjuntos de PK, v0.28.0) — **por aplicar**
+Não é destrutiva, pode ser aplicada mais de uma vez e não depende da 0012 nem da 0013.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0014_partilha_conjuntos.sql`](../db/migrations/0014_partilha_conjuntos.sql) → **Run**. → "Success".
+2. Verificar: `select public from storage.buckets where id = 'conjuntos-pk';` → **false**.
+
+Sem a 0014, os conjuntos continuam só no aparelho e a aplicação explica porquê ao tentar partilhar.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -302,6 +310,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V34** Confirmar PK no local (v0.27.0; **parado em segurança**, junto a um marco) | 1) **PK** → escrever o PK do marco → ler o efeito → **Confirmar PK**. 2) Repetir com um valor errado de propósito (por exemplo, + 5 km). 3) **PK → Calibrações de PK** → abrir → **Reverter**. | 1) Mostra a diferença e o troço corrigido; o PK passa a "Confirmado no terreno". 2) Fica guardado, sem efeito, a aguardar validação. 3) Os PK voltam ao que eram e os dois registos continuam na lista. |
 | **V35** Importar um ficheiro real de uma concessionária (v0.27.0; computador ou tablet) | **Camadas → Importar eixos e PK** → escolher o ficheiro → **Ver no mapa** → voltar → preencher a origem → **Importar**. | Os eixos caem em cima da estrada na imagem. Os PK batem certo com o projeto em 3 pontos conhecidos. |
 | **V36** Sem rede e entre aparelhos (v0.27.0; contas A e B; depois da 0013, §0.12) | 1) A em modo de avião: confirmar um PK. 2) A com rede: **Sincronizar**. 3) B: **Sincronizar**. | B vê o mesmo PK recalibrado e o registo em **Calibrações de PK**, sem repetidos. |
+| **V37** Partilhar um conjunto de PK (v0.28.0; contas A e B; depois da 0014, §0.13) | Usar um ficheiro **sem dados reservados**. 1) A: **Camadas** → abrir o conjunto → **Partilhar com um projeto** → escolher um projeto onde B está. 2) B: **Sincronizar**. 3) A: **Deixar de partilhar**. 4) B: **Sincronizar**. | 2) B vê os eixos e os PK, com o nome de quem partilhou. 4) O conjunto desaparece em B, com aviso. Em A continua tudo igual. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

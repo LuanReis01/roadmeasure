@@ -10,6 +10,7 @@ import { activeProjectId, createProject, listProjects, setActiveProjectId } from
 import { pkDb } from '../pk/db';
 import { setUserName, userName } from '../pk/identity';
 import { usePkStore } from '../pk/pkStore';
+import { emptyDatasetReport, shareDataset, syncDatasets, unshareDataset } from './datasetShare';
 import { allowOldRefs, retryRef } from './refSync';
 import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
 import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, syncCounts, syncOnce, updateSurvey, type SyncReport } from './syncEngine';
@@ -57,6 +58,10 @@ interface SyncState {
   renameProject(id: string, name: string): Promise<void>;
   /** E8: descrição e dados do levantamento (ver syncEngine.updateSurvey). */
   updateSurvey(id: string, input: { description?: string; survey: SurveyMeta }): Promise<void>;
+  /** Partilha um conjunto de PK com os membros de um projeto (datasetShare.ts). */
+  shareDataset(id: string, projectId: string): Promise<void>;
+  /** `project`: id na base central. Devolve um aviso, se houver. */
+  unshareDataset(id: string, project: string): Promise<string | null>;
   members(projectId: string): Promise<Member[]>;
   addMember(projectId: string, email: string, role: Exclude<Role, 'dono'>): Promise<void>;
   setMemberRole(projectId: string, userId: string, role: Exclude<Role, 'dono'>): Promise<void>;
@@ -86,6 +91,13 @@ function needRemote() {
 /** Id do projeto na base central (cria-o primeiro, se ainda só existir neste dispositivo). */
 async function remoteIdOf(projectId: string) {
   return publishProject(needRemote(), projectId);
+}
+
+/** Estado das partilhas depois de uma alteração. */
+async function refreshShares() {
+  const rep = emptyDatasetReport();
+  await syncDatasets(needRemote(), rep);
+  if (rep.changed) await usePkStore.getState().refresh();
 }
 
 export const useSyncStore = create<SyncState>((set, get) => ({
@@ -148,7 +160,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         await useMeasureStore.getState().load();
         await useElementStore.getState().load();
       }
-      if (last.refs.received || last.refs.conflicts || last.refs.applied || last.calibrations.received || last.calibrations.sent) await usePkStore.getState().refresh();
+      if (last.refs.received || last.refs.conflicts || last.refs.applied || last.calibrations.received || last.calibrations.sent || last.datasets.changed) await usePkStore.getState().refresh();
     } catch (e) {
       const msg = (e as Error).message;
       set({ lastError: navigator.onLine ? msg : 'Sem rede — as alterações ficam guardadas neste dispositivo.', user: remote.user });
@@ -184,6 +196,18 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   async retryRef(id) {
     await retryRef(id);
     await get().syncNow();
+  },
+
+  async shareDataset(id, projectId) {
+    const r = needRemote();
+    await shareDataset(r, id, await remoteIdOf(projectId));
+    await refreshShares();
+  },
+
+  async unshareDataset(id, project) {
+    const warning = await unshareDataset(needRemote(), id, project);
+    await refreshShares();
+    return warning;
   },
 
   async loadProjects() {

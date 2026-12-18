@@ -84,12 +84,18 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
           {s.last.conflicts + s.last.refs.conflicts ? `, ${s.last.conflicts + s.last.refs.conflicts} em conflito` : ''}
           {s.last.projectsAdded ? `, ${s.last.projectsAdded} projeto(s) partilhado(s) consigo` : ''}
           {s.last.rawDownloaded ? `, ${s.last.rawDownloaded} percurso(s) de colegas` : ''}
+          {s.last.datasets.received ? `, ${s.last.datasets.received} conjunto(s) de PK partilhado(s)` : ''}
           {s.last.photosReceived ? `, ${s.last.photosReceived} fotografia(s) de colegas` : ''}.
         </p>
       )}
       {s.last && s.last.rawFailed > 0 && (
         <p className="rounded bg-amber-950 p-2 text-xs text-amber-200">
           {s.last.rawFailed} ficheiro(s) de posições GPS não transferido(s) ({s.last.rawError}). Os percursos ficam completos neste dispositivo; volta a tentar na próxima sincronização.
+        </p>
+      )}
+      {s.last && s.last.datasets.failed > 0 && (
+        <p className="rounded bg-amber-950 p-2 text-xs text-amber-200">
+          {s.last.datasets.failed} conjunto(s) de PK partilhado(s) não recebido(s) ({s.last.datasets.error}). Volta a tentar na próxima sincronização.
         </p>
       )}
       {s.last && s.last.photosFailed > 0 && (

@@ -186,5 +186,5 @@ Todas foram consultadas com pedidos reais. Um serviço que só serve para ver no
 - **Coordenadas:** EPSG 3763, 4326, 4258, 25829, 32629, 27493 (Datum 73), 20790 e 20791 (Datum Lisboa), 5014, 5015, 5016 e 3857. Se o ficheiro não indicar o sistema, ou se as posições caírem fora de Portugal, a importação só avança depois de o utilizador confirmar no mapa.
 - **Precisão da conversão:** ≈ 3 m no Datum 73 e ≈ 5 m no Datum Lisboa (transformação por parâmetros, sem grelha). Os sistemas ETRS89 não perdem precisão.
 - **Guardado:** ficheiro original, formato, sistema, entidade, licença, data dos dados, versão, conjunto que substitui e impressão digital SHA-256.
-- **Onde fica:** só neste aparelho. Os dados de concessionárias podem ser reservados e a base central é lida por toda a equipa.
+- **Onde fica:** só neste aparelho, até quem importou o partilhar com os membros de um projeto (v0.28.0, migração 0014). O ficheiro original nunca é enviado.
 - **Verificado:** ficheiros reais da Madeira (45 310 eixos) e do Alto Tâmega (26 445 eixos) em testes; extrato da Madeira importado na aplicação, sem rede. **Não há ficheiro real da Ascendi para testar.**
