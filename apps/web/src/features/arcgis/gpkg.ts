@@ -2,12 +2,11 @@
  * Leitura de GeoPackage (OGC 12-128r18) no navegador, sem servidor e sem ArcGIS:
  * SQLite via sql.js (WASM) + descodificação do cabeçalho GPKG e de WKB (ISO/OGC).
  *
- * Sistemas suportados: EPSG:4326 / 4258 (ETRS89 geográfico, ≈ WGS84 ao nível do mm-dm),
- * EPSG:3763 (PT-TM06/ETRS89) e EPSG:3857. Outros sistemas são recusados com erro explícito
- * (nunca se reprojeta "à sorte"). Z e M são descartados (o RoadMeasure calcula as medidas).
+ * Sistemas suportados: os de CRS_LIST (@roadmeasure/geo). Outros são recusados com erro explícito
+ * (nunca se reprojeta "à sorte"). Z é descartado; M só é lido a pedido (`keepM`: PK nos vértices).
  */
 import type { SqlJsStatic } from 'sql.js';
-import { ptTm06ToLonLat, type FeatureLike } from '@roadmeasure/geo';
+import { toLonLatFn, type FeatureLike } from '@roadmeasure/geo';
 
 type Pos = number[];
 export type Geometry =
@@ -20,27 +19,31 @@ export type Geometry =
 const WKB_TYPES = ['', 'Point', 'LineString', 'Polygon', 'MultiPoint', 'MultiLineString', 'MultiPolygon', 'GeometryCollection'] as const;
 
 /** Descodifica WKB (ISO 1000/2000/3000 para Z/M/ZM e também a variante EWKB com bandeiras). */
-export function parseWkb(view: DataView, start = 0): { geom: Geometry; end: number } {
+export function parseWkb(view: DataView, start = 0, keepM = false): { geom: Geometry; end: number } {
   let o = start;
   const le = view.getUint8(o) === 1;
   o += 1;
   let raw = view.getUint32(o, le);
   o += 4;
   let dims = 2;
+  let mAt = -1; // posição do M na coordenada (-1: não tem)
   if (raw & 0x20000000) {
     // EWKB com SRID embutido
     o += 4;
   }
   if (raw & 0x80000000) dims++;
-  if (raw & 0x40000000) dims++;
+  if (raw & 0x40000000) mAt = dims++;
   raw &= 0x0fffffff;
   const iso = Math.floor(raw / 1000);
   if (iso === 1 || iso === 2) dims = 3;
   if (iso === 3) dims = 4;
+  if (iso === 2) mAt = 2;
+  if (iso === 3) mAt = 3;
   const kind = WKB_TYPES[raw % 1000];
   if (!kind) throw new Error(`Tipo WKB não suportado: ${raw}`);
   const pt = (): Pos => {
     const p = [view.getFloat64(o, le), view.getFloat64(o + 8, le)];
+    if (keepM && mAt > 0) p.push(view.getFloat64(o + 8 * mAt, le));
     o += 8 * dims;
     return p;
   };
@@ -51,7 +54,7 @@ export function parseWkb(view: DataView, start = 0): { geom: Geometry; end: numb
   };
   const seq = () => Array.from({ length: u32() }, pt);
   const sub = () => {
-    const r = parseWkb(view, o);
+    const r = parseWkb(view, o, keepM);
     o = r.end;
     return r.geom;
   };
@@ -82,7 +85,7 @@ export function parseWkb(view: DataView, start = 0): { geom: Geometry; end: numb
 }
 
 /** Geometria GPKG: "GP", versão, bandeiras, srs_id, envelope opcional, WKB. */
-export function parseGpkgGeometry(blob: Uint8Array): { srsId: number; geom: Geometry | null } {
+export function parseGpkgGeometry(blob: Uint8Array, keepM = false): { srsId: number; geom: Geometry | null } {
   if (blob[0] !== 0x47 || blob[1] !== 0x50) throw new Error('Geometria GeoPackage inválida (sem "GP").');
   const view = new DataView(blob.buffer, blob.byteOffset, blob.byteLength);
   const flags = blob[3];
@@ -91,18 +94,13 @@ export function parseGpkgGeometry(blob: Uint8Array): { srsId: number; geom: Geom
   const envBytes = [0, 32, 48, 48, 64][(flags >> 1) & 7];
   if (envBytes === undefined) throw new Error('Envelope GeoPackage inválido.');
   if (flags & 0x10) return { srsId, geom: null }; // geometria vazia
-  return { srsId, geom: parseWkb(view, 8 + envBytes).geom };
+  return { srsId, geom: parseWkb(view, 8 + envBytes, keepM).geom };
 }
-
-const R = 6378137;
-const fromWebMercator = (p: Pos): Pos => [(p[0] / R) * (180 / Math.PI), (2 * Math.atan(Math.exp(p[1] / R)) - Math.PI / 2) * (180 / Math.PI)];
 
 /** Conversor para WGS84 a partir do código EPSG (ou null se o sistema não é suportado). */
 export function toWgs84Fn(epsg: number): ((p: Pos) => Pos) | null {
-  if (epsg === 4326 || epsg === 4258) return (p) => [p[0], p[1]];
-  if (epsg === 3763) return (p) => ptTm06ToLonLat([p[0], p[1]]);
-  if (epsg === 3857 || epsg === 900913) return fromWebMercator;
-  return null;
+  const fn = toLonLatFn(epsg);
+  return fn && ((p) => [...fn(p), ...p.slice(2)]);
 }
 
 function mapGeom(g: Geometry, fn: (p: Pos) => Pos): Geometry {
@@ -137,7 +135,11 @@ export function loadSql(locateWasm: string): Promise<SqlJsStatic> {
   return sqlPromise;
 }
 
-export function readGeoPackage(SQL: SqlJsStatic, bytes: Uint8Array): GpkgLayer[] {
+/**
+ * `raw`: geometrias nas coordenadas do ficheiro, com M se existir (a importação de eixos escolhe e
+ * confirma o sistema depois). Sem `raw`, converte para WGS84 e recusa sistemas não suportados.
+ */
+export function readGeoPackage(SQL: SqlJsStatic, bytes: Uint8Array, opts: { raw?: boolean } = {}): GpkgLayer[] {
   const db = new SQL.Database(bytes);
   try {
     const rows = <T>(sql: string, params: (string | number)[] = []): T[] => {
@@ -157,7 +159,7 @@ export function readGeoPackage(SQL: SqlJsStatic, bytes: Uint8Array): GpkgLayer[]
     );
     return cols.map((c) => {
       const epsg = c.organization?.toUpperCase() === 'EPSG' && c.organization_coordsys_id ? c.organization_coordsys_id : c.srs_id;
-      const conv = toWgs84Fn(epsg);
+      const conv = opts.raw ? (p: Pos) => p : toWgs84Fn(epsg);
       if (!conv) throw new Error(`Tabela "${c.table_name}": sistema de coordenadas EPSG:${epsg} não suportado (use WGS84, ETRS89 ou PT-TM06).`);
       const quoted = (s: string) => `"${s.replace(/"/g, '""')}"`;
       const features: FeatureLike[] = [];
@@ -165,7 +167,7 @@ export function readGeoPackage(SQL: SqlJsStatic, bytes: Uint8Array): GpkgLayer[]
         const blob = r[c.column_name];
         const properties: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(r)) if (k !== c.column_name && !(v instanceof Uint8Array)) properties[k] = v;
-        const geom = blob instanceof Uint8Array ? parseGpkgGeometry(blob).geom : null;
+        const geom = blob instanceof Uint8Array ? parseGpkgGeometry(blob, opts.raw).geom : null;
         features.push({ type: 'Feature', properties, geometry: geom ? mapGeom(geom, conv) : null } as unknown as FeatureLike);
       }
       return { table: c.table_name, geometryColumn: c.column_name, geometryType: c.geometry_type_name, epsg, features };

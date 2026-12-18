@@ -5,6 +5,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { LonLat, PkQuality } from '@roadmeasure/geo';
 import type { PkReference, RefHistoryEntry } from './refsModel';
+import type { CalibrationRecord } from './calibrations';
 
 export interface PkDataset {
   id: string;
@@ -19,6 +20,36 @@ export interface PkDataset {
   markerCount: number;
   axisCount: number;
   enabled: boolean;
+  // —— desde a v0.27.0; ausentes nos conjuntos anteriores ——
+  format?: string;
+  license?: string;
+  /** Sistema de coordenadas do ficheiro (as coordenadas usadas na aplicação são WGS84). */
+  epsg?: number | null;
+  crsDeclared?: boolean;
+  /** Data a que os dados se referem, indicada por quem importa. */
+  sourceDate?: string | null;
+  /** Versão dentro da série e conjunto que esta versão substitui. */
+  version?: number;
+  replaces?: string | null;
+  bbox?: [number, number, number, number] | null;
+  roads?: string[];
+  /** Eixos com PK (os outros só têm geometria). */
+  axesWithPk?: number;
+  lengthM?: number;
+  /** SHA-256 do ficheiro original, que fica guardado tal como foi recebido. */
+  fileHash?: string;
+  fileSize?: number;
+  /** Fonte preferida quando há várias para a mesma estrada. */
+  preferred?: boolean;
+  importedBy?: string;
+  warnings?: string[];
+}
+
+/** Ficheiro original de um conjunto importado. */
+export interface DatasetFile {
+  datasetId: string;
+  name: string;
+  blob: Blob;
 }
 
 export interface PkMarkerRow {
@@ -29,15 +60,22 @@ export interface PkMarkerRow {
   lon: number;
   lat: number;
   createdAt?: string;
+  attrs?: Record<string, unknown>;
 }
 
 export interface PkAxisRow {
   id?: number;
   datasetId: string;
   road: string;
-  pkStart: number;
-  pkEnd: number;
+  /** null: eixo só com geometria. */
+  pkStart: number | null;
+  pkEnd: number | null;
   coords: LonLat[];
+  /** PK nos vértices (valores M): [índice, PK em metros]. */
+  calib?: [number, number][];
+  section?: string;
+  direction?: string;
+  attrs?: Record<string, unknown>;
 }
 
 export const MANUAL_DATASET_ID = 'manual';
@@ -49,6 +87,9 @@ class PkDb extends Dexie {
   /** Referências de PK observadas (base própria, partilhada por todos os projetos). */
   refs!: EntityTable<PkReference, 'id'>;
   refHistory!: EntityTable<RefHistoryEntry, 'id'>;
+  files!: EntityTable<DatasetFile, 'datasetId'>;
+  /** Registo das calibrações: só se acrescenta (calibrations.ts). */
+  calibrations!: EntityTable<CalibrationRecord, 'id'>;
   constructor() {
     super('roadmeasure-pk');
     this.version(1).stores({
@@ -94,13 +135,18 @@ class PkDb extends Dexie {
         await tx.table('markers').where('datasetId').equals(MANUAL_DATASET_ID).delete();
         await tx.table('datasets').delete(MANUAL_DATASET_ID);
       });
+    // v3: ficheiro original dos conjuntos e registo das calibrações (só acrescenta tabelas)
+    this.version(3).stores({ files: 'datasetId', calibrations: 'id, refId, road, at' });
   }
 }
 
 export const pkDb = new PkDb();
 
-export async function saveDataset(ds: PkDataset, markers: Omit<PkMarkerRow, 'datasetId'>[], axes: Omit<PkAxisRow, 'datasetId'>[]) {
-  await pkDb.transaction('rw', pkDb.datasets, pkDb.markers, pkDb.axes, async () => {
+export async function saveDataset(ds: PkDataset, markers: Omit<PkMarkerRow, 'datasetId'>[], axes: Omit<PkAxisRow, 'datasetId'>[], file?: File | null) {
+  await pkDb.transaction('rw', pkDb.datasets, pkDb.markers, pkDb.axes, pkDb.files, async () => {
+    // nova versão: a anterior fica guardada, desligada
+    if (ds.replaces) await pkDb.datasets.update(ds.replaces, { enabled: false, preferred: false });
+    if (file) await pkDb.files.put({ datasetId: ds.id, name: file.name, blob: file });
     await pkDb.datasets.put(ds);
     await pkDb.markers.bulkAdd(markers.map((m) => ({ ...m, datasetId: ds.id })));
     await pkDb.axes.bulkAdd(axes.map((a) => ({ ...a, datasetId: ds.id })));
@@ -108,7 +154,8 @@ export async function saveDataset(ds: PkDataset, markers: Omit<PkMarkerRow, 'dat
 }
 
 export async function deleteDataset(id: string) {
-  await pkDb.transaction('rw', pkDb.datasets, pkDb.markers, pkDb.axes, async () => {
+  await pkDb.transaction('rw', pkDb.datasets, pkDb.markers, pkDb.axes, pkDb.files, async () => {
+    await pkDb.files.delete(id);
     await pkDb.datasets.delete(id);
     await pkDb.markers.where('datasetId').equals(id).delete();
     await pkDb.axes.where('datasetId').equals(id).delete();

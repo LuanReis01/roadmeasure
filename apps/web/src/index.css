@@ -45,3 +45,10 @@ body {
 .maplibregl-ctrl-attrib {
   font-size: 10px;
 }
+
+/* pré-visualização de uma importação no mapa: o painel lateral sai da frente no telemóvel */
+@media (max-width: 767px) {
+  body[data-import-preview] aside {
+    display: none;
+  }
+}

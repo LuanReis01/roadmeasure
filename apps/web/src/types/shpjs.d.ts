@@ -1,4 +1,7 @@
 declare module 'shpjs' {
-  /** Lê um Shapefile (ZIP ou URL) e devolve FeatureCollection(s) em WGS84. */
-  export default function shp(input: ArrayBuffer | string): Promise<unknown>;
+  const shp: (input: ArrayBuffer | string) => Promise<unknown>;
+  export default shp;
+  /** `prj` omitido: as coordenadas ficam como estão no ficheiro. */
+  export function parseShp(shp: ArrayBuffer | ArrayBufferView, prj?: string): unknown[];
+  export function parseDbf(dbf: ArrayBuffer | ArrayBufferView, cpg?: string): Record<string, unknown>[];
 }

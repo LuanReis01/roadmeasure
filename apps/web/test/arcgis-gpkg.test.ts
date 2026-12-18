@@ -91,8 +91,8 @@ describe('GeoPackage (sql.js + WKB)', () => {
 
   it('recusa sistemas não suportados e ficheiros que não são GeoPackage', async () => {
     const SQL = await loadSql(wasm);
-    const bytes = makeGpkg(SQL, { id: 32629, org: 'EPSG', code: 32629 }, [{ ref: 'X', blob: gpkgBlob(32629, 'LineString', [[500000, 4400000], [500100, 4400100]]) }]);
-    expect(() => readGeoPackage(SQL, bytes)).toThrow(/EPSG:32629 não suportado/);
+    const bytes = makeGpkg(SQL, { id: 3035, org: 'EPSG', code: 3035 }, [{ ref: 'X', blob: gpkgBlob(3035, 'LineString', [[500000, 4400000], [500100, 4400100]]) }]);
+    expect(() => readGeoPackage(SQL, bytes)).toThrow(/EPSG:3035 não suportado/);
     const plain = new SQL.Database();
     plain.run('CREATE TABLE t (a)');
     const notGpkg = plain.export();
