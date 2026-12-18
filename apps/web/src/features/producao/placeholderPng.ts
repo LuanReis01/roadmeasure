@@ -40,9 +40,8 @@ export function encodeGrayPng(px: Uint8Array, width: number, height: number): Ui
   return Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, ...chunk('IHDR', [...u32(width), ...u32(height), 8, 0, 0, 0, 0]), ...chunk('IDAT', z), ...chunk('IEND', [])]);
 }
 
-let cache: Uint8Array | null = null;
-export function placeholderPng(): Uint8Array {
-  if (cache) return cache;
+/** Píxeis (tons de cinzento) da imagem pendente. */
+export function placeholderPixels(): Uint8Array {
   const { width: W, height: H } = PLACEHOLDER;
   const px = new Uint8Array(W * H).fill(236);
   const set = (x: number, y: number, v: number) => x >= 0 && y >= 0 && x < W && y < H && (px[y * W + x] = v);
@@ -59,5 +58,8 @@ export function placeholderPng(): Uint8Array {
   };
   write('IMAGEM', 34);
   write('PENDENTE', 65, 2);
-  return (cache = encodeGrayPng(px, W, H));
+  return px;
 }
+
+let cache: Uint8Array | null = null;
+export const placeholderPng = (): Uint8Array => (cache ??= encodeGrayPng(placeholderPixels(), PLACEHOLDER.width, PLACEHOLDER.height));

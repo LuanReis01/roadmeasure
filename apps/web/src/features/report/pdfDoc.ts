@@ -123,6 +123,8 @@ interface PdfImage {
   width: number;
   height: number;
   components: number;
+  /** píxeis sem compressão (tons de cinzento), em vez de JPEG */
+  raw?: boolean;
 }
 
 export interface TextOpts {
@@ -183,6 +185,11 @@ export class PdfDoc {
     this.images.push({ bytes, ...info });
     return { name: `Im${this.images.length}`, width: info.width, height: info.height };
   }
+  /** Regista uma imagem em tons de cinzento, 1 byte por píxel. */
+  addGray(bytes: Uint8Array, width: number, height: number): { name: string; width: number; height: number } {
+    this.images.push({ bytes, width, height, components: 1, raw: true });
+    return { name: `Im${this.images.length}`, width, height };
+  }
   /** Desenha uma imagem registada no retângulo (x, y = canto superior esquerdo). */
   image(name: string, x: number, y: number, w: number, h: number) {
     this.page.push(`q ${n(w)} 0 0 ${n(h)} ${n(x)} ${n(this.y(y + h))} cm /${name} Do Q`);
@@ -208,7 +215,7 @@ export class PdfDoc {
       let raw = '';
       for (let i = 0; i < im.bytes.length; i += 0x8000) raw += String.fromCharCode(...im.bytes.subarray(i, i + 0x8000));
       return add(
-        `<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /${im.components === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n${raw}\nendstream`,
+        `<< /Type /XObject /Subtype /Image /Width ${im.width} /Height ${im.height} /ColorSpace /${im.components === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8${im.raw ? '' : ' /Filter /DCTDecode'} /Length ${im.bytes.length} >>\nstream\n${raw}\nendstream`,
       );
     });
     const kids: number[] = [];
