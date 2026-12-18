@@ -18,6 +18,8 @@ export default function CalibrationList({ road }: { road: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [shown, setShown] = useState(10);
   const [msg, setMsg] = useState<string | null>(null);
+  /** Reversão à espera do motivo. */
+  const [undoing, setUndoing] = useState<{ id: string; reason: string } | null>(null);
 
   useEffect(() => {
     // o registo é gravado logo a seguir ao recálculo: lê-se também depois dele
@@ -30,15 +32,14 @@ export default function CalibrationList({ road }: { road: string }) {
   const list = rows.filter((r) => !road || r.road === road);
   if (!list.length) return null;
 
-  async function change(r: Row, undo: boolean) {
+  async function change(r: Row, undo: boolean, reason = 'Reposta') {
     if (!userName()) return setMsg('Indique primeiro o seu nome, no topo deste separador.');
-    const reason = undo ? prompt(`Motivo para reverter ${r.road} PK ${formatPk(r.pkConfirmed)}:`) : 'Reposta';
-    if (!reason?.trim()) return;
     try {
       await calibrate(undo ? 'reversao' : 'reposicao', async () => {
         await setReferenceStatus(r.refId, undo ? 'rejeitada' : 'por-validar', reason);
         return r.refId;
       }, reason);
+      setUndoing(null);
       setMsg(undo ? 'Calibração revertida. Os PK voltaram ao cálculo anterior.' : 'Confirmação reposta.');
     } catch (e) {
       setMsg((e as Error).message);
@@ -60,7 +61,7 @@ export default function CalibrationList({ road }: { road: string }) {
                   <b>
                     {r.road} PK {formatPk(r.pkConfirmed)}
                   </b>{' '}
-                  · {KIND_LABEL[r.kind][0].toLowerCase() + KIND_LABEL[r.kind].slice(1)}
+                  · {KIND_LABEL[r.kind].replace(/^[A-Z](?=[^A-Z])/, (c) => c.toLowerCase())}
                 </span>
                 <span className={`block ${r.result === 'pendente-validacao' ? 'text-amber-300' : 'text-slate-400'}`}>
                   v{r.version} · {new Date(r.at).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })} · {r.user} · {OUTCOME_LABEL[r.result]}
@@ -99,7 +100,7 @@ export default function CalibrationList({ road }: { road: string }) {
                       Ver no mapa
                     </button>
                     {latest && ref && ref.status !== 'rejeitada' && (
-                      <button className={btn} onClick={() => void change(r, true)}>
+                      <button className={btn} onClick={() => (userName() ? setUndoing({ id: r.id, reason: '' }) : setMsg('Indique primeiro o seu nome, no topo deste separador.'))}>
                         Reverter
                       </button>
                     )}
@@ -109,6 +110,35 @@ export default function CalibrationList({ road }: { road: string }) {
                       </button>
                     )}
                   </div>
+                  {undoing?.id === r.id && latest && ref?.status !== 'rejeitada' && (
+                    <form
+                      className="space-y-1.5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void change(r, true, undoing.reason.trim());
+                      }}
+                    >
+                      <label className="block text-slate-300">
+                        Porque quer reverter?
+                        <input
+                          autoFocus
+                          maxLength={300}
+                          className="mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-slate-100 pointer-coarse:py-2"
+                          placeholder="Ex.: li mal o marco"
+                          value={undoing.reason}
+                          onChange={(e) => setUndoing({ id: r.id, reason: e.target.value })}
+                        />
+                      </label>
+                      <div className="flex gap-1.5">
+                        <button type="submit" className={`${btn} disabled:opacity-50`} disabled={!undoing.reason.trim()}>
+                          Confirmar reversão
+                        </button>
+                        <button type="button" className={btn} onClick={() => setUndoing(null)}>
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               )}
             </li>
