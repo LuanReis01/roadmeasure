@@ -1219,3 +1219,11 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Verificação.** 11 testes da base, 6 do serviço de envio (incluindo o exemplo do RFC 8291), 14 da aplicação; ecrãs em 375×812, 768×1024 e computador; envio real pelo serviço da Microsoft até um Edge isolado.
 - **Por fazer — não concluída:** aplicar a 0012, configurar o push e validar em aparelhos reais (V30 a V32).
 - **Cartografia (seguimento da 5.42).** Primeira execução real: 5465 troços novos ou alterados entre 06/12 e 17/12/2026, 560 KB comprimidos. No modo Híbrido as linhas deixaram de se desenhar, para não taparem a imagem onde se mede.
+
+### 5.44 Registo — aviso de imagem em branco da DGT (2026-12-18, v0.26.1)
+
+- **Problema.** O serviço da DGT responde 200 com um JPEG branco (1819 bytes) de Santarém para sul: o mapa ficava branco, sem explicação.
+- **Aviso.** Quando a maior parte da vista está em branco, o mapa diz que não há imagem nessa zona e propõe o Satélite 2023 (só consulta) ou o modo Mapa. Desaparece quando a imagem volta ou se muda de zona. Também aparece no mar, fora da cobertura.
+- **Medição.** Rotunda e meia rotunda não se concluem sobre imagem em branco.
+- **Cópias no aparelho.** As imagens em branco deixam de ser guardadas, e as já guardadas são pedidas de novo: sem isto, o mapa podia continuar branco durante dias depois de a DGT recuperar. Nas áreas sem rede contam como falhadas, e "tentar de novo" volta a pedi-las.
+- **Verificação.** 7 testes; com o serviço real: Lisboa avisa, Porto não, Satélite 2023 em Lisboa mostra a imagem (375×812, 768×1024, computador).

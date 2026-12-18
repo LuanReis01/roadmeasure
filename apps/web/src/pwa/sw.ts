@@ -3,7 +3,7 @@
  * Service worker do RoadMeasure (compilado à parte para dist/sw.js pelo plugin em vite.config.ts,
  * que injeta a lista de ficheiros e as versões). Regras em swLogic.ts.
  */
-import { AREAS_CACHE, CACHED_AT_HEADER, INDEX_TIMEOUT_MS, TILE_LIMITS, cacheName, isMapIndex, mapTile, needsRefresh, notificationUrl, obsoleteCaches, overLimit, pushNotification, routeOf, type Route } from './swLogic';
+import { AREAS_CACHE, CACHED_AT_HEADER, INDEX_TIMEOUT_MS, TILE_LIMITS, cacheName, isBlankJpeg, isMapIndex, mapTile, needsRefresh, notificationUrl, obsoleteCaches, overLimit, pushNotification, routeOf, type Route } from './swLogic';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __PRECACHE__: string[];
@@ -87,6 +87,9 @@ async function fromCache(route: 'app' | 'data', req: Request): Promise<Response>
   return fetch(req);
 }
 
+/** Imagem em branco devolvida pela DGT numa falha: guardá-la escondia a imagem boa durante dias. */
+const blank = async (r: Response) => isBlankJpeg(new Uint8Array(await r.clone().arrayBuffer()));
+
 const puts: Record<string, number> = {};
 
 async function tile(route: Exclude<Route, 'app' | 'data' | 'network'>, e: FetchEvent): Promise<Response> {
@@ -94,14 +97,15 @@ async function tile(route: Exclude<Route, 'app' | 'data' | 'network'>, e: FetchE
   if (route === 'tiles-imagem') {
     // área guardada pelo utilizador (E12): servida sempre daqui, sem pedir de novo
     const area = await (await caches.open(AREAS_CACHE)).match(e.request, { ignoreVary: true, ignoreSearch: false });
-    if (area) return area;
+    if (area && !(await blank(area))) return area;
   }
   const cache = await caches.open(cacheName(route, ''));
-  const hit = await cache.match(e.request, { ignoreVary: true });
+  let hit = await cache.match(e.request, { ignoreVary: true });
+  if (hit && route === 'tiles-imagem' && (await blank(hit))) hit = undefined; // guardada antes desta proteção
   const at = hit ? Number(hit.headers.get(CACHED_AT_HEADER)) || null : null;
   const update = async () => {
     const res = await fetch(e.request);
-    if (res.ok && res.type !== 'opaque') {
+    if (res.ok && res.type !== 'opaque' && !(route === 'tiles-imagem' && (await blank(res)))) {
       const headers = new Headers(res.headers);
       headers.set(CACHED_AT_HEADER, String(Date.now()));
       await cache.delete(e.request); // volta para o fim (mais recente)

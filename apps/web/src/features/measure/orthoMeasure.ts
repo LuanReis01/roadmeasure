@@ -29,6 +29,7 @@ export function orthoBlocker(
   zoom: number,
   imageryDown: ImageryId | null = null,
   points: LonLat[] = [],
+  imageryBlank = false,
 ): string | null {
   if (baseMode === 'map') return 'O mapa não mostra a ortofoto: mude para Satélite.';
   if (imageryDown === imagery) return 'A ortofoto não está a carregar (serviço da DGT em falha): não é possível medir sem ver a imagem.';
@@ -36,6 +37,7 @@ export function orthoBlocker(
   if (!img?.measurable) return `A imagem "${img?.label ?? imagery}" é só de consulta (licença). Use o ${measureImagery().label}.`;
   const b = img.source.bounds;
   if (b && points.some(([x, y]) => x < b[0] || y < b[1] || x > b[2] || y > b[3])) return 'Fora da cobertura da ortofoto (só Portugal Continental).';
+  if (imageryBlank) return 'A DGT não está a fornecer a ortofoto desta zona (imagem em branco): não é possível medir sem ver a imagem.';
   if (zoom < ORTHO_HARD_MIN_ZOOM) return `Aproxime o mapa (zoom ${ORTHO_HARD_MIN_ZOOM} ou mais) para marcar os pontos com rigor.`;
   return null;
 }

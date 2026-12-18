@@ -32,6 +32,9 @@ export const isMapIndex = (url: string) => /^https:\/\/tiles\.openfreemap\.org\/
 /** Com rede muito fraca não se espera mais do que isto pelo índice (usa-se o guardado). */
 export const INDEX_TIMEOUT_MS = 5000;
 
+/** JPEG sem conteúdo (igual a isBlankJpeg em src/map/imageryBlank.ts): não se guarda nem se serve com rede. */
+export const isBlankJpeg = (b: Uint8Array) => b.length < 3000 && b[0] === 0xff && b[1] === 0xd8;
+
 export interface TileLimits {
   maxEntries: number;
   /** a partir desta idade, com rede, o mosaico é pedido de novo */

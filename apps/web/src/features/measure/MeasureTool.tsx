@@ -35,6 +35,7 @@ export default function MeasureTool() {
   const baseMode = useMapStore((s) => s.baseMode);
   const imagery = useMapStore((s) => s.imagery);
   const imageryDown = useMapStore((s) => s.imageryDown);
+  const imageryBlank = useMapStore((s) => s.imageryBlank);
 
   useEffect(() => {
     if (!loaded) void load();
@@ -73,7 +74,7 @@ export default function MeasureTool() {
   const oc = ortho
     ? orthoCurve(draft.kind as 'rotunda' | 'meia-rotunda', draft.coords, pointSigma(measureImagery().gsd, metersPerPixel(draft.coords.length ? centroidLonLat(draft.coords)[1] : 39.5, zoom)))
     : null;
-  const blocker = ortho ? orthoBlocker(baseMode, imagery, zoom, imageryDown, draft.coords) : null;
+  const blocker = ortho ? orthoBlocker(baseMode, imagery, zoom, imageryDown, draft.coords, imageryBlank) : null;
   const roadMode = twoPoints && followRoad && !draft.editingId;
   const hint = ortho
     ? draft.kind === 'rotunda'

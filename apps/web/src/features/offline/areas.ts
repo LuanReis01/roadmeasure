@@ -12,6 +12,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { create } from 'zustand';
 import { IMAGERY, type ImageryId } from '../../map/basemaps';
+import { isBlankJpeg } from '../../map/imageryBlank';
 import { OFFLINE_LIMITS, areaTiles, tileUrl, type AreaGeometry } from './tiles';
 
 /** Tem de ser igual a AREAS_CACHE em src/pwa/swLogic.ts (verificado nos testes). */
@@ -88,6 +89,8 @@ interface AreasState {
 }
 
 let abort: AbortController | null = null;
+/** Mosaico guardado com conteúdo (os que a DGT devolveu em branco pedem-se de novo). */
+const usable = async (r: Response | undefined) => !!r && !isBlankJpeg(new Uint8Array(await r.clone().arrayBuffer()));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface DownloadDeps {
@@ -131,7 +134,7 @@ export async function downloadTiles(
       }
       const url = urls[next++];
       const hit = await cache.match(url);
-      if (hit) {
+      if (hit && (await usable(hit))) {
         stored++;
         bytes += Number(hit.headers.get(BYTES_HEADER)) || 0;
       } else {
@@ -140,6 +143,7 @@ export async function downloadTiles(
           const ct = res.headers.get('content-type') ?? '';
           if (!res.ok || !ct.startsWith('image/')) throw new Error(`HTTP ${res.status}`);
           const blob = await res.blob();
+          if (isBlankJpeg(new Uint8Array(await blob.arrayBuffer()))) throw new Error('imagem em branco');
           const headers = new Headers({ 'content-type': ct, [BYTES_HEADER]: String(blob.size) });
           await cache.put(url, new Response(blob, { status: 200, headers }));
           stored++;
@@ -200,7 +204,7 @@ export const useOfflineAreas = create<AreasState>((set, get) => ({
       const complete = !r.interrupted && r.failed === 0 && r.stored === area.tiles;
       await offlineDb.areas.update(id, { stored: r.stored, failed: r.failed, bytes: r.bytes, status: complete ? 'completa' : 'incompleta', updatedAt: new Date().toISOString() });
       if (r.interrupted && !abort.signal.aborted) set({ error: 'Descarga interrompida: sem rede. Pode retomar mais tarde.' });
-      else if (r.failed) set({ error: `${r.failed} mosaico(s) não foram descarregados. Pode tentar de novo.` });
+      else if (r.failed) set({ error: `${r.failed} mosaico(s) sem imagem: falharam ou a DGT enviou-os em branco. Pode tentar de novo mais tarde.` });
     } catch (e) {
       await offlineDb.areas.update(id, { status: 'incompleta' });
       set({ error: (e as Error).message });
@@ -235,7 +239,7 @@ export const useOfflineAreas = create<AreasState>((set, get) => ({
     let bytes = 0;
     for (const u of areaUrls(area)) {
       const hit = await cache.match(u);
-      if (hit) {
+      if (hit && (await usable(hit))) {
         stored++;
         bytes += Number(hit.headers.get(BYTES_HEADER)) || 0;
       }

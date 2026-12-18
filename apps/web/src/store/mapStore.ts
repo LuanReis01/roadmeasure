@@ -44,6 +44,9 @@ interface MapState extends Prefs {
   /** Imagem (ortofoto/satélite) cujo serviço está a falhar (mosaicos recusados), ou null. */
   imageryDown: ImageryId | null;
   setImageryDown: (i: ImageryId | null) => void;
+  /** A DGT respondeu, mas a zona à vista veio em branco (map/imageryBlank.ts). */
+  imageryBlank: boolean;
+  setImageryBlank: (v: boolean) => void;
   setMap: (m: MlMap | null) => void;
   setStyleReady: (v: boolean) => void;
   setBaseMode: (m: BaseMode) => void;
@@ -98,6 +101,8 @@ export const useMapStore = create<MapState>((set, get) => {
     setCursor: (cursor) => set({ cursor }),
     setZoom: (zoom) => set({ zoom }),
     setPicked: (picked) => set({ picked }),
+    imageryBlank: false,
+    setImageryBlank: (imageryBlank) => get().imageryBlank !== imageryBlank && set({ imageryBlank }),
     imageryDown: null,
     setImageryDown: (imageryDown) => get().imageryDown !== imageryDown && set({ imageryDown }),
   };
