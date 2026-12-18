@@ -148,7 +148,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
         await useMeasureStore.getState().load();
         await useElementStore.getState().load();
       }
-      if (last.refs.received || last.refs.conflicts || last.refs.applied) await usePkStore.getState().refresh();
+      if (last.refs.received || last.refs.conflicts || last.refs.applied || last.calibrations.received || last.calibrations.sent) await usePkStore.getState().refresh();
     } catch (e) {
       const msg = (e as Error).message;
       set({ lastError: navigator.onLine ? msg : 'Sem rede — as alterações ficam guardadas neste dispositivo.', user: remote.user });

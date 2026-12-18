@@ -67,6 +67,13 @@ export interface Remote {
   myProjects(): Promise<RemoteProject[]>;
   /** Ficheiros privados (Supabase Storage); opcional. */
   files?: FileStore;
+  /** Histórico das calibrações de PK (migração 0013); opcional. */
+  calibrations?: CalibrationApi;
+}
+
+export interface CalibrationApi {
+  push(items: object[]): Promise<{ id: string; status: 'aplicada' | 'recusada'; error?: string }[]>;
+  pull(since: number): Promise<{ cursor: number; items: Record<string, unknown>[] }>;
 }
 
 export interface FileStore {
@@ -251,6 +258,11 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
   pull(since: string, project: string | null = null) {
     return this.rpc<PullResult>('sync_pull', { since, p_project: project });
   }
+
+  readonly calibrations: CalibrationApi = {
+    push: (items) => this.rpc('pk_calib_push', { p_items: items }),
+    pull: (since) => this.rpc('pk_calib_pull', { p_since: since }),
+  };
 
   myProjects() {
     return this.rpc<RemoteProject[]>('my_projects', {});
