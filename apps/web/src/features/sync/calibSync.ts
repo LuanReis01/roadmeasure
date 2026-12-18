@@ -76,9 +76,11 @@ export async function syncCalibrations(remote: Remote, userId: string, rep: Cali
   if (!api) return;
   try {
     const ready = await pendingCalibrations();
+    // toda a equipa lê o histórico: o nome de um conjunto importado (pode ser reservado) não sai do aparelho
+    const own = new Set((await pkDb.datasets.toArray()).map((d) => d.name));
     for (let i = 0; i < ready.length; i += BATCH) {
       const chunk = ready.slice(i, i + BATCH);
-      const res = await api.push(chunk);
+      const res = await api.push(chunk.map(({ syncError: _e, ...c }) => (own.has(c.source) ? { ...c, source: 'Conjunto importado' } : c)));
       const now = new Date().toISOString();
       for (const r of res) {
         if (!chunk.some((c) => c.id === r.id)) continue;

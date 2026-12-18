@@ -76,6 +76,17 @@ describe('sincronização das calibrações', () => {
     expect(got[0].syncedAt).toBeTruthy();
   });
 
+  it('o nome de um conjunto importado não vai para o histórico da equipa', async () => {
+    await pkDb.datasets.add({ id: 'x', name: 'Concessão reservada', classification: 'oficial', entity: '', reference: '', notes: '', fileName: '', importedAt: '', markerCount: 0, axisCount: 0, enabled: true });
+    const r = await newRef();
+    const c = record(r.id, { source: 'Concessão reservada' });
+    await pkDb.calibrations.add(c);
+    await syncOnce(remote(A), A);
+    const all = await q<{ items: { id: string; source: string }[] }>(B, 'select rm.pk_calib_pull(0) r');
+    expect(all.items.find((i) => i.id === c.id)?.source).toBe('Conjunto importado');
+    expect((await pkDb.calibrations.get(c.id))?.source).toBe('Concessão reservada');
+  });
+
   it('falha de rede não se confunde com função em falta', async () => {
     const bad = { ...remote(A), calibrations: { push: () => Promise.reject(new Error('Sem rede')), pull: () => Promise.reject(new Error('Sem rede')) } };
     await expect(syncOnce(bad, A)).rejects.toThrow('Sem rede');
