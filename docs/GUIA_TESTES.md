@@ -136,6 +136,14 @@ Não é destrutiva e pode ser aplicada mais de uma vez: só acrescenta tabelas, 
 
 Sem a 0012, tudo o resto funciona; o sino diz que as notificações ainda não estão ativas.
 
+### 0.12 Aplicar a migração 0013 no Supabase (histórico das calibrações de PK, v0.27.0) — **por aplicar**
+Não é destrutiva, pode ser aplicada mais de uma vez e não depende da 0012.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0013_calibracoes_pk.sql`](../db/migrations/0013_calibracoes_pk.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) from rm.pk_calibrations;` → **0**.
+
+Sem a 0013, os PK confirmados sincronizam na mesma. Só o histórico das calibrações espera no aparelho.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -290,6 +298,10 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V32** Sem rede e sem acesso | 1) B em modo de avião; A partilha um projeto; B volta a ter rede e abre a aplicação. 2) A retira B desse projeto; B abre a lista de avisos. | 1) O aviso está no sino. 2) O aviso diz que já não tem acesso, sem o nome do projeto |
 | **V28** Rotunda e meia rotunda na ortofoto (v0.24.0; telemóvel ou tablet; **com a ortofoto da DGT a carregar**; depois da 0011, §0.10) | Escolher uma rotunda **com dimensão conhecida** (projeto, medição com fita/roda ou outra fonte independente). 1) **Medir → Rotunda**: o mapa passa para Satélite, Ortofotomapa DGT 2021. Aproximar até ao zoom 18–19. Tocar 6 a 8 pontos no **mesmo contorno** (por exemplo, o lancil exterior), à volta toda. O círculo segue os pontos. **Concluir**. Anotar o perímetro e o ± indicado. 2) Comparar com o valor conhecido (perímetro = π × diâmetro). 3) **Medir → Meia rotunda**: marcar por ordem o início, 2 ou 3 pontos intermédios e o fim de um arco (por exemplo, a ilha de uma meia rotunda). Comparar com o valor conhecido. 4) Em **Medições**, abrir a medição e confirmar a imagem (DGT 2021, 0,25 m), o zoom e a incerteza. 5) Mudar a imagem para Satélite DGT 2023 durante a medição: o **Concluir** fica desativado (só consulta). | Diferença para o valor conhecido dentro do ± indicado (normalmente 1 a 2 m num perímetro de 100 m) |
 | **V27** Partilhar e instalar (v0.23.0: também ☰ → **⤓ Instalar a aplicação**, que no Android abre a instalação e noutros aparelhos mostra os passos; dois telemóveis, ou o telemóvel e o computador) | No computador ou no telemóvel A: ☰ → **Partilhar a aplicação**. Com a câmara do telemóvel B, ler o QR. No B (Android/Chrome): tocar em **Instalar** na faixa. Fechar o navegador e abrir pelo ícone. Imprimir `docs/acesso/qr-roadmeasure.svg` e ler com a câmara | O QR abre o RoadMeasure no B. A faixa "Instale o RoadMeasure" aparece; depois de instalar, o ícone abre a aplicação em ecrã inteiro (sem barra do navegador) e a faixa não volta. "Agora não" esconde-a. No iPhone, a faixa explica Partilhar → Adicionar ao ecrã principal. O QR impresso abre o site publicado. |
+| **V33** Estrada e PK por GPS (v0.27.0; no carro, **com outra pessoa a conduzir**; autoestrada com marcos) | Tocar em **GPS** e circular uns quilómetros. Comparar com os marcos da estrada. Passar por um nó e por uma estrada paralela. | Aparecem a estrada e o PK. Anotar a diferença em 5 marcos. Em caso de dúvida, a aplicação pergunta em que estrada está. Num ramo, não mostra o PK da autoestrada. |
+| **V34** Confirmar PK no local (v0.27.0; **parado em segurança**, junto a um marco) | 1) **PK** → escrever o PK do marco → ler o efeito → **Confirmar PK**. 2) Repetir com um valor errado de propósito (por exemplo, + 5 km). 3) **PK → Calibrações de PK** → abrir → **Reverter**. | 1) Mostra a diferença e o troço corrigido; o PK passa a "Confirmado no terreno". 2) Fica guardado, sem efeito, a aguardar validação. 3) Os PK voltam ao que eram e os dois registos continuam na lista. |
+| **V35** Importar um ficheiro real de uma concessionária (v0.27.0; computador ou tablet) | **Camadas → Importar eixos e PK** → escolher o ficheiro → **Ver no mapa** → voltar → preencher a origem → **Importar**. | Os eixos caem em cima da estrada na imagem. Os PK batem certo com o projeto em 3 pontos conhecidos. |
+| **V36** Sem rede e entre aparelhos (v0.27.0; contas A e B; depois da 0013, §0.12) | 1) A em modo de avião: confirmar um PK. 2) A com rede: **Sincronizar**. 3) B: **Sincronizar**. | B vê o mesmo PK recalibrado e o registo em **Calibrações de PK**, sem repetidos. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

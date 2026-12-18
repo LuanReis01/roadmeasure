@@ -11,7 +11,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 | 5 | IP — Rede Rodoviária Nacional (dados.gov.pt) | ✅ Ativa (dados estáticos) | 11/12/2026 |
 | 6 | IPKm (Infraestruturas de Portugal) | ❌ Sem integração (sem API pública) — usado apenas por consulta manual do utilizador | 11/12/2026 |
 | 7 | Google Maps Platform | ⏸️ Não implementada (decisão pendente + chave) | — |
-| 8 | Importação de PK (ficheiros autorizados) | ✅ Ativa (CSV e GeoJSON testados no browser; KML em testes automáticos; Shapefile ZIP ainda sem teste) | 11/12/2026 |
+| 8 | Importação de eixos e PK (ficheiros autorizados) | ✅ Ativa — GeoPackage e GeoJSON testados no navegador; Shapefile, DXF, KML e CSV em testes automáticos (§15) | 18/12/2026 |
 | 9 | Geolocalização do browser (GPS) | ✅ Implementada — testada com posição simulada; falta teste de campo em telemóvel | 11/12/2026 |
 | 10 | Pacotes de sincronização de referências PK (entre utilizadores) | ✅ Ativa (ficheiro JSON; testada em testes automáticos e no browser) — sem servidor | 11/12/2026 |
 | 11 | OpenStreetMap — marcos quilométricos (`highway=milestone`) | ✅ Ativa (ficheiro estático; **PK não oficial**) — testada no browser (A22, A1) | 12/12/2026 |
@@ -157,3 +157,34 @@ Base própria no dispositivo (IndexedDB `roadmeasure-pk` v2, tabelas `refs` e `r
 - **Dados de 12/12/2026:** 1 764 marcos → 1 624 com estrada e PK válidos → 722 usados na calibração; ≈ 1 436 km com PK em 49 estradas (sobretudo A1, A4, A22, A25, A17, A29). Muitos marcos são rejeitados por duplicados (os dois sentidos) ou longe do eixo da RRN.
 - **Atualização manual (v0.10.1):** basta registar **um** PK (botão PK) para a ferramenta recalcular tudo o que for possível: a referência registada entra nos troços OSM, **substitui o marco OSM do mesmo quilómetro** (diferença de PK < 500 m) e prolonga a cobertura até ela (sem extrapolar além). Com 2 ou mais referências na mesma estrada forma-se também o troço "observado", que tem prioridade. Os marcos OSM nunca são editados — o ficheiro estático mantém-se; referências rejeitadas ou com erro de validação são ignoradas.
 - **Desligar:** separador Camadas → "Marcos quilométricos do OpenStreetMap".
+
+## 14. Eixos rodoviários e PK: fontes investigadas (18/12/2026)
+
+Todas foram consultadas com pedidos reais. Um serviço que só serve para ver no mapa não conta como integrado.
+
+| Fonte | Tem | Cobertura e escala | CRS | Formato | Atualização | Licença | Estado |
+|---|---|---|---|---|---|---|---|
+| IP — Rede Rodoviária Nacional (dados.gov.pt) | Eixos e designação, **sem PK** | Rede nacional do Continente | EPSG:3763 | Shapefile | 15/04/2026 | CC-BY | **Integrada** (§5) |
+| OpenStreetMap — `highway=milestone` | **PK, não oficial** | 1624 marcos válidos, 722 usados; ≈ 1436 km em 49 estradas | EPSG:4326 | JSON | 12/12/2026 | ODbL | **Integrada** (§11) |
+| IP — Autoestradas 1:10 000 (INSPIRE) | Só eixos | Autoestradas | declarado no serviço | WFS | 21/01/2025 | CC-BY | Não integrada: nada acrescenta à RRN |
+| DGT — `estradas` (OGC API) | Só eixos | Continente, 48 399 linhas, 1:200 000 | EPSG:4326 na API | GeoJSON | não indicada | CC-BY | Não integrada: escala grosseira para estimar PK |
+| DGT — `srup_rede_viaria` | Polígonos de servidão | Parcial | — | GeoJSON | não indicada | CC-BY | Não serve: sem eixos nem PK |
+| Madeira — Eixos de Via RAM | Só eixos | Madeira e Porto Santo, 5168 km | EPSG:5016 | GeoPackage | 01/10/2026 | **não indicada** | Importável pelo utilizador; não distribuída com a aplicação |
+| CIM Alto Tâmega — rede viária | Só eixos | 4260 km | EPSG:3763 | GeoPackage | 17/03/2023 | CC-BY | Importável. Não distribuída: a estrutura sugere origem comercial, a confirmar |
+| Municípios (Vila Franca de Xira, Santa Maria da Feira, Oeiras, Covilhã, Loulé) | Eixos locais | Município | varia | CSV, WFS, outros | varia | CC-BY nos casos de V. F. Xira e Loulé; confirmar nos restantes | Importável |
+| SNIG — cartografia de concessões e troços da IP | Em catálogo | — | — | — | — | — | **Exige pedido** |
+| Ascendi, Brisa, IP e outras concessionárias | Eixos e PK de projeto | Concessão | varia | varia | — | Reservada | **Exige cedência.** Pedido à IP: [PEDIDO_IP_PK](PEDIDO_IP_PK.md) |
+
+- Não se encontrou nenhuma fonte **oficial, aberta e com PK**. Pesquisas em dados.gov.pt por "marcos quilométricos", "ponto quilométrico", "sublanços" e "sinistralidade": sem dados utilizáveis.
+- Não verificadas: EuroGlobalMap, Overture e TEN-T (escala ou conteúdo sem interesse para PK).
+- Consequência: fora das 49 estradas com marcos OSM só há PK com ficheiros cedidos ou com PK confirmados no local.
+
+## 15. Importação de eixos e PK (v0.27.0)
+
+- **Formatos:** GeoPackage, GeoJSON, Shapefile (ZIP), DXF (texto), KML e CSV, até 80 MB e 20 000 eixos por conjunto. DWG e DXF binário: exportar primeiro para DXF de texto.
+- **Passos:** ficheiro e camadas → campos (com exemplos) → sistema de coordenadas e vista no mapa → verificação (repetidos, conflitos, rejeitados) → origem e licença → guardar.
+- **Coordenadas:** EPSG 3763, 4326, 4258, 25829, 32629, 27493 (Datum 73), 20790 e 20791 (Datum Lisboa), 5014, 5015, 5016 e 3857. Se o ficheiro não indicar o sistema, ou se as posições caírem fora de Portugal, a importação só avança depois de o utilizador confirmar no mapa.
+- **Precisão da conversão:** ≈ 3 m no Datum 73 e ≈ 5 m no Datum Lisboa (transformação por parâmetros, sem grelha). Os sistemas ETRS89 não perdem precisão.
+- **Guardado:** ficheiro original, formato, sistema, entidade, licença, data dos dados, versão, conjunto que substitui e impressão digital SHA-256.
+- **Onde fica:** só neste aparelho. Os dados de concessionárias podem ser reservados e a base central é lida por toda a equipa.
+- **Verificado:** ficheiros reais da Madeira (45 310 eixos) e do Alto Tâmega (26 445 eixos) em testes; extrato da Madeira importado na aplicação, sem rede. **Não há ficheiro real da Ascendi para testar.**

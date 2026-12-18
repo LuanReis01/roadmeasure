@@ -1227,3 +1227,16 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Medição.** Rotunda e meia rotunda não se concluem sobre imagem em branco.
 - **Cópias no aparelho.** As imagens em branco deixam de ser guardadas, e as já guardadas são pedidas de novo: sem isto, o mapa podia continuar branco durante dias depois de a DGT recuperar. Nas áreas sem rede contam como falhadas, e "tentar de novo" volta a pedi-las.
 - **Verificação.** 7 testes; com o serviço real: Lisboa avisa, Porto não, Satélite 2023 em Lisboa mostra a imagem (375×812, 768×1024, computador).
+
+### 5.45 Registo — eixos, PK e recalibração no terreno (2026-12-18, v0.27.0)
+
+- **Auditoria.** Já existiam o motor de referenciação linear, a RRN, os marcos OSM, as referências observadas e a sua sincronização. Faltavam: eixos sem PK, GeoPackage/DXF e sistemas de coordenadas na importação, proveniência e versões, identificação da estrada por GPS com dúvida, recalibração de conjuntos importados e histórico reversível. O motor não foi substituído.
+- **Fontes.** Nenhuma fonte oficial aberta tem PK ([INTEGRACOES](INTEGRACOES.md) §14).
+- **Estrada por GPS.** Distância, rumo, continuidade e tipo de via dão uma probabilidade a cada estrada; em caso de dúvida a aplicação pergunta. Os ramos contam como um só candidato.
+- **Estado do PK.** Original, estimado, recalibrado ou confirmado no terreno, com confiança. Uma fonte não oficial nunca dá confiança alta longe de um PK confirmado.
+- **Recalibração.** A correção faz-se ao longo do eixo e diminui até às referências vizinhas. Âmbitos: local, segmento e eixo. Uma confirmação incompatível (deformação acima de 8 %) fica guardada, sem efeito, a aguardar validação. Os dados importados nunca são alterados.
+- **Histórico.** Cada alteração cria um registo que não se edita nem apaga. Reverter anula a referência com motivo e os PK voltam ao cálculo anterior.
+- **Servidor.** Migração 0013 (só acrescenta). Sem ela, os PK confirmados sincronizam e só o histórico fica por enviar.
+- **Corrigido durante os testes no navegador.** Confirmar 5+550 na A25 apagava o marco OSM 6+000 e corrigia 7 km; agora mantém os marcos coerentes e corrige 978 m. Duas fontes na mesma estrada deixaram de mostrar marcas a discordar. A vista da importação deixou de ficar tapada pelo painel no telemóvel.
+- **Limites.** Os conjuntos importados não passam entre aparelhos. As estradas sem marcos OSM nem dados cedidos precisam de dois PK confirmados para terem PK entre eles. Equações de PK só se tratam se vierem nos dados (PK por troço ou valores M).
+- **Verificação.** 667 testes (1 ignorado); ecrãs em 375×812 (GPS, confirmar, desfazer, importar), 768×1024 (PK e histórico) e 1280×800 (importar e apagar com o servidor desligado). Posição GPS **simulada**: a validação em estrada está por fazer (V33 a V36).

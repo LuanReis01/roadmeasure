@@ -247,3 +247,13 @@ Valores estimados por cálculo (tamanho de linha + índice), **não medidos** �
 - `pg_dump` completo (esquema `rm` + `auth.users` quando permitido) agendado no GitHub Actions para um repositório privado, ou executado manualmente.
 - Exportação de projeto em GeoJSON + CSV a partir da app (sem depender do fornecedor).
 - O modelo usa só PostgreSQL/PostGIS padrão: restaura-se em qualquer servidor com `pg_restore`.
+
+## Calibrações de PK (migração 0013)
+
+`rm.pk_calibrations`: um registo por alteração (confirmação, correção, validação, reversão, reposição), ligado a `rm.pk_refs`. Só se acrescenta: um gatilho recusa alterar ou apagar, e a aplicação só chega lá por `rm.pk_calib_push` (repetir não duplica) e `rm.pk_calib_pull` (por ordem de chegada, `seq`).
+
+| Tipo de PK | Onde está |
+|---|---|
+| Original | Conjuntos importados, no aparelho (`datasets`, `axes`, `markers`, `files` em `roadmeasure-pk`). Nunca é alterado |
+| Confirmado no terreno | `refs` no aparelho, `rm.pk_refs` na base central |
+| Estimado e recalibrado | Não se guardam como dados: são calculados a partir dos dois anteriores. O histórico guarda o valor antes e depois, o troço, o método e as referências usadas |
