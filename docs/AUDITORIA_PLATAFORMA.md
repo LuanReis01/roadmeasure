@@ -1195,3 +1195,16 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
   - Tablet (768×1024): meia volta com 5 pontos → 71,42 m (esperado 71,45 m).
   - Versão compilada: rotunda guardada desenhada (círculo, pontos, 87,96 m) e detalhe com imagem, zoom e incerteza; registo de teste apagado.
 - **Por fazer — não concluída:** **validação com a ortofoto real** (impossível hoje por causa do certificado da DGT) e comparação com rotundas de dimensão conhecida (V28); 0011 aplicada pelo utilizador a 2026-12-17; falta confirmar por escrito com a DGT a licença do Ortos2021 para uso comercial.
+
+### 5.42 Registo — cartografia atualizada (2026-12-18, v0.25.0)
+
+- **Auditoria.** As ruas e nomes já vinham do OpenStreetMap (OpenFreeMap); a posição GPS já era a nativa do aparelho, em tempo real (`gpsStore`), e não foi alterada. Três causas para o mapa desatualizado:
+  1. o service worker servia durante 7 dias o índice guardado (`/planet`), que diz qual é a versão atual do mapa: só mudava na abertura seguinte a esse prazo;
+  2. o OpenFreeMap publica uma versão por semana, à terça, com a cópia do OSM da segunda-feira anterior: 8 a 15 dias de atraso;
+  3. o estilo dava prioridade aos nomes em inglês (`name_en`): "Lisbon".
+- **Correção.** Índice e estilo pedidos primeiro à rede (5 s de espera, depois o guardado). Com a aplicação aberta, verifica ao abrir, ao voltar a ter rede, ao voltar à aplicação e de 6 em 6 horas; a versão nova é aplicada sem recarregar. Nomes locais (`name:pt`, `name`).
+- **Alterações recentes.** Uma vez por dia o GitHub Actions atualiza por diffs o extrato de Portugal do Geofabrik (pyosmium), separa as vias alteradas depois da versão semanal (`scripts/osm-recente.mjs`) e publica `mapa/recentes.json`. A aplicação desenha-as por cima do mapa e guarda-as para uso sem rede.
+- **Sem rede.** Os mosaicos de uma versão nunca mudam: não se pedem de novo. Se a versão mudar e faltar rede, serve o mesmo mosaico da versão anterior.
+- **Medições e PK.** O mapa é só desenho. As medições pela estrada e os PK usam a Rede Rodoviária Nacional (`data/rrn.geojson`, IP, 15/04/2026: continua a ser a última publicada), que só muda com a aplicação. Um teste impede que esses módulos passem a depender do mapa.
+- **Interface.** Camadas → Atualização do mapa: data dos dados, alterações recentes, última verificação, "Verificar agora" e "Comunicar erro ao OpenStreetMap".
+- **Limites.** Uma rua que ninguém corrigiu no OSM continua errada. Nas vias com traçado alterado, o traçado antigo pode ver-se por baixo até à versão semanal seguinte; vias apagadas no OSM também só desaparecem nessa altura. As imagens aéreas (2021 e 2023) não mudam com isto.

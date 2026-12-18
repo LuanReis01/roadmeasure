@@ -126,6 +126,22 @@ Base própria no dispositivo (IndexedDB `roadmeasure-pk` v2, tabelas `refs` e `r
 - Fonte complementar possível de imagens, licenciadas imagem a imagem (normalmente CC BY 4.0). Em Portugal Continental a cobertura é pontual, e a ortofoto da DGT cobre o território todo a 25 cm.
 - **Não integrada na v0.24.0.** Para integrar, cada imagem teria de ser escolhida com a licença confirmada, e a sua resolução e data guardadas com a medição (os campos já existem em `route.imagem`).
 
+## 13. Atualização do OpenStreetMap (v0.25.0): opções avaliadas
+
+| Opção | Conclusão |
+|---|---|
+| OpenFreeMap | **Em uso.** Gratuito, sem chave nem limite declarado; sem garantia de serviço. Versão semanal |
+| Geofabrik (extrato de Portugal e diffs diários) | **Em uso**, no GitHub Actions: um extrato completo na primeira vez (cerca de 430 MB), depois só diffs. O telemóvel nunca o contacta |
+| Overpass API | **Não usada em funcionamento.** Servidores partilhados, com quotas e falhas (502 e 406 nos testes de 17 e 18/12/2026) |
+| Diffs por minuto do planet.osm.org | Desnecessários: o diff diário de Portugal chega e é muito mais leve |
+| osm2pgsql / imposm + PostGIS | Adequados com servidor próprio. No Supabase gratuito não cabem (500 MB de base) |
+| Nominatim | O servidor público continua só para a pesquisa (1 pedido/s). Instância própria exige servidor |
+| Alojamento próprio do mapa (Planetiler + PMTiles) | É o plano B se o OpenFreeMap falhar ou o uso crescer muito. Precisa de alojamento para um ficheiro grande (o R2 exige cartão), por isso não foi ativado |
+
+- O ficheiro `mapa/recentes.json` é derivado do OSM: **ODbL**, atribuição no mapa.
+- O GitHub desativa tarefas agendadas após 60 dias sem atividade no repositório. Reativam-se em Actions. O mapa semanal não depende delas.
+- Endereço alternativo do ficheiro: variável de compilação `VITE_MAP_DATA_URL`.
+
 ## 7. Google Maps Platform
 
 - **Não implementada nesta fase**, por três razões: (a) sem chave de API para testar; (b) os Termos proíbem cache/offline e criação de conteúdo derivado (digitalizar sobre as imagens), o que entra em conflito com medir sobre a imagem; (c) os ortofotomapas DGT são abertos e de melhor resolução em Portugal Continental.

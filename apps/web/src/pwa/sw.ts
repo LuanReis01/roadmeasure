@@ -3,7 +3,7 @@
  * Service worker do RoadMeasure (compilado à parte para dist/sw.js pelo plugin em vite.config.ts,
  * que injeta a lista de ficheiros e as versões). Regras em swLogic.ts.
  */
-import { AREAS_CACHE, CACHED_AT_HEADER, TILE_LIMITS, cacheName, needsRefresh, obsoleteCaches, overLimit, routeOf, type Route } from './swLogic';
+import { AREAS_CACHE, CACHED_AT_HEADER, INDEX_TIMEOUT_MS, TILE_LIMITS, cacheName, isMapIndex, mapTile, needsRefresh, obsoleteCaches, overLimit, routeOf, type Route } from './swLogic';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __PRECACHE__: string[];
@@ -88,6 +88,29 @@ async function tile(route: Exclude<Route, 'app' | 'data' | 'network'>, e: FetchE
     }
     return res;
   };
+  if (route === 'tiles-mapa') {
+    const url = e.request.url;
+    if (isMapIndex(url)) {
+      const net = update();
+      if (!hit) return net;
+      e.waitUntil(net.catch(() => undefined));
+      const late = new Promise<Response>((ok) => setTimeout(() => ok(hit), INDEX_TIMEOUT_MS));
+      return Promise.race([net.then((r) => (r.ok ? r : hit)).catch(() => hit), late]);
+    }
+    const t = mapTile(url);
+    if (t) {
+      if (hit) return hit;
+      try {
+        return await update();
+      } catch (err) {
+        // sem rede logo a seguir a uma versão nova: o mesmo mosaico da versão anterior, se foi visto
+        const old = [...(await cache.keys())].reverse().find((k) => mapTile(k.url)?.key === t.key);
+        const res = old && (await cache.match(old, { ignoreVary: true }));
+        if (res) return res;
+        throw err;
+      }
+    }
+  }
   if (hit) {
     // guardado: serve já; se for antigo e houver rede, atualiza em segundo plano
     if (needsRefresh(at, Date.now(), limits) && navigator.onLine) e.waitUntil(update().catch(() => undefined));

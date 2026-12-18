@@ -19,6 +19,7 @@ import { useMeasureStore } from '../features/measure/measureStore';
 import { useRefUi } from '../features/pk/refUiStore';
 import { OTHER_SURVEYS_CLICKABLE, addOtherSurveysLayers, setOtherSurveysData } from './otherSurveysLayer';
 import { useOtherSurveys } from '../features/surveys/otherSurveys';
+import { addRecentLayers, preferLocalNames, setRecentVisible, useCartoStore, watchCartography } from './cartography';
 
 /** Portugal Continental */
 export const PORTUGAL_BOUNDS: [number, number, number, number] = [-9.6, 36.9, -6.1, 42.2];
@@ -55,7 +56,7 @@ function applyBaseMode(map: MlMap, mode: BaseMode, imagery: ImageryId) {
   const original = baseOriginal.get(map);
   if (!original) return;
   for (const layer of map.getStyle().layers) {
-    if (layer.id.startsWith('rrn-')) continue;
+    if (layer.id.startsWith('rrn-') || layer.id.startsWith('osm-recente-')) continue;
     if (layer.id.startsWith('imagery-')) {
       const on = mode !== 'map' && layer.id === imageryLayerId(imagery);
       map.setLayoutProperty(layer.id, 'visibility', on ? 'visible' : 'none');
@@ -142,6 +143,8 @@ export default function MapView() {
           firstVector,
         );
       }
+      preferLocalNames(m);
+      addRecentLayers(m, layers.find((l) => l.id.startsWith('highway-name'))?.id);
       setRrnStatus('loading');
       addRrnLayers(m, layers.find((l) => l.id.startsWith('highway-name'))?.id);
       const s = useMapStore.getState();
@@ -318,6 +321,16 @@ export default function MapView() {
   useEffect(() => {
     if (map && styleReady) setRrnVisible(map, showRrn);
   }, [map, styleReady, showRrn]);
+
+  // ruas e nomes: versão nova do mapa aplicada com a aplicação aberta
+  useEffect(() => {
+    if (map && styleReady) return watchCartography(map);
+  }, [map, styleReady]);
+  const showRecent = useCartoStore((s) => s.showRecent);
+  useEffect(() => {
+    // só na vista de satélite (imagem sem nomes) ficam escondidas
+    if (map && styleReady) setRecentVisible(map, showRecent && baseMode !== 'satellite');
+  }, [map, styleReady, showRecent, baseMode]);
 
   const imageryDown = useMapStore((s) => s.imageryDown);
   const baseModeNow = useMapStore((s) => s.baseMode);

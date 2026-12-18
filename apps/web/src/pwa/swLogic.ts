@@ -7,7 +7,9 @@
  *    muda quando o ficheiro muda;
  *  - mapa (OpenFreeMap) e imagem (DGT): guarda os mosaicos que o utilizador VIU, com limite de número
  *    e sem descarregamento em massa — os servidores públicos não são usados como serviço ilimitado.
- *    Um mosaico guardado só é pedido de novo depois de 7 dias;
+ *    A imagem guardada só é pedida de novo depois de 7 dias. No mapa, o índice (que diz qual é a
+ *    versão atual) é sempre pedido primeiro à rede; os mosaicos de uma versão nunca mudam, por isso
+ *    não se pedem de novo. Sem rede serve a última versão guardada de cada mosaico;
  *  - áreas guardadas (E12/D5): imagem DGT descarregada por decisão do utilizador, numa cache própria
  *    ("roadmeasure-areas") consultada primeiro; os pedidos da própria descarga (marca #rm-area)
  *    passam direto para não entrarem no mapa visto;
@@ -18,6 +20,17 @@ export type Route = 'app' | 'data' | 'tiles-mapa' | 'tiles-imagem' | 'network';
 
 export const MAP_HOSTS = ['tiles.openfreemap.org'];
 export const IMAGERY_HOSTS = ['cartografia.dgterritorio.gov.pt', 'ortos.dgterritorio.gov.pt'];
+
+/** Mosaico do mapa: versão publicada e posição z/x/y. Null para o índice, estilo, letras e símbolos. */
+export function mapTile(url: string): { version: string; key: string } | null {
+  const m = /^https:\/\/tiles\.openfreemap\.org\/planet\/([^/]+)\/(\d+\/\d+\/\d+)\.pbf$/.exec(url);
+  return m ? { version: m[1], key: m[2] } : null;
+}
+
+/** Índice de versões e estilo: têm de vir da rede, senão o mapa fica parado numa versão antiga. */
+export const isMapIndex = (url: string) => /^https:\/\/tiles\.openfreemap\.org\/(planet|styles\/[^/]+)$/.test(url.split('?')[0]);
+/** Com rede muito fraca não se espera mais do que isto pelo índice (usa-se o guardado). */
+export const INDEX_TIMEOUT_MS = 5000;
 
 export interface TileLimits {
   maxEntries: number;

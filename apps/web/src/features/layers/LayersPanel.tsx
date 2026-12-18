@@ -6,6 +6,7 @@ import OfflinePanel from '../../pwa/OfflinePanel';
 import ElementLayersControl from '../elements/ElementLayersControl';
 import OtherSurveysControl from '../surveys/OtherSurveysControl';
 import TechDetails from '../tech/TechDetails';
+import CartographyInfo from './CartographyInfo';
 import OfflineAreasPanel from '../offline/OfflineAreasPanel';
 
 const STATUS: Record<string, string> = { idle: '', loading: 'a carregar…', ready: '', error: 'erro ao carregar' };
@@ -72,6 +73,8 @@ export default function LayersPanel() {
           </ul>
         )}
       </div>
+
+      <CartographyInfo />
 
       <ElementLayersControl />
 

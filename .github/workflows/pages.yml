@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '40 4 * * *' # todos os dias: ruas alteradas no OpenStreetMap (scripts/atualizar-osm.sh)
 
 permissions:
   contents: read
@@ -19,7 +21,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Vias de Portugal alteradas no OSM depois da versão semanal do mapa. Se falhar, a aplicação é
+  # publicada na mesma, com o último ficheiro que estava no site.
+  mapa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - id: dia
+        run: echo "d=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: osm-cache
+          key: osm-pt-${{ steps.dia.outputs.d }}
+          restore-keys: osm-pt-
+      - name: Ferramentas livres (osmium-tool, pyosmium)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+          pip install --quiet --break-system-packages osmium
+      - run: bash scripts/atualizar-osm.sh osm-cache saida/recentes.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapa-recente
+          path: saida/recentes.json
+          retention-days: 3
+
   build:
+    needs: mapa
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,18 +73,32 @@ jobs:
       - name: Compilar
         run: npm run build
         env:
-          RM_BASE_PATH: /${{ github.event.repository.name }}/
+          RM_BASE_PATH: /${{ github.event.repository.name || 'roadmeasure' }}/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           # opcional: endereço preferido (ex.: endereço próprio). Com ele, este site mostra o aviso
           # "endereço novo" e o QR de partilha aponta para lá. Ver docs/ACESSO.md.
           VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: mapa-recente
+          path: mapa-recente
+      - name: Juntar as alterações recentes do mapa
+        run: |
+          mkdir -p apps/web/dist/mapa
+          if [ -s mapa-recente/recentes.json ]; then cp mapa-recente/recentes.json apps/web/dist/mapa/
+          else
+            echo "::warning::sem dados novos do mapa: mantém-se o ficheiro publicado"
+            curl -fsS "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name || 'roadmeasure' }}/mapa/recentes.json" -o apps/web/dist/mapa/recentes.json || rm -f apps/web/dist/mapa/recentes.json
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
