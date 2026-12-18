@@ -164,7 +164,12 @@ export function updateRoads(features, ways) {
             const dir = Math.atan2((q[1] - r[1]) * KY, (q[0] - r[0]) * kx(q[1]));
             if (all.nearest(pts[k].p, 10, (w) => !isLink(w) && !w.keys.has(key), dir)) there++;
           }
-          if (there / (j - i + 1) < 0.3) runs.push({ fi, pi, key, ref: f.properties.ref, i: Math.max(0, i - 1), j: Math.min(d.length - 1, j + 1), max, startsOn: i > 0, endsOn: j < d.length - 1, pts });
+          // o corte recua até ao ponto em que a linha da IP toca na estrada atual
+          let a = Math.max(0, i - 1);
+          let b = Math.min(d.length - 1, j + 1);
+          while (a > 0 && d[a - 1] < d[a]) a--;
+          while (b < d.length - 1 && d[b + 1] < d[b]) b++;
+          if (there / (j - i + 1) < 0.3) runs.push({ fi, pi, key, ref: f.properties.ref, i: a, j: b, max, startsOn: i > 0, endsOn: j < d.length - 1, pts });
         }
         i = j + 1;
       }
@@ -196,7 +201,8 @@ export function updateRoads(features, ways) {
   const usedLinks = new Set();
   const isCut = (fi, pi, k) => (cut.get(fi + ',' + pi) ?? []).some(([a, b]) => k > a && k <= b);
 
-  for (const g of groups) {
+  // duas voltas: a 1.ª decide que troços são antigos; a 2.ª desenha os novos já sem nenhum dos antigos no caminho
+  const step = (g, draw) => {
     const { key, ref } = g[0];
     const pad = 0.012;
     const gp = g.flatMap((r) => r.pts.slice(r.i, r.j + 1).map((q) => q.p));
@@ -234,7 +240,13 @@ export function updateRoads(features, ways) {
     /** Partes de uma via OSM que a rede em vigor ainda não tem. */
     const uncovered = (w, idx, off) => {
       const pts = densify(w.coords);
-      const free = pts.map(({ p }) => !idx.some((x) => x.nearest(p, off)) && !!old.nearest(p, GROW + reach));
+      const free = pts.map(({ p }, k) => {
+        const a = pts[Math.max(0, k - 1)].p;
+        const b = pts[Math.min(pts.length - 1, k + 1)].p;
+        // só conta como já existente uma linha no mesmo rumo (e não uma que apenas cruza ou acaba ali)
+        const dir = Math.atan2((b[1] - a[1]) * KY, (b[0] - a[0]) * kx(p[1]));
+        return !idx.some((x) => x.nearest(p, off, null, dir)) && !!old.nearest(p, GROW + reach);
+      });
       const out = [];
       for (let i = 0; i < free.length; ) {
         if (!free[i]) {
@@ -273,15 +285,18 @@ export function updateRoads(features, ways) {
     const newLen = chosen.reduce((s, c) => s + lengthOf(c.coords), 0);
     const mid = round(g[0].pts[(g[0].i + g[0].j) >> 1].p);
     const entry = { ref, mid, afastamento: Math.round(Math.max(...g.map((r) => r.max))), antigo: Math.round(oldLen), novo: Math.round(newLen), vias: [...new Set(chosen.map((s) => s.w.id))] };
-    if (!ok || newLen < oldLen * 0.4) {
-      report.recusados.push(entry);
-      continue;
+    if (!draw) {
+      if (!ok || newLen < oldLen * 0.4) {
+        report.recusados.push(entry);
+        return false;
+      }
+      for (const r of g) {
+        const k = r.fi + ',' + r.pi;
+        cut.set(k, [...(cut.get(k) ?? []), [r.i, r.j]]);
+      }
+      return true;
     }
     report.aceites.push(entry);
-    for (const r of g) {
-      const k = r.fi + ',' + r.pi;
-      cut.set(k, [...(cut.get(k) ?? []), [r.i, r.j]]);
-    }
     // pontas encostadas à estrada em vigor, para a medição pela estrada não ter falhas
     const snap = (s) => {
       const c = s.coords;
@@ -308,7 +323,9 @@ export function updateRoads(features, ways) {
       }
     for (const s of links)
       added.push({ type: 'Feature', properties: { ref: 'Acessos', cat: 'Ramos de Ligação', cls: 'RAMO', distrito: base.distrito, gestao: null, estado: 'Construído', n_vias: s.w.tags.lanes ?? null, sit: 'osm', osmRef: s.w.tags.ref ?? '', osmId: s.w.id }, geometry: { type: 'LineString', coordinates: snap(s) } });
-  }
+  };
+  const accepted = groups.filter((g) => step(g, false));
+  for (const g of accepted) step(g, true);
 
   // 5) separar os troços antigos sem os apagar
   const out = [];

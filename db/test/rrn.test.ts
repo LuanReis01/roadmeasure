@@ -1,9 +1,10 @@
 /**
- * Importação da RRN real (apps/web/public/data/rrn.geojson, IP, CC-BY 4.0) para a base central:
+ * Importação da RRN real (scripts/dados/rrn-original.geojson.gz, IP, CC-BY 4.0) para a base central:
  * todas as estradas e troços entram, e o comprimento total no PostGIS coincide com o do motor
  * do RoadMeasure. Repetir a importação não duplica nada.
  */
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { polylineLength, type LonLat } from '../../packages/geo/src';
@@ -12,7 +13,7 @@ import { rrnToSql, splitParts } from '../../scripts/rrn-to-sql.mjs';
 import { asAdmin, asUser, createDb, createUser } from './pg';
 
 type Fc = { features: { properties: { ref?: string }; geometry: { type: string; coordinates: LonLat[][] } }[] };
-const fc: Fc = JSON.parse(readFileSync('apps/web/public/data/rrn.geojson', 'utf8'));
+const fc: Fc = JSON.parse(gunzipSync(readFileSync('scripts/dados/rrn-original.geojson.gz')).toString('utf8'));
 let db: PGlite;
 let gen: { sql: string; roads: number; axes: number };
 let parts: string[];

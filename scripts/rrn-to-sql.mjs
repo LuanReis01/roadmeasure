@@ -4,7 +4,7 @@
  * base central: rm.roads + rm.road_axes. NÃO contém PK (a geometria da RRN não tem PK oficiais).
  *
  *   node scripts/rrn-to-sql.mjs [entrada.geojson] [pasta-de-saida]
- *   (por omissão: apps/web/public/data/rrn.geojson → db/seed/out/rrn-001.sql, rrn-002.sql, …)
+ *   (por omissão: scripts/dados/rrn-original.geojson.gz → db/seed/out/rrn-001.sql, rrn-002.sql, …)
  *   Cada parte tem ≤ ~1 MB (cabe no editor SQL do Supabase), é uma transação própria e pode ser
  *   repetida; correr por ordem (a 1.ª cria as estradas).
  *
@@ -15,6 +15,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 export const FONTE = 'IP — Rede Rodoviária Nacional';
 export const LICENCA = 'CC-BY 4.0 © Infraestruturas de Portugal, S.A.';
@@ -34,7 +35,7 @@ export function rrnToSql(fc, batch = 50) {
   fc.features.forEach((f, i) => {
     const p = f.properties ?? {};
     const code = String(p.ref ?? '').trim();
-    if (!code || !f.geometry) return;
+    if (!code || !f.geometry || p.sit === 'osm') return; // só linhas da IP
     const g = f.geometry.type === 'LineString' ? { type: 'MultiLineString', coordinates: [f.geometry.coordinates] } : f.geometry;
     if (g.type !== 'MultiLineString') return;
     const r = roads.get(code);
@@ -89,9 +90,10 @@ export function splitParts(r, maxBytes = 1_000_000) {
 
 // execução direta
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/rrn-to-sql.mjs')) {
-  const input = process.argv[2] ?? 'apps/web/public/data/rrn.geojson';
+  const input = process.argv[2] ?? 'scripts/dados/rrn-original.geojson.gz';
   const outDir = process.argv[3] ?? 'db/seed/out';
-  const r = rrnToSql(JSON.parse(readFileSync(input, 'utf8')));
+  const raw = readFileSync(input);
+  const r = rrnToSql(JSON.parse((input.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8')));
   const parts = splitParts(r);
   mkdirSync(outDir, { recursive: true });
   parts.forEach((p, i) => writeFileSync(join(outDir, `rrn-${String(i + 1).padStart(3, '0')}.sql`), p));
