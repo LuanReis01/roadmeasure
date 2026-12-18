@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import MapView from './map/MapView';
 import SearchBox from './features/search/SearchBox';
 import LayersPanel from './features/layers/LayersPanel';
@@ -28,6 +28,9 @@ import NotificationBell, { NotificationToast } from './features/notify/Notificat
 import { useNotifyStore } from './features/notify/notifyStore';
 import ProjectMenu from './features/sync/ProjectMenu';
 import { APP_VERSION } from './features/report/ReportPanel';
+import { useProdUi } from './features/producao/prodUi';
+
+const ProductionScreen = lazy(() => import('./features/producao/ProductionScreen'));
 
 type Tab = 'camadas' | 'pk' | 'medicoes' | 'inventario' | 'fotos';
 const TAB_LABEL: Record<Tab, string> = { camadas: 'Camadas', pk: 'PK', medicoes: 'Medições', inventario: 'Inventário', fotos: 'Fotos' };
@@ -36,6 +39,7 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [tab, setTab] = useState<Tab>('camadas');
   const [shareOpen, setShareOpen] = useState(false);
+  const prodOpen = useProdUi((s) => s.open);
   const [installOpen, setInstallOpen] = useState(false);
   const selectedMeasure = useMeasureStore((s) => s.selectedId);
   const selectedRef = useRefUi((s) => s.selectedRefId);
@@ -110,7 +114,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.31.0 · inventário e relatórios</span>
+          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.32.0 · inventário e produção</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
@@ -177,6 +181,11 @@ export default function App() {
       </div>
 
       <StatusBar />
+      {prodOpen && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 text-sm text-slate-300">A abrir a produção…</div>}>
+          <ProductionScreen />
+        </Suspense>
+      )}
       {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
       {installOpen && <InstallDialog onClose={() => setInstallOpen(false)} />}
     </div>

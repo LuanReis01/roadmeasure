@@ -311,4 +311,10 @@ export function startSync() {
   measureDb.outbox.hook('creating', soon);
   pkDb.refs.hook('creating', soon);
   pkDb.refs.hook('updating', soon);
+  // produção: só quando há algo novo para enviar (gravar a resposta do servidor não conta)
+  measureDb.prodDocs.hook('creating', (_k, d) => void (d.opId && soon()));
+  measureDb.prodDocs.hook('updating', (m) => {
+    const c = m as { opId?: unknown; pendingSubmit?: unknown };
+    if (c.opId || c.pendingSubmit) soon();
+  });
 }

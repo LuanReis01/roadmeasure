@@ -1,0 +1,106 @@
+# Produção de sinalização horizontal (v0.32.0)
+
+Catálogo de marcações, folhas de medições, diários de produção, validação e painel. Abre-se no botão **Pintura**, à direita do mapa.
+
+> Estado (2026-12-18): funciona no aparelho, com e sem rede. Enviar, submeter e validar precisam da **migração 0015** na base central (GUIA_TESTES §0.14). Os 87 elementos do catálogo **ainda não têm desenho técnico**: aparecem como "imagem pendente".
+
+## 1. O que se reutilizou
+
+Não havia nada de produção antes desta fase. Foram aproveitados: projetos e membros (empreitada = projeto), contas e papéis, sincronização, fotografias, gerador de PDF, gerador de Excel e base local. A tabela antiga `rm.sign_catalog` está vazia, só aceita unidades e campos diferentes destes, e não foi usada nem alterada.
+
+## 2. Arquitetura
+
+Código em `apps/web/src/features/producao/`, carregado só quando se abre o ecrã (fica disponível sem rede depois da primeira visita).
+
+| Ficheiro | Papel |
+|---|---|
+| `model.ts` | Tipos e regras puras: área, totais, estados, duplicações, horas |
+| `catalogSeed.ts` | Catálogo inicial com os fatores da empresa |
+| `catalogRepo.ts`, `docRepo.ts` | Dados no aparelho, histórico local, conflitos |
+| `prodSync.ts`, `actions.ts` | Envio e receção; decisões que só o servidor toma |
+| `prodExport.ts`, `exportFiles.ts` | PDF e Excel |
+| `prodStats.ts`, `Dashboard.tsx` | Painel |
+| `ProductionScreen.tsx`, `DocEditor.tsx`, `DocParts.tsx`, `DiarySections.tsx`, `MeasurePicker.tsx`, `LinesTable.tsx`, `CatalogTab.tsx`, `SettingsTab.tsx`, `ui.tsx` | Ecrãs |
+
+## 3. Cálculo
+
+**Área efetiva = fator do catálogo × quantidade.** Nada é calculado a partir da largura, do traço/espaço ou da geometria: esses campos são só informativos.
+
+- Cada medição guarda uma cópia do elemento (código, fator, unidade, versão e imagem). Mudar o catálogo não muda medições feitas.
+- Um elemento sem fator confirmado pode ser registado, mas não entra nas somas e impede a submissão. O servidor também o recusa.
+- O servidor confirma que o fator da medição é o da versão indicada do catálogo.
+
+## 4. Folhas, diários e duplicações
+
+- Uma medição pertence a **um só** registo e tem um identificador único na base de dados.
+- **Modo A:** medir diretamente no diário. **Modo B:** fazer uma folha e associá-la a um ou mais diários. Associar é uma ligação; não copia medições.
+- No painel, cada medição conta uma vez, na data do registo onde foi escrita.
+- Se a produção direta tiver medições iguais às da folha associada, o diário avisa. Não apaga nada.
+- Os números oficiais (FM-0001, DP-0001) são dados pela base central. Pode indicar-se um número próprio.
+
+## 5. Permissões (verificadas no servidor)
+
+Os papéis do projeto (dono, editor, leitor) continuam iguais. A cada pessoa o dono atribui **funções** por empreitada:
+
+| Ação | Quem pode |
+|---|---|
+| Ver | Membros da empreitada |
+| Criar e alterar rascunhos | Dono e editores |
+| Submeter | Autor, chefe de equipa, encarregado, administrativo ou responsável de obra |
+| Validar, devolver, rejeitar | Só quem tem a função do passo pendente |
+| Corrigir um registo submetido (com motivo) | Administrativo, responsável de obra, direção de produção, ou quem decide o passo |
+| Cancelar depois de submetido, abrir revisão | Responsável de obra ou direção de produção |
+| Definições, passos e funções | Dono |
+| Catálogo e imagens | Gestores do catálogo (permissão à parte) |
+
+O primeiro gestor do catálogo é definido no SQL Editor: `select rm.set_catalog_manager('e-mail');`.
+
+## 6. Validação
+
+Passos por omissão: encarregado → responsável de obra → direção de produção. A fiscalização é opcional. Cada empreitada escolhe os seus; um registo já submetido mantém os que tinha.
+
+Estados: Rascunho, Submetido, Em validação, Devolvido para correção, Validado, Aprovado, Rejeitado, Cancelado.
+
+- Cada passagem regista pessoa, função, data, estados, observações e motivo. Este histórico só aceita acrescentos.
+- Corrigir um registo já submetido volta ao primeiro passo.
+- Aprovar bloqueia e guarda uma cópia completa, incluindo as folhas associadas. Alterar depois exige abrir uma **revisão**, com motivo; a cópia aprovada fica.
+- Um diário só é aprovado depois de as folhas associadas estarem aprovadas.
+- Sem rede, submeter é um pedido por enviar. Nunca aparece como submetido nem aprovado antes de o servidor confirmar.
+
+## 7. Imagens
+
+- Ficam guardadas na base e no aparelho, com o original (SVG ou PNG) e uma versão PNG. Não há ligações externas.
+- Uma imagem nunca é substituída por cima: entra uma nova e as medições antigas mantêm a sua.
+- Quem carrega indica se é desenho oficial ou da empresa, e de onde vem.
+- SVG com programas ou ligações externas são recusados.
+- A mesma imagem aparece na escolha, na memória de cálculo, no PDF e no Excel, com as proporções originais.
+
+## 8. Sem rede e conflitos
+
+Tudo grava primeiro no aparelho. O registo mostra sempre se está por enviar. Repetir um envio não duplica. Se duas pessoas alterarem o mesmo registo, aparecem as duas versões para escolher; a outra fica no histórico.
+
+## 9. Exportações
+
+- **PDF:** identificação, medições com imagem, subtotais e totais, equipa, meios, materiais, qualidade, segurança, fotografias e validações. Diz em cima se não está aprovado.
+- **Excel:** folhas Identificação ou Diário, Medições, Resumo e Validações. Área e somas são fórmulas; as imagens estão incorporadas.
+- **Painel:** Excel com todas as medições filtradas.
+
+## 10. Base de dados
+
+Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destrutiva: só cria tabelas e funções novas. Tabelas: `paint_catalog`, `paint_catalog_versions`, `paint_images`, `catalog_managers`, `prod_settings`, `prod_functions`, `prod_docs`, `prod_lines`, `prod_links`, `prod_revisions`, `prod_events`, `prod_approvals`. Nenhuma tem acesso direto; tudo passa pelas funções.
+
+## 11. Testes
+
+- 16 testes com a base de dados real em memória (catálogo, cálculo, permissões, passos, revisões, duplicações).
+- 9 testes de sincronização (sem rede, resposta perdida, conflito, sem a 0015).
+- 11 do catálogo e cálculo, 7 das exportações, 5 do painel.
+- Ecrãs vistos em 375×812, 812×375, 768×1024 e computador. Um Excel gerado foi aberto no Microsoft Excel: fórmulas recalculadas e imagens presentes.
+
+## 12. Limitações
+
+- **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41).
+- Faltam os desenhos técnicos dos 87 elementos e os códigos RST das linhas tracejadas. Não foram inventados.
+- As validações exigem rede.
+- Os avisos (sino e push) não incluem ainda a produção: quem valida vê "à espera da sua validação" ao abrir o ecrã.
+- Uma fotografia de um colega só entra no PDF depois de chegar a este aparelho; caso contrário, o PDF diz que não está disponível.
+- Se uma folha aprovada for revista, o total visível do diário passa a seguir a folha nova. A cópia aprovada do diário mantém os valores antigos.

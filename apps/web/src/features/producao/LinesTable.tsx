@@ -1,0 +1,91 @@
+/** Memória de cálculo: cada medição com a imagem, o fator × quantidade e a área; subtotais por grupo. */
+import { useState } from 'react';
+import { TYPE_LABEL, byGroup, fmt, fmtFactor, lineArea, lineName, parseQty, totals, type CatalogItem, type MarkType, type ProdLine } from './model';
+import { Field, MarkImage, btn, btnDanger } from './ui';
+
+export interface LineActions {
+  update: (id: string, p: Partial<Pick<ProdLine, 'qty' | 'zone' | 'notes'>>) => void;
+  remove: (id: string) => void;
+  refresh: (id: string, c: CatalogItem) => void;
+  photo: (id: string) => void;
+}
+
+export default function LinesTable({ lines, actions, catalog, photos }: { lines: ProdLine[]; actions?: LineActions; catalog?: Map<string, CatalogItem>; photos?: Map<string, number> }) {
+  const [sel, setSel] = useState<string | null>(null);
+  return (
+    <div className="space-y-4">
+      {(['spray', 'manual'] as MarkType[]).map((type) => {
+        const ls = lines.filter((l) => l.type === type);
+        if (!ls.length) return null;
+        return (
+          <div key={type}>
+            <h4 className="mb-1 flex justify-between text-sm font-semibold">
+              <span>Marcação {TYPE_LABEL[type]}</span>
+              <span>{fmt(totals(ls).total)} m²</span>
+            </h4>
+            {byGroup(ls).map((g) => (
+              <div key={g.group} className="mb-2 overflow-hidden rounded-lg border border-slate-800">
+                <div className="flex justify-between bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-300">
+                  <span>{g.group}</span>
+                  <span>{fmt(g.area)} m²</span>
+                </div>
+                {g.lines.map((l) => (
+                  <div key={l.id} className="border-t border-slate-800 first:border-t-0">
+                    <button disabled={!actions} onClick={() => setSel(sel === l.id ? null : l.id)} aria-expanded={actions ? sel === l.id : undefined} className="flex w-full items-center gap-2 px-2 py-1.5 text-left">
+                      <MarkImage hash={l.imageHash} alt={lineName(l)} className="h-11 w-14" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm leading-tight">{lineName(l)}</span>
+                        <span className="block text-xs text-slate-400">
+                          {l.code && `${l.code} · `}{fmtFactor(l.factor)} × {fmt(l.qty, 0)} {l.unit}
+                          {l.zone && ` · ${l.zone}`}
+                          {photos?.get(l.id) ? ` · ${photos.get(l.id)} foto(s)` : ''}
+                        </span>
+                      </span>
+                      <span className={`shrink-0 text-right text-sm font-semibold ${l.factor === null ? 'text-amber-300' : ''}`}>{l.factor === null ? 'fator por confirmar' : `${fmt(lineArea(l))} m²`}</span>
+                    </button>
+                    {actions && sel === l.id && <EditLine l={l} a={actions} newer={newer(l, catalog)} />}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const newer = (l: ProdLine, c?: Map<string, CatalogItem>) => {
+  const x = c?.get(l.elementId);
+  return x && x.version > l.catalogVersion ? x : undefined;
+};
+
+function EditLine({ l, a, newer: c }: { l: ProdLine; a: LineActions; newer?: CatalogItem }) {
+  const [bad, setBad] = useState(false);
+  return (
+    <div className="space-y-2 bg-slate-800/40 p-2">
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={`Quantidade (${l.unit})`} inputMode="decimal" value={String(l.qty).replace('.', ',')} onSave={(t) => {
+          const q = parseQty(t);
+          const ok = q !== null && (l.unit !== 'un' || Number.isInteger(q));
+          setBad(!ok);
+          if (ok) a.update(l.id, { qty: q });
+        }} />
+        <Field label="Local / zona" value={l.zone} onSave={(zone) => a.update(l.id, { zone })} />
+      </div>
+      {bad && <p className="text-xs text-amber-300">Quantidade inválida: não foi gravada.</p>}
+      <Field label="Observações" value={l.notes} onSave={(notes) => a.update(l.id, { notes })} />
+      <p className="text-[11px] text-slate-500">Catálogo v{l.catalogVersion} · registada por {l.by}</p>
+      {c && (
+        <p className="text-xs text-amber-200">
+          O catálogo tem uma versão mais recente (v{c.version}, fator {fmtFactor(c.factor)}). Esta medição mantém a v{l.catalogVersion}.{' '}
+          <button className="underline" onClick={() => a.refresh(l.id, c)}>Passar para a v{c.version}</button>
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button className={`${btn} flex-1`} onClick={() => a.photo(l.id)}>Fotografar</button>
+        <button className={`${btnDanger} flex-1`} onClick={() => a.remove(l.id)}>Retirar</button>
+      </div>
+    </div>
+  );
+}

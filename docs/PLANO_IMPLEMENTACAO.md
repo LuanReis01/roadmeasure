@@ -329,3 +329,16 @@ Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.48 e [INTEGRACOES](
 ## 22. Registo — Traçados atualizados das estradas → v0.31.0 (2026-12-18)
 
 Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.49 e [INTEGRACOES](INTEGRACOES.md) §5.1.
+
+## 23. Registo — Produção de sinalização horizontal → v0.32.0 (2026-12-18)
+
+| Etapa | Estado |
+|---|---|
+| 2.1 Catálogo | Publicado. Faltam os desenhos técnicos (87) e os códigos das tracejadas |
+| 2.2 Folha de medições | Publicada |
+| 2.3 Diário de produção | Publicado |
+| 2.4 Validação e revisões | Publicada. Só funciona depois da 0015; falta a prova com contas reais |
+| 2.5 Painel | Publicado |
+| 2.6 PDF e Excel | Publicados |
+
+Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md) e [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.50.

@@ -4,6 +4,7 @@
  *    ortofoto, contar, percurso GPS);
  *  - GPS: mostrar/centrar a minha localização;
  *  - PK: registar a referência PK observada;
+ *  - Pintura: folhas de medições e diários de produção;
  *  - aproximar/afastar e repor o norte (só aparece com o mapa rodado ou inclinado).
  * Botões grandes (≥ 44 px) em ecrãs táteis; o menu fecha ao escolher ou ao tocar fora.
  */
@@ -16,6 +17,7 @@ import { useRefUi } from '../features/pk/refUiStore';
 import { openConfirmHere } from '../features/pk/confirmStore';
 import { GpsButton } from '../features/gps/GpsControl';
 import { useGpsStore } from '../features/gps/gpsStore';
+import { useProdUi } from '../features/producao/prodUi';
 
 const BTN =
   'flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:h-12 pointer-coarse:w-12';
@@ -114,7 +116,7 @@ export default function MapRail() {
   ];
 
   return (
-    <div ref={root} className="absolute right-2 top-2 z-30 flex flex-col items-end gap-2">
+    <div ref={root} className="absolute right-2 top-2 z-30 flex flex-col items-end gap-2 [@media(max-height:430px)]:flex-row-reverse [@media(max-height:430px)]:items-start">
       <div className={GROUP}>
         <button
           className={`${BTN} ${menu ? 'bg-rose-600 text-white hover:bg-rose-500' : busy ? 'text-rose-300' : 'text-slate-200'}`}
@@ -140,6 +142,10 @@ export default function MapRail() {
             ◆
           </span>
           <span className="text-[9px] font-semibold leading-none">PK</span>
+        </button>
+        <button className={`${BTN} text-amber-200`} onClick={() => useProdUi.getState().show()} aria-label="Produção: folhas e diários" title="Folhas de medições e diários de produção">
+          <Icon d="M6 3h9l4 4v14H6z M9 11h7 M9 15h7 M9 7h3" />
+          <span className="text-[9px] font-semibold leading-none">Pintura</span>
         </button>
       </div>
 

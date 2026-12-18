@@ -261,3 +261,12 @@ Valores estimados por cálculo (tamanho de linha + índice), **não medidos** �
 ## Conjuntos de PK partilhados (migração 0014)
 
 `rm.shared_datasets`: projeto, conjunto, resumo, quem partilhou e quando, e quem retirou e quando. Os dados estão no contentor privado `conjuntos-pk`, em `<projeto>/<conjunto>.json.gz`. As permissões do ficheiro vêm de `rm.dataset_file_ok`.
+
+## Produção de sinalização horizontal (migração 0015)
+
+- `paint_catalog` (versão atual) e `paint_catalog_versions` (todas); `paint_images` por SHA-256; `catalog_managers`.
+- `prod_settings` e `prod_functions`: passos e funções por empreitada.
+- `prod_docs`: folha ou diário; `prod_lines`: medições, com `area_m2` calculada pela base (fator × quantidade); `prod_links`: folhas de cada diário.
+- `prod_revisions`, `prod_events`, `prod_approvals`: só aceitam acrescentos.
+
+Regras e permissões: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).

@@ -1279,3 +1279,11 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **PK.** Sem alteração: 1463 pontos comparados antes e depois, diferença máxima inferior a 1 mm.
 - **Verificação.** Medição pela estrada contínua em 78 de 81 travessias; nas outras 3 a ligação foi vista no mapa (o ponto de ensaio caía fora). Sete zonas e Ansião vistas sobre a ortofoto de 2025. Sem validação no terreno.
 - **Limites.** 285 zonas por confirmar. As medições já guardadas não mudam. O OpenStreetMap é feito por voluntários e pode ter erros.
+
+### 5.50 Registo — produção de sinalização horizontal (2026-12-18, v0.32.0)
+
+- **Auditoria.** Não existia catálogo de pintura, folha de medições, diário nem validação. Reutilizados: projetos, membros, sincronização, fotografias, PDF e Excel.
+- **Mudança.** Catálogo de 87 elementos com os fatores da empresa, folhas, diários, validação por passos, revisões, painel e exportações. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
+- **Erros corrigidos durante os testes.** O catálogo não aparecia na primeira abertura; associar uma folha gravava uma ligação vazia; num telemóvel deitado, os botões do mapa passavam por cima da barra de baixo.
+- **Excel.** Aberto no Microsoft Excel: fórmulas recalculadas, imagens presentes, uma página de largura.
+- **Por fazer.** Aplicar a 0015, desenhos técnicos e códigos em falta, e prova com contas reais (V38 a V41).

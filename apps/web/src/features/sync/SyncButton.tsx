@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { prodCounts } from '../producao/prodSync';
+import { useProdUi } from '../producao/prodUi';
 import { HEADER_MENU } from './ProjectMenu';
 import { startSync, useSyncStore, type SyncStatus } from './syncStore';
 
@@ -117,6 +119,7 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
       )}
       <OldRefs />
       <RefusedList />
+      <ProductionIssues />
       <div className="flex gap-2">
         <button disabled={s.busy} onClick={() => void s.syncNow()} className="flex-1 rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50">
           {s.busy ? 'A sincronizar…' : 'Sincronizar agora'}
@@ -153,6 +156,19 @@ function Counts() {
         <div className="text-base font-semibold">{c.refused}</div>recusadas
       </div>
     </div>
+  );
+}
+
+/** Folhas e diários com duas versões ou recusados: resolvem-se no próprio registo. */
+function ProductionIssues() {
+  const counts = useSyncStore((s) => s.counts);
+  const [n, setN] = useState(0);
+  useEffect(() => void prodCounts().then((c) => setN(c.conflicts + c.refused)), [counts]);
+  if (!n) return null;
+  return (
+    <button className="w-full rounded border border-amber-800 p-2 text-left text-xs text-amber-200" onClick={() => useProdUi.getState().show()}>
+      {n} folha(s) ou diário(s) de produção a precisar de atenção. Abrir a produção ›
+    </button>
   );
 }
 
