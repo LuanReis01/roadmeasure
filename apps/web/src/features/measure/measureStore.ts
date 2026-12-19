@@ -5,6 +5,7 @@ import { buildOrthoMeta, showMeasureImagery } from './orthoMeasure';
 import type { Measurement, MeasureOrigin } from './db';
 import { createMeasurement, deleteMeasurement, listMeasurements, restoreMeasurement, updateMeasurement, type NewMeasurement } from './measureRepo';
 import { canHaveRole, roleOf, withRole, type LineRole } from './lineRole';
+import { planLine, routeLine } from './lineRoad';
 import { activeProjectId } from './projects';
 import { planTwoPointMeasurement } from './roadMeasure';
 import { usePaintFlow } from '../producao/paintFlow';
@@ -24,12 +25,12 @@ export interface Draft {
 export const KIND_NAME: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância', percurso: 'Percurso', rotunda: 'Rotunda', 'meia-rotunda': 'Meia rotunda' };
 const HISTORY_MAX = 200;
 const PREFS_KEY = 'roadmeasure.measurePrefs.v1';
-type Prefs = { snap: boolean; followRoad: boolean };
+type Prefs = { snap: boolean; followRoad: boolean; followLine: boolean };
 const prefs: Prefs = (() => {
   try {
-    return { snap: false, followRoad: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') } as Prefs;
+    return { snap: false, followRoad: true, followLine: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') } as Prefs;
   } catch {
-    return { snap: false, followRoad: true };
+    return { snap: false, followRoad: true, followLine: false };
   }
 })();
 const savePrefs = (p: Partial<Prefs>) => {
@@ -50,6 +51,8 @@ interface MeasureState {
   snap: boolean;
   /** Medição por pontos: seguir a estrada (RRN) entre os 2 pontos em vez da linha reta. */
   followRoad: boolean;
+  /** Ferramenta Linha: seguir a estrada entre pontos seguidos. */
+  followLine: boolean;
   /** A calcular o caminho pela estrada (medição por pontos). */
   routing: boolean;
   /** Aviso breve ao utilizador (ex.: guardada em linha reta). */
@@ -94,6 +97,7 @@ interface MeasureState {
   saveDraft(d: Draft): Promise<Measurement | null>;
   setSnap(v: boolean): void;
   setFollowRoad(v: boolean): void;
+  setFollowLine(v: boolean): void;
   setNotice(text: string | null): void;
 }
 
@@ -139,6 +143,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   future: [],
   snap: prefs.snap,
   followRoad: prefs.followRoad,
+  followLine: prefs.followLine,
   routing: false,
   notice: null,
   twoPoint: null,
@@ -179,7 +184,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     // rotunda / meia rotunda: medir sobre a ortofoto DGT mais recente
     if (isOrthoKind(kind)) showMeasureImagery();
     // medição por pontos pela estrada: preparar já a rede (em segundo plano) para o 2.º toque ser imediato
-    if (kind === 'distancia' && get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
+    if ((kind === 'distancia' && get().followRoad) || (kind === 'linha' && get().followLine)) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
   },
   openTwoPoint() {
     set({ draft: null, past: [], future: [], notice: null, role: null, twoPoint: { phase: 'setup' } });
@@ -323,23 +328,30 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
       await get().update(d.editingId, { coords: d.coords, origin: d.origin, gpsAccuracy: d.gpsAccuracy, ...pkPatch, ...(ortho ? { route: ortho } : {}) });
       saved = get().list.find((x) => x.id === d.editingId) ?? null;
     } else {
-      const n = get().list.filter((m) => m.kind === d.kind).length + 1;
+      const count = (k: MeasureKind) => get().list.filter((m) => m.kind === k).length;
+      const n = count(d.kind) + 1;
+      let plan: ReturnType<typeof planLine> | null = null;
+      if (d.kind === 'linha' && get().followLine) {
+        set({ routing: true });
+        plan = planLine(d.coords, await routeLine(d.coords), d.origin, count);
+      }
       saved = await get().create({
-        name: `${KIND_NAME[d.kind]} ${n}`,
+        name: plan?.name ?? `${KIND_NAME[d.kind]} ${n}`,
         kind: d.kind,
-        coords: d.coords,
-        origin: d.origin,
+        coords: plan?.coords ?? d.coords,
+        origin: plan?.origin ?? d.origin,
         width: null,
         multiplier: 1,
-        notes: '',
+        notes: plan?.notes ?? '',
         road: null,
         pkStart: null,
         pkEnd: null,
         pkQuality: null,
         pkSource: null,
         gpsAccuracy: d.gpsAccuracy,
-        route: ortho ?? withRole(null, role),
+        route: ortho ?? withRole(plan?.route ?? null, role),
       });
+      if (plan?.notice) get().setNotice(plan.notice);
     }
     set({ draft: null, past: [], future: [], selectedId: saved?.id ?? null });
     return saved;
@@ -351,6 +363,11 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   setFollowRoad(v) {
     savePrefs({ followRoad: v });
     set({ followRoad: v });
+    if (v) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
+  },
+  setFollowLine(v) {
+    savePrefs({ followLine: v });
+    set({ followLine: v });
     if (v) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
   },
   setNotice(text) {

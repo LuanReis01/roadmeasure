@@ -218,7 +218,8 @@ export function formatValue(v: number, unit: 'm' | 'm²' | 'un'): string {
   return `${v.toLocaleString('pt-PT')} un`;
 }
 
-export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | null) {
+/** `parts`: traçado pela estrada de cada troço (entre dois pontos do rascunho), em vez da linha reta. */
+export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | null, parts?: LonLat[][]) {
   const src = map.getSource(DRAFT_SRC) as GeoJSONSource | undefined;
   if (!src) return;
   if (!draft) return src.setData(empty);
@@ -240,7 +241,7 @@ export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | n
     }
   } else if (draft.kind !== 'pontos') {
     if (closed) features.push({ type: 'Feature', properties: { kind: 'shape' }, geometry: { type: 'Polygon', coordinates: [[...c, c[0]]] } });
-    else if (c.length >= 2) features.push({ type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: c } });
+    else if (c.length >= 2) features.push({ type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: parts ? parts.flat() : c } });
     if (cursor && c.length >= 1 && !(draft.kind === 'distancia' && c.length >= 2)) {
       const guide = draft.kind === 'area' && c.length >= 2 ? [c[c.length - 1], cursor, c[0]] : [c[c.length - 1], cursor];
       features.push({ type: 'Feature', properties: { kind: 'guide' }, geometry: { type: 'LineString', coordinates: guide } });
@@ -251,10 +252,11 @@ export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | n
     for (let i = 0; i < n; i++) {
       const a = c[i];
       const b = c[(i + 1) % c.length];
-      const mid: LonLat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const mid: LonLat = parts ? midAlong(parts[i]) : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const len = parts ? new Route(parts[i]).length : res.segments[i];
       if (draft.kind !== 'distancia') features.push({ type: 'Feature', properties: { kind: 'mid', insertAt: i + 1 }, geometry: { type: 'Point', coordinates: mid } });
-      if (res.segments[i] !== undefined)
-        features.push({ type: 'Feature', properties: { kind: 'label', label: formatLength(res.segments[i]) }, geometry: { type: 'Point', coordinates: mid } });
+      if (len !== undefined)
+        features.push({ type: 'Feature', properties: { kind: 'label', label: formatLength(len) }, geometry: { type: 'Point', coordinates: mid } });
     }
   }
   c.forEach((p, i) =>

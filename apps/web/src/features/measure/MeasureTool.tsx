@@ -7,7 +7,8 @@ import { useMapStore } from '../../store/mapStore';
 import { setSavedMeasurements } from '../../map/measureLayer';
 import { useGpsStore } from '../gps/gpsStore';
 import { useMeasureStore } from './measureStore';
-import { canFinish, useDrawing } from './useDrawing';
+import { canFinish, followsRoad, useDrawing } from './useDrawing';
+import { followedNow, straightText, useLegs } from './lineRoad';
 import { ROAD_SNAP_M } from './roadMeasure';
 import { RoadHint } from './RolePicker';
 import { AreaMark, LineMark } from '../producao/ToolMarkPicker';
@@ -31,9 +32,10 @@ const grey = `${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`;
  */
 export default function MeasureTool() {
   useDrawing();
-  const { draft, past, future, snap, followRoad, routing, notice, undo, redo, cancel, finish, removeLast, addVertex, setSnap, setFollowRoad, setNotice, list, selectedId, load, loaded, role } =
+  const { draft, past, future, snap, followRoad, routing, notice, undo, redo, cancel, finish, removeLast, addVertex, setSnap, setFollowRoad, setNotice, list, selectedId, load, loaded, role, followLine, setFollowLine } =
     useMeasureStore();
   const painting = usePaintFlow((s) => s.stage?.at === 'medir');
+  useLegs((s) => s.n);
   const paint = useLive(async () => linksByMeasurement(await measureDb.prodDocs.toArray()), []);
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
@@ -76,7 +78,11 @@ export default function MeasureTool() {
     );
   if (!draft) return toast || null;
 
-  const r = measure(draft.kind, draft.coords);
+  // Linha a seguir a estrada: mede-se o traçado, não as retas entre os pontos
+  const road = followsRoad() && draft.coords.length >= 2 ? followedNow(draft.coords) : null;
+  const shape = road?.coords ?? draft.coords;
+  const r = measure(draft.kind, shape);
+  const straight = road ? straightText(road.legs) : null;
   const ready = canFinish();
   const twoPoints = draft.kind === 'distancia';
   const ortho = isOrthoKind(draft.kind);
@@ -104,6 +110,10 @@ export default function MeasureTool() {
           : 'Arraste os pontos para os ajustar. Distância em linha reta (geodésica).'
       : draft.coords.length === 0
         ? 'Toque no mapa para colocar o 1.º ponto.'
+        : followsRoad()
+          ? draft.coords.length === 1
+            ? 'Toque noutro ponto da estrada: o traçado segue as curvas.'
+            : 'Foi por outra estrada? Acrescente um ponto no meio.'
         : draft.kind === 'area' && draft.coords.length >= 3
           ? 'Toque no 1.º ponto (branco) ou em "Concluir" para fechar.'
           : 'Arraste um vértice para o mover; toque num ponto branco intermédio para inserir.';
@@ -130,7 +140,7 @@ export default function MeasureTool() {
           )}
           {!twoPoints && (
             <span className="text-slate-400">
-              {r.vertices} {draft.kind === 'pontos' ? 'elementos' : 'vértices'}
+              {draft.coords.length} {draft.kind === 'pontos' ? 'elementos' : road ? 'pontos' : 'vértices'}
             </span>
           )}
           {oc && oc.fit && !oc.errors.length && (
@@ -141,7 +151,31 @@ export default function MeasureTool() {
           )}
           {draft.gpsAccuracy !== null && <span className="text-slate-400">GPS ± {Math.round(draft.gpsAccuracy)} m</span>}
         </div>
-        {!draft.editingId && <PaintStrip qty={ready || draft.kind === 'pontos' ? quantities({ kind: draft.kind, coords: draft.coords, multiplier: 1, width: null }).main.value : null} />}
+        {!draft.editingId && <PaintStrip qty={ready || draft.kind === 'pontos' ? quantities({ kind: draft.kind, coords: shape, multiplier: 1, width: null }).main.value : null} />}
+        {draft.kind === 'linha' && !draft.editingId && (
+          <div className="space-y-1 border-b border-slate-700 px-3 py-2">
+            <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Traçado da linha">
+              {[
+                { v: false, label: 'À mão', title: 'Linhas retas entre os pontos' },
+                { v: true, label: 'Pela estrada', title: `O traçado acompanha o eixo da Rede Rodoviária Nacional entre os pontos. Pontos a menos de ${ROAD_SNAP_M} m de uma estrada nacional.` },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  role="radio"
+                  aria-checked={followLine === o.v}
+                  title={o.title}
+                  disabled={routing}
+                  onClick={() => setFollowLine(o.v)}
+                  className={`${btn} border ${followLine === o.v ? 'border-rose-400 bg-rose-600/30 text-white' : 'border-slate-600 text-slate-300 hover:bg-slate-800'}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            {road && road.pending > 0 && <p className="text-slate-400">A calcular o caminho pela estrada…</p>}
+            {straight && <p className="text-amber-200">{straight}</p>}
+          </div>
+        )}
         {draft.kind === 'linha' && !draft.editingId && !painting && (
           <div className="space-y-1.5 border-b border-slate-700 px-3 py-2">
             <LineMark started={draft.coords.length > 0} />
@@ -223,7 +257,7 @@ export default function MeasureTool() {
               + GPS{fix ? ` ± ${Math.round(fix.accuracy)} m` : ''}
             </button>
           )}
-          {!twoPoints && !ortho && (
+          {!twoPoints && !ortho && !followsRoad() && (
             <label className="flex cursor-pointer items-center gap-1.5 px-1 text-slate-300" title="Os pontos colocados perto de uma estrada da rede nacional são encaixados no eixo oficial (IP)">
               <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} className="h-4 w-4 accent-rose-500" />
               Encaixar no eixo

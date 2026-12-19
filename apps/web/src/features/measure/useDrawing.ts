@@ -14,6 +14,7 @@ import { metersPerPixel, useMapStore } from '../../store/mapStore';
 import { usePkStore } from '../pk/pkStore';
 import { DRAFT_MID, DRAFT_VERTEX, setDraftData } from '../../map/measureLayer';
 import { useMeasureStore } from './measureStore';
+import { followedNow, routeLine, useLegs } from './lineRoad';
 
 /** Raio de encaixe em píxeis de ecrã (≈ 4,6 m a zoom 18; adequado a toque). */
 const SNAP_PX = 20;
@@ -25,6 +26,12 @@ export function snapPoint(map: MlMap, p: LonLat): LonLat {
   if (!rrn) return p;
   const hit = rrn.index.nearest(p, SNAP_PX * metersPerPixel(p[1], map.getZoom()));
   return hit ? hit.point : p;
+}
+
+/** Rascunho de uma Linha nova a seguir a estrada? */
+export function followsRoad(): boolean {
+  const { draft: d, followLine } = useMeasureStore.getState();
+  return !!d && d.kind === 'linha' && !d.editingId && followLine;
 }
 
 export function canFinish(): boolean {
@@ -43,13 +50,33 @@ export function useDrawing() {
   // redesenhar o rascunho quando muda (ou o cursor se move)
   useEffect(() => {
     if (!map || !styleReady) return;
-    const draw = () => setDraftData(map, useMeasureStore.getState().draft, useMapStore.getState().cursor);
+    const draw = () => {
+      const d = useMeasureStore.getState().draft;
+      setDraftData(map, d, useMapStore.getState().cursor, followsRoad() ? followedNow(d!.coords).parts : undefined);
+    };
+    // a arrastar um ponto, só se calcula quando ele para
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const route = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const d = useMeasureStore.getState().draft;
+        if (d && followsRoad()) void routeLine(d.coords);
+      }, 120);
+    };
     draw();
-    const u1 = useMeasureStore.subscribe((s, p) => s.draft !== p.draft && draw());
+    route();
+    const u1 = useMeasureStore.subscribe((s, p) => {
+      if (s.draft === p.draft && s.followLine === p.followLine) return;
+      draw();
+      route();
+    });
+    const u3 = useLegs.subscribe(draw);
     const u2 = useMapStore.subscribe((s, p) => s.cursor !== p.cursor && useMeasureStore.getState().draft && draw());
     return () => {
+      clearTimeout(timer);
       u1();
       u2();
+      u3();
     };
   }, [map, styleReady]);
 

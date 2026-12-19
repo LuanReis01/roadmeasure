@@ -69,6 +69,14 @@ Decisão do utilizador (2026-12-19): o que se mede com Linha, 2 pontos e Área v
 - Continuam a pedir confirmação: o percurso Eixo + guias (os troços podem ser corrigidos antes) e as quantidades escritas à mão.
 - Código: `toolMark.ts` (tipos lembrados), `autoSheet.ts` (entrada na folha), `ToolMarkPicker.tsx`. Sem migração.
 
+### Linha pela estrada (v0.39.1)
+
+A ferramenta Linha tem **À mão** (retas entre os pontos, como antes) e **Pela estrada**. A escolha fica lembrada no aparelho.
+
+- Entre cada dois pontos usa-se o mesmo cálculo dos 2 pontos: caminho mais curto no eixo da Rede Rodoviária Nacional, com pontos a menos de 40 m. O traçado vê-se antes de concluir.
+- Troço sem caminho (rua municipal, por exemplo): fica em linha reta, com aviso. A medida só se chama "Pela estrada" se todos os troços o forem.
+- A medida e a folha usam o comprimento do traçado. Sem migração. Código: `features/measure/lineRoad.ts`.
+
 ### Eixo + guias em percurso, com o tipo do eixo a mudar (v0.37.0)
 
 **Medir → Eixo + guias em percurso.** Escolhem-se as guias (iguais em todo o percurso) e o eixo do início. Durante a gravação, **Mudar o tipo do eixo** abre um troço novo nesse sítio, sem parar a medição.
