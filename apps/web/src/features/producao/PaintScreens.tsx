@@ -10,7 +10,7 @@ import { readOnlyReason } from '../measure/projects';
 import { userName } from '../pk/identity';
 import { useSyncStore } from '../sync/syncStore';
 import { ensureCatalog, listCatalog } from './catalogRepo';
-import { addToSheet } from './docRepo';
+import { addToSheet, removeLines } from './docRepo';
 import { CATEGORIES, POSITION_LABEL, categoryOf, configOf, fixedPosition, fmt, fmtFactor, hasPosition, lineArea, lineName, needsImage, newLine, parseQty, passes, qtyText, roundQty, searchCatalog, type CatalogItem, type Category, type LinePosition, type MarkUnit } from './model';
 import { usePaintFlow, type Choice, type Stage } from './paintFlow';
 import { TOOLS, measuredQty, placeText, runTool } from './paintTools';
@@ -27,6 +27,7 @@ export default function PaintFlow() {
   if (stage?.at === 'estrada') return <RoadSetup />;
   if (stage?.at === 'estrada-resumo') return <RoadSummary key={stage.trackId} trackId={stage.trackId} measurementId={stage.measurementId} />;
   if (stage?.at === 'feito') return <Done stage={stage} />;
+  if (stage?.at === 'junto') return <Joined stage={stage} />;
   return null;
 }
 type At<K extends Stage['at']> = Extract<Stage, { at: K }>;
@@ -173,7 +174,7 @@ function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPositi
 
 // ───────────────────────────── confirmar ─────────────────────────────
 
-const panel = 'absolute bottom-2 left-2 right-[4.5rem] z-30 max-h-[calc(100%-1rem)] overflow-y-auto rounded-xl border border-amber-500/70 bg-slate-900/97 p-3 text-slate-100 shadow-xl sm:left-1/2 sm:right-auto sm:w-[30rem] sm:-translate-x-1/2';
+const panel = 'absolute bottom-2 left-2 right-[4.5rem] z-30 max-h-[calc(100%-1rem)] overflow-y-auto rounded-xl border border-amber-500/70 bg-slate-900/97 p-3 text-slate-100 shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(30rem,calc(100%-1rem))] sm:-translate-x-1/2';
 
 function Confirm({ stage }: { stage: At<'confirmar'> }) {
   const { choice, measurementId, tool } = stage;
@@ -191,6 +192,13 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
     const g = useGpsStore.getState();
     return !measurementId && g.fix && g.status === 'ok' && !isStale(g.fix) ? placeText({ kind: 'pontos', coords: [g.fix.lonLat] }) : '';
   }, [m, measurementId]);
+  const autoAdd = useRef<(() => void) | null>(null);
+  const ran = useRef(false);
+  useEffect(() => {
+    if (!autoAdd.current || ran.current) return;
+    ran.current = true;
+    autoAdd.current();
+  });
   if (measurementId && m === undefined) return null;
 
   const measured = m ? measuredQty(m) : null;
@@ -218,6 +226,11 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
       setBusy(false);
     }
   };
+
+  // medida do mapa com a marcação escolhida: entra logo. Só se para aqui quando há algo a decidir.
+  const auto = !!m && ok && !missing && !ro && m.multiplier === 1 && !err;
+  autoAdd.current = auto ? () => void add() : null;
+  if (auto) return null;
 
   return (
     <section role="region" aria-label="Confirmar a medição" className={`${panel} space-y-2.5`}>
@@ -258,6 +271,50 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
   );
 }
 
+/** Tirar da folha o que acabou de entrar; a medida continua no mapa. */
+function Undo({ docId, lineIds }: { docId: string; lineIds: string[] }) {
+  const [err, setErr] = useState('');
+  return (
+    <>
+      <button className={`${btn} flex-1`} onClick={() => void removeLines(docId, lineIds).then(() => usePaintFlow.getState().close(), (e: Error) => setErr(e.message))}>Retirar da folha</button>
+      {err && <Note tone="error">{err}</Note>}
+    </>
+  );
+}
+
+function Joined({ stage }: { stage: At<'junto'> }) {
+  const { close } = usePaintFlow.getState();
+  const lines = useLive(async () => (await measureDb.prodDocs.get(stage.docId))?.data.lines.filter((l) => stage.lineIds.includes(l.id)) ?? [], [stage.docId, stage.lineIds]);
+  const again = () => {
+    const s = useMeasureStore.getState();
+    const role = s.role;
+    close();
+    if (stage.kind === 'distancia') s.openTwoPoint();
+    else s.startDraw(stage.kind);
+    s.setRole(role);
+  };
+  return (
+    <section role="region" aria-label="Medição na folha" className={`${panel} space-y-2.5`}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1 text-sm" role="status">
+          <p className="text-emerald-300">✔ Já está na folha de medições</p>
+          {lines?.map((l) => (
+            <p key={l.id}>
+              {l.position && <b>{POSITION_LABEL[l.position]} · </b>}{lineName(l)}: {qtyText(l)} <b className="whitespace-nowrap text-sky-300">= {l.factor === null ? 'fator pendente' : `${fmt(lineArea(l))} m²`}</b>
+            </p>
+          ))}
+        </div>
+        <button className="rounded px-2 py-0.5 text-slate-400 hover:bg-slate-700" onClick={close} aria-label="Fechar">✕</button>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <button className={`${btnMain} flex-1`} onClick={again}>Medir outra igual</button>
+        <button className={`${btn} flex-1`} onClick={() => (close(), useProdUi.getState().show('medicoes'))}>Ver medições</button>
+        <Undo docId={stage.docId} lineIds={stage.lineIds} />
+      </div>
+    </section>
+  );
+}
+
 function Done({ stage }: { stage: At<'feito'> }) {
   const { choice, tool } = stage;
   const { open, close } = usePaintFlow.getState();
@@ -275,6 +332,7 @@ function Done({ stage }: { stage: At<'feito'> }) {
         <button className={`${btnMain} flex-1`} onClick={() => (tool ? void runTool(choice, tool) : open(categoryOf(choice.item), { choice }))}>Medir outra igual</button>
         <button className={`${btn} flex-1`} onClick={() => open(categoryOf(choice.item))}>Outra marcação</button>
         <button className={`${btn} flex-1`} onClick={() => (close(), useProdUi.getState().show('medicoes'))}>Ver medições</button>
+        <Undo docId={stage.docId} lineIds={[stage.lineId]} />
       </div>
     </section>
   );

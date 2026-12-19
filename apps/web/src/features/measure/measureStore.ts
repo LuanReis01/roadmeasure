@@ -8,6 +8,7 @@ import { canHaveRole, roleOf, withRole, type LineRole } from './lineRole';
 import { activeProjectId } from './projects';
 import { planTwoPointMeasurement } from './roadMeasure';
 import { usePaintFlow } from '../producao/paintFlow';
+import { useToolMark } from '../producao/toolMark';
 
 export interface Draft {
   kind: MeasureKind;
@@ -94,6 +95,36 @@ interface MeasureState {
   setSnap(v: boolean): void;
   setFollowRoad(v: boolean): void;
   setNotice(text: string | null): void;
+}
+
+/**
+ * A medida nova entra sozinha na folha do dia, com o tipo escolhido na ferramenta.
+ * true = já se está a mostrar o resultado (ou a pedir a marcação). Se falhar, a medida fica na mesma no mapa, com aviso.
+ */
+async function toSheet(m: Measurement, kind: MeasureKind, role: LineRole | null, notice: (t: string) => void): Promise<boolean> {
+  if (kind !== 'area' && !((kind === 'linha' || kind === 'distancia') && role)) return false;
+  const mark = useToolMark.getState();
+  if (kind === 'area') {
+    if (mark.area === null) return false;
+    if (!mark.area) {
+      usePaintFlow.getState().open('transversais', { measurementId: m.id });
+      return true;
+    }
+  }
+  try {
+    const { autoAdd, picksFor } = await import('../producao/autoSheet');
+    const picks = kind === 'area' ? [mark.area!] : picksFor(role, mark);
+    if (!picks) {
+      notice('A medida ficou no mapa, mas não entrou na folha de medições: falta escolher o tipo de linha.');
+      return false;
+    }
+    const { docId, lines } = await autoAdd(m, picks);
+    usePaintFlow.getState().go({ at: 'junto', kind, measurementId: m.id, docId, lineIds: lines.map((l) => l.id) });
+    return true;
+  } catch (e) {
+    notice(`A medida ficou no mapa, mas não entrou na folha de medições: ${(e as Error).message}`);
+    return false;
+  }
 }
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -227,11 +258,12 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   async finish() {
     const d = get().draft;
     if (!d || get().routing) return null;
+    const role = get().role;
     try {
       const saved = await get().saveDraft(d);
       // medição nova entre 2 pontos: mostrar o resultado e a opção de iniciar outra
       // (se estava a medir uma marcação, segue para a confirmação da área)
-      if (saved && !d.editingId && !usePaintFlow.getState().measured(saved.id) && d.kind === 'distancia') set({ twoPoint: { phase: 'done', savedId: saved.id } });
+      if (saved && !d.editingId && !usePaintFlow.getState().measured(saved.id) && !(await toSheet(saved, d.kind, role, get().setNotice)) && d.kind === 'distancia') set({ twoPoint: { phase: 'done', savedId: saved.id } });
       return saved;
     } catch (e) {
       // ex.: projeto ativo só de leitura — o desenho fica aberto (pode ser cancelado)

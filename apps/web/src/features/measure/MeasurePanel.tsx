@@ -162,6 +162,7 @@ function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Meas
             </span>
           </p>
         ))}
+        {!paint.length && <p className="text-amber-200">Só está no mapa: ainda não entrou na folha de medições.</p>}
         <div className="flex flex-wrap gap-2">
           <button className="rounded bg-amber-700 px-2 py-1.5 font-semibold text-white hover:bg-amber-600 disabled:opacity-40" disabled={busy} onClick={() => usePaintFlow.getState().open(q.main.unit === 'm' ? 'linhas' : q.main.unit === 'un' ? 'setas' : 'transversais', { measurementId: m.id })}>
             {paint.length ? 'Juntar outra marcação' : 'Dar uma marcação de pintura'}

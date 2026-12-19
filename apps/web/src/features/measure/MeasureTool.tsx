@@ -9,7 +9,8 @@ import { useGpsStore } from '../gps/gpsStore';
 import { useMeasureStore } from './measureStore';
 import { canFinish, useDrawing } from './useDrawing';
 import { ROAD_SNAP_M } from './roadMeasure';
-import RolePicker, { RoadHint } from './RolePicker';
+import { RoadHint } from './RolePicker';
+import { AreaMark, LineMark } from '../producao/ToolMarkPicker';
 import { roleText } from './roleText';
 import { usePaintFlow } from '../producao/paintFlow';
 import { linksByMeasurement } from '../producao/docRepo';
@@ -30,7 +31,7 @@ const grey = `${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`;
  */
 export default function MeasureTool() {
   useDrawing();
-  const { draft, past, future, snap, followRoad, routing, notice, undo, redo, cancel, finish, removeLast, addVertex, setSnap, setFollowRoad, setNotice, list, selectedId, load, loaded, role, setRole } =
+  const { draft, past, future, snap, followRoad, routing, notice, undo, redo, cancel, finish, removeLast, addVertex, setSnap, setFollowRoad, setNotice, list, selectedId, load, loaded, role } =
     useMeasureStore();
   const painting = usePaintFlow((s) => s.stage?.at === 'medir');
   const paint = useLive(async () => linksByMeasurement(await measureDb.prodDocs.toArray()), []);
@@ -110,7 +111,7 @@ export default function MeasureTool() {
   return (
     <>
       {toast}
-      <div className="absolute bottom-2 left-2 right-[4.5rem] z-20 rounded-xl border border-rose-500/70 bg-slate-900/95 text-xs shadow-xl sm:left-1/2 sm:right-auto sm:w-[36rem] sm:-translate-x-1/2 pointer-coarse:text-sm">
+      <div className="absolute bottom-2 left-2 right-[4.5rem] z-20 rounded-xl border border-rose-500/70 bg-slate-900/95 text-xs shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(36rem,calc(100%-1rem))] sm:-translate-x-1/2 pointer-coarse:text-sm">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-slate-700 px-3 py-2">
           <span className="font-semibold text-rose-300">
             {draft.editingId ? 'A editar' : 'Nova medição'} · {KIND_TITLE[draft.kind]}
@@ -143,9 +144,14 @@ export default function MeasureTool() {
         {!draft.editingId && <PaintStrip qty={ready || draft.kind === 'pontos' ? quantities({ kind: draft.kind, coords: draft.coords, multiplier: 1, width: null }).main.value : null} />}
         {draft.kind === 'linha' && !draft.editingId && !painting && (
           <div className="space-y-1.5 border-b border-slate-700 px-3 py-2">
-            <RolePicker value={role} onChange={setRole} />
-            {role === 'ambos' && <RoadHint />}
+            <LineMark started={draft.coords.length > 0} />
+            {role === 'ambos' && !draft.coords.length && <RoadHint />}
             {role && ready && <p className="text-slate-300">{roleText(r.length, role)}</p>}
+          </div>
+        )}
+        {draft.kind === 'area' && !draft.editingId && !painting && (
+          <div className="space-y-1.5 border-b border-slate-700 px-3 py-2">
+            <AreaMark started={draft.coords.length > 0} />
           </div>
         )}
         {ortho && (

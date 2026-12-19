@@ -25,6 +25,8 @@ export type Stage =
   /** eixo + guias num percurso: escolher os tipos, e o cálculo no fim */
   | { at: 'estrada' }
   | { at: 'estrada-resumo'; trackId: string; measurementId: string }
+  /** medida feita com Linha, 2 pontos ou Área que entrou sozinha na folha */
+  | { at: 'junto'; kind: 'linha' | 'distancia' | 'area'; measurementId: string; docId: string; lineIds: string[] }
   | { at: 'feito'; choice: Choice; lineId: string; docId: string; tool: PaintTool | null };
 
 interface PaintFlow {

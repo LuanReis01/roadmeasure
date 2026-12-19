@@ -212,7 +212,7 @@ export default function MapRail() {
               </button>
             ))}
           </div>
-          <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Só medir, sem pintura</div>
+          <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Ferramentas no mapa</div>
           {tools.map((t) => (
             <button
               key={t.key}

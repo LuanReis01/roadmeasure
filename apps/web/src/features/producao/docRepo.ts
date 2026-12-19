@@ -208,8 +208,9 @@ export function addAllToSheet(projectId: string, lines: ProdLine[]): Promise<{ d
 
 export const updateLine = (id: string, lineId: string, p: Partial<Pick<ProdLine, 'qty' | 'zone' | 'notes'>>, reason?: string) =>
   saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, ...p } : l)) }), reason);
-export const removeLine = (id: string, lineId: string, reason?: string) =>
-  saveData(id, (d) => ({ ...d, lines: d.lines.filter((l) => l.id !== lineId), photos: d.photos.map((p) => (p.lineId === lineId ? { ...p, lineId: null } : p)) }), reason);
+export const removeLines = (id: string, lineIds: string[], reason?: string) =>
+  saveData(id, (d) => ({ ...d, lines: d.lines.filter((l) => !lineIds.includes(l.id)), photos: d.photos.map((p) => (p.lineId && lineIds.includes(p.lineId) ? { ...p, lineId: null } : p)) }), reason);
+export const removeLine = (id: string, lineId: string, reason?: string) => removeLines(id, [lineId], reason);
 
 /** Muda entre eixo e guias, mantendo o comprimento medido (nas guias conta a dobrar). */
 export async function setPosition(id: string, lineId: string, position: LinePosition, reason?: string) {

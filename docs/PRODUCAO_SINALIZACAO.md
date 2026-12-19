@@ -29,7 +29,7 @@ Código em `apps/web/src/features/producao/`, carregado só quando se abre o ecr
 
 1. **Medir** → categoria (linhas longitudinais, marcas transversais, símbolos, setas, inscrições, outras marcações). Nas linhas: tipo, largura e traço/espaço.
 2. Medir com as ferramentas que já existiam (linha, 2 pontos, percurso, rotunda, meia rotunda, contar) ou escrever a quantidade.
-3. Confirmar: quantidade × fator = área. **Adicionar às medições**.
+3. A medição entra sozinha na folha do dia (desde a v0.39.0). Só se confirma à mão quando há algo a decidir: quantidade escrita, medida com multiplicador ou projeto só de leitura.
 
 Uma medição de pintura é uma linha de uma folha (`ProdLine`), com `measurementId` (a medida no mapa) e `config` (largura e traço/espaço). Vai para a folha do dia, criada sozinha **por aparelho e empreitada**, para duas pessoas não escreverem na mesma. Não há tabelas, catálogo nem cálculo novos, e **não foi precisa migração**: o servidor guarda estes campos no mesmo registo.
 
@@ -55,6 +55,19 @@ Decisão do utilizador (2026-12-19): nas linhas escolhe-se **Eixo** ou **Guias**
 - Guarda-se em `route.posicao` (jsonb que o servidor já aceita): **sem migração**. Ver `features/measure/lineRole.ts`.
 - Mapa: guias = uma linha branca de cada lado; eixo = linha amarela tracejada ao meio; só medir = linha amarela simples. É uma representação, não um desenho à escala nem do tipo de linha (decisão do utilizador, 2026-12-19).
 - Ao dar uma marcação de pintura, a posição passa para a marcação e a quantidade parte do comprimento medido: nunca dobra duas vezes.
+
+### Entrada automática na folha (v0.39.0)
+
+Decisão do utilizador (2026-12-19): o que se mede com Linha, 2 pontos e Área vai para a folha sem passos a mais.
+
+- **Linha e 2 pontos:** ao escolher Eixo, Guias ou Eixo + guias, escolhe-se o tipo de linha. Ao concluir, entra uma medição por posição (guias × 2).
+- **Área:** escolhe-se a marcação. Se ficar por escolher, a aplicação pergunta no fim.
+- O último tipo usado fica lembrado no aparelho e aparece sempre no painel.
+- **Só medir** fica só no mapa. O detalhe da medida avisa quando ela não está na folha.
+- O resultado tem **Retirar da folha**; a medida continua no mapa.
+- Se a entrada na folha falhar, a medida fica no mapa e há aviso.
+- Continuam a pedir confirmação: o percurso Eixo + guias (os troços podem ser corrigidos antes) e as quantidades escritas à mão.
+- Código: `toolMark.ts` (tipos lembrados), `autoSheet.ts` (entrada na folha), `ToolMarkPicker.tsx`. Sem migração.
 
 ### Eixo + guias em percurso, com o tipo do eixo a mudar (v0.37.0)
 

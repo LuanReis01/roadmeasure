@@ -10,8 +10,8 @@ export default function LinePicker({ title, position, value, none, onClose, chil
   title: string;
   position: LinePosition;
   value: CatalogItem | null;
-  /** texto da opção "não há" */
-  none: string;
+  /** texto da opção "não há"; sem ele, é obrigatório escolher um tipo */
+  none?: string;
   onClose: () => void;
   /** botões, com a escolha feita (undefined = ainda por escolher) */
   children: (picked: CatalogItem | null | undefined) => ReactNode;
@@ -34,7 +34,7 @@ export default function LinePicker({ title, position, value, none, onClose, chil
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-3xl space-y-3 p-3">
-          <button aria-pressed={picked === null} className={`min-h-11 w-full rounded-lg border px-3 py-2 text-left text-sm ${picked === null ? 'border-sky-500 bg-sky-900 text-sky-50' : 'border-slate-600 text-slate-200'}`} onClick={() => setPicked(null)}>{none}</button>
+          {none && <button aria-pressed={picked === null} className={`min-h-11 w-full rounded-lg border px-3 py-2 text-left text-sm ${picked === null ? 'border-sky-500 bg-sky-900 text-sky-50' : 'border-slate-600 text-slate-200'}`} onClick={() => setPicked(null)}>{none}</button>}
           {all && <LineChooser key={picked === null ? 'sem' : 'com'} list={list} value={picked ?? null} onPick={(c) => setPicked(c ?? undefined)} />}
         </div>
       </div>

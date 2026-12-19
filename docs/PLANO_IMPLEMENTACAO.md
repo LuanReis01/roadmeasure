@@ -371,3 +371,5 @@ Feito e testado com GPS simulado. Falta V48, no carro. Detalhe: [PRODUCAO_SINALI
 Feito. Falta fazer a V49. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
 
 v0.38.1: bandas cromáticas a dobrar. 0017 e 0018 aplicadas pelo utilizador (2026-12-19).
+
+v0.39.0: Linha, 2 pontos e Área entram sozinhas na folha de medições. Feito; falta a V50 no telemóvel.

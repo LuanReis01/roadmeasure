@@ -1,0 +1,54 @@
+/**
+ * O que se está a pintar com as ferramentas Linha, 2 pontos e Área: com isto, a medida entra sozinha
+ * na folha do dia quando se conclui. O tipo escolhido fica lembrado neste aparelho para a seguinte.
+ */
+import { create } from 'zustand';
+import type { CatalogItem, LinePosition } from './model';
+import type { Choice } from './paintFlow';
+
+const KEY = 'roadmeasure.pinturas.ferramenta';
+type Saved = Partial<Record<LinePosition, string>> & { area?: string; areaVariant?: string };
+const read = (): Saved => {
+  try {
+    return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Saved | null) ?? {};
+  } catch {
+    return {};
+  }
+};
+const save = (p: Saved) => localStorage.setItem(KEY, JSON.stringify({ ...read(), ...p }));
+
+interface ToolMark {
+  eixo?: CatalogItem;
+  guias?: CatalogItem;
+  /** undefined = por escolher; null = só medir */
+  area?: Choice | null;
+  setLine(p: LinePosition, c: CatalogItem): void;
+  setArea(c: Choice | null): void;
+  /** Ao abrir a ferramenta: os últimos tipos usados, se ainda existirem no catálogo. */
+  load(): Promise<void>;
+}
+
+export const useToolMark = create<ToolMark>((set, get) => ({
+  setLine(p, c) {
+    save({ [p]: c.id });
+    set({ [p]: c });
+  },
+  setArea(c) {
+    // "só medir" vale para esta medida; a seguinte volta à última marcação
+    if (c) save({ area: c.item.id, areaVariant: c.variant });
+    set({ area: c });
+  },
+  async load() {
+    const { ensureCatalog, listCatalog } = await import('./catalogRepo');
+    await ensureCatalog();
+    const all = await listCatalog();
+    const last = read();
+    const of = (id: string | undefined, unit: string) => all.find((c) => c.id === id && c.active && c.unit === unit);
+    const area = of(last.area, 'm²');
+    set({
+      eixo: of(get().eixo?.id ?? last.eixo, 'ml'),
+      guias: of(get().guias?.id ?? last.guias, 'ml'),
+      ...(get().area === undefined && area ? { area: { item: area, variant: last.areaVariant ?? '' } } : {}),
+    });
+  },
+}));

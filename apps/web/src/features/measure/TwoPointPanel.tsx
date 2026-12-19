@@ -15,7 +15,8 @@ import { useMeasureStore } from './measureStore';
 import { ROAD_SNAP_M } from './roadMeasure';
 import PaintStrip from '../producao/PaintStrip';
 import { usePaintFlow } from '../producao/paintFlow';
-import RolePicker, { RoadHint } from './RolePicker';
+import { RoadHint } from './RolePicker';
+import { LineMark } from '../producao/ToolMarkPicker';
 import { roleOf } from './lineRole';
 import { roleText } from './roleText';
 
@@ -78,7 +79,6 @@ export default function TwoPointPanel() {
   const followRoad = useMeasureStore((s) => s.followRoad);
   const list = useMeasureStore((s) => s.list);
   const role = useMeasureStore((s) => s.role);
-  const setRole = useMeasureStore((s) => s.setRole);
   const painting = usePaintFlow((s) => s.stage?.at === 'medir');
   const { addVertex, finish, cancel, closeTwoPoint } = useMeasureStore.getState();
   const status = useGpsStore((s) => s.status);
@@ -118,7 +118,7 @@ export default function TwoPointPanel() {
 
   return (
     <div
-      className="absolute bottom-2 left-2 right-[4.5rem] z-20 rounded-xl border border-rose-500/70 bg-slate-900/95 text-xs shadow-xl sm:left-1/2 sm:right-auto sm:w-[30rem] sm:-translate-x-1/2 pointer-coarse:text-sm"
+      className="absolute bottom-2 left-2 right-[4.5rem] z-20 rounded-xl border border-rose-500/70 bg-slate-900/95 text-xs shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(30rem,calc(100%-1rem))] sm:-translate-x-1/2 pointer-coarse:text-sm"
       role="region"
       aria-label="Medir entre 2 pontos"
     >
@@ -136,8 +136,8 @@ export default function TwoPointPanel() {
 
       <PaintStrip qty={null} />
       <div className="space-y-2 px-3 py-2 text-slate-300">
-        {phase !== 'done' && !painting && <RolePicker value={role} onChange={setRole} disabled={routing} />}
-        {phase !== 'done' && !painting && role === 'ambos' && !routing && <RoadHint />}
+        {phase !== 'done' && !painting && <LineMark disabled={routing} started={running} />}
+        {phase !== 'done' && !painting && role === 'ambos' && !running && <RoadHint />}
         {phase === 'setup' && (
           <>
             <p>Toque em <b className="text-white">Iniciar</b> para ligar o GPS. Depois, em cada ponto, toque em <b className="text-white">Adicionar ponto</b>.</p>
