@@ -175,7 +175,7 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0017%';` → **31** (menos, se algum fator já tiver sido mudado à mão).
 3. Na aplicação, sincronizar.
 
-### 0.17 Aplicar a migração 0018 no Supabase (bandas cromáticas a dobrar)
+### 0.17 Aplicar a migração 0018 no Supabase (bandas cromáticas a dobrar) — **aplicada** (confirmado pelo utilizador em 2026-12-19)
 Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0018_bandas_a_dobrar.sql`](../db/migrations/0018_bandas_a_dobrar.sql) → **Run**. → "Success".

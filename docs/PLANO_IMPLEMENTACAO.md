@@ -370,4 +370,4 @@ Feito e testado com GPS simulado. Falta V48, no carro. Detalhe: [PRODUCAO_SINALI
 
 Feito. Falta aplicar a 0017 e fazer a V49. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
 
-v0.38.1: bandas cromáticas a dobrar. Falta aplicar também a 0018.
+v0.38.1: bandas cromáticas a dobrar. 0018 aplicada (2026-12-19); 0017 por confirmar.
