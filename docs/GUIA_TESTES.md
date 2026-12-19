@@ -161,6 +161,13 @@ Não é destrutiva e pode ser aplicada mais de uma vez.
 
 Sem a 0015, folhas e diários ficam guardados no aparelho e seguem quando ela existir.
 
+### 0.15 Aplicar a migração 0016 no Supabase (códigos do RST) — **por aplicar**
+Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0016_codigos_rst.sql`](../db/migrations/0016_codigos_rst.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0016%';` → **24** (menos, se algum código já tiver sido mudado à mão).
+3. Na aplicação, sincronizar e abrir **Pintura** → **Catálogo**: "Bandas cromáticas" mostra **M20**.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)

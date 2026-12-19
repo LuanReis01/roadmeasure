@@ -83,7 +83,19 @@ Estados: Rascunho, Submetido, Em validação, Devolvido para correção, Validad
 
 - São redesenhos à escala, não digitalizações, e cada um diz a sua fonte no catálogo.
 - **Controlo:** as áreas pelas cotas oficiais ficam a menos de 4% dos fatores da empresa nas setas e nos triângulos, exceto a seta tripla de 7,50 m (3,84 contra 3,63) e a M16b (cerca de 2,02 contra 1,87). O triângulo "3,22 m²" é o oficial de 6,00 m. Os fatores não foram alterados.
-- **Códigos a confirmar:** no RST em vigor, as bandas cromáticas são M20 (catálogo: M19), as guias M19 (catálogo: M18) e M21 são as marcas de segurança (catálogo: símbolos). O yellow box é M17b (catálogo: sem código).
+- **Códigos do RST:** a migração [`0016_codigos_rst.sql`](../db/migrations/0016_codigos_rst.sql) corrige 24 elementos. Não muda fatores, e as medições feitas mantêm o código que tinham. A carga inicial da aplicação continua igual à 0015; os códigos novos chegam com a sincronização.
+
+  | Marcação | Antes | RST |
+  |---|---|---|
+  | Guias contínuas / dentadas (Spray) | M6 / M6a | M19 |
+  | Linhas de guia (Manual) | M18 | M19 |
+  | Sentido reversível | M4 | M5 |
+  | Abrandamento / aceleração | M5 | M6 / M6a |
+  | Bandas cromáticas | M19 | M20 |
+  | Yellow box | — | M17b |
+  | Inscrição STOP | M20 | M8a |
+  | Triângulos | M9a / M20 | M9a |
+  | BUS, outras inscrições e símbolos | M20, M21 | sem código próprio |
 - Uma imagem nunca é substituída por cima: entra uma nova e as medições antigas mantêm a sua.
 - Quem carrega indica se é desenho oficial ou da empresa, e de onde vem.
 - SVG com programas ou ligações externas são recusados.
@@ -113,7 +125,7 @@ Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destr
 ## 12. Limitações
 
 - **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41).
-- Faltam os códigos RST das linhas tracejadas, que não foram inventados, e confirmar os códigos e os quatro pictogramas indicados no §7.
+- Faltam os códigos RST das linhas tracejadas, que não foram inventados, e confirmar os quatro pictogramas indicados no §7.
 - As validações exigem rede.
 - Os avisos (sino e push) não incluem ainda a produção: quem valida vê "à espera da sua validação" ao abrir o ecrã.
 - Uma fotografia de um colega só entra no PDF depois de chegar a este aparelho; caso contrário, o PDF diz que não está disponível.

@@ -269,4 +269,6 @@ Valores estimados por cálculo (tamanho de linha + índice), **não medidos** �
 - `prod_docs`: folha ou diário; `prod_lines`: medições, com `area_m2` calculada pela base (fator × quantidade); `prod_links`: folhas de cada diário.
 - `prod_revisions`, `prod_events`, `prod_approvals`: só aceitam acrescentos.
 
+A migração 0016 só cria versões novas de 24 elementos do catálogo, com os códigos do RST.
+
 Regras e permissões: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
