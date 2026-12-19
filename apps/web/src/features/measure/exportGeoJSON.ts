@@ -5,6 +5,7 @@
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { formatPk, isOrthoKind, openRing, orthoOutline } from '@roadmeasure/geo';
 import { splitAtBreaks } from '../../map/measureLayer';
+import { roleOf } from './lineRole';
 import { isOrthoMeta, isRouteMeta, quantities, type Measurement } from './db';
 
 export function measurementsToGeoJSON(list: Measurement[]): FeatureCollection {
@@ -31,6 +32,7 @@ export function measurementsToGeoJSON(list: Measurement[]): FeatureCollection {
         origem: m.origin,
         // E5: metadados do cálculo pela estrada (null nas outras origens)
         calculo_estrada: m.origin === 'estrada' && isRouteMeta(m.route) ? m.route : null,
+        posicao: roleOf(m),
         // rotundas: estimativa por ortofoto (imagem, ano, resolução, incerteza) e os pontos marcados
         ortofoto: isOrthoMeta(m.route) ? m.route : null,
         pontos_marcados: isOrthoKind(m.kind) ? m.coords : null,

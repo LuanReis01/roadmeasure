@@ -16,6 +16,7 @@
  * O `id` é um UUID para evitar conflitos entre dispositivos.
  */
 import Dexie, { type EntityTable } from 'dexie';
+import { roleFactor, roleOf, type LineRole } from './lineRole';
 import type { CatalogItem } from '../producao/model';
 import type { PaintImage, ProdDoc, ProdLogRow, ProdSettings } from '../producao/types';
 import { CALC_VERSION, measure, type LonLat, type MeasureKind, type MeasureResult, type PkQuality, type TrackFilterOptions, type TrackMode, type TrackPoint } from '@roadmeasure/geo';
@@ -30,7 +31,12 @@ import { CALC_VERSION, measure, type LonLat, type MeasureKind, type MeasureResul
 export type MeasureOrigin = 'desenho' | 'gps' | 'pk' | 'estrada';
 
 /** Metadados do cálculo de uma medição pela estrada (origem 'estrada'). */
-export interface RouteMeta {
+/** Só a posição (eixo, guias), numa medida sem outros metadados. Ver lineRole.ts. */
+export interface RoleMeta {
+  posicao?: LineRole;
+}
+
+export interface RouteMeta extends RoleMeta {
   /** Método de cálculo (por agora só o caminho geométrico mais curto na RRN). */
   metodo: 'rrn-caminho-mais-curto';
   /** Rede usada (ficheiro e entidade de origem). */
@@ -55,7 +61,7 @@ export interface RouteMeta {
  * coluna jsonb `route` (metadados do cálculo). O comprimento é sempre recalculado a partir dos
  * pontos; os valores aqui são o registo do momento do cálculo.
  */
-export interface OrthoMeta {
+export interface OrthoMeta extends RoleMeta {
   metodo: 'ortofoto-circulo';
   /** Estimativa por imagem aérea, sem precisão topográfica. */
   estimativa: true;
@@ -75,7 +81,7 @@ export interface OrthoMeta {
 }
 
 export const isOrthoMeta = (r: Measurement['route']): r is OrthoMeta => !!r && (r as OrthoMeta).metodo === 'ortofoto-circulo';
-export const isRouteMeta = (r: Measurement['route']): r is RouteMeta => !!r && !isOrthoMeta(r);
+export const isRouteMeta = (r: Measurement['route']): r is RouteMeta => !!r && !isOrthoMeta(r) && 'metodo' in r;
 
 /** Início da nota gerada pelo cálculo pela estrada (identifica as medições antigas — E5). */
 export const ROAD_NOTE_PREFIX = 'Medição por 2 pontos ao longo do eixo da Rede Rodoviária Nacional';
@@ -130,7 +136,7 @@ export interface Measurement {
   /** Última revisão confirmada pelo servidor (null/ausente = nunca enviada). Ver features/sync. */
   syncRev?: number | null;
   /** E5: metadados do cálculo pela estrada (só na origem 'estrada'); rotundas: metadados da ortofoto. */
-  route?: RouteMeta | OrthoMeta | null;
+  route?: RouteMeta | OrthoMeta | RoleMeta | null;
 }
 
 /** Campos acrescentados na v2 (valores atribuídos às medições da v1 na migração). */
@@ -497,14 +503,17 @@ export interface Quantity {
   formula: string;
 }
 
-type QInput = Pick<Measurement, 'kind' | 'coords' | 'width' | 'multiplier'> & { breaks?: number[] | null };
+type QInput = Pick<Measurement, 'kind' | 'coords' | 'width' | 'multiplier'> & { breaks?: number[] | null; route?: Measurement['route'] };
 
 /** Grandezas geométricas + quantidade final (com largura e multiplicador). */
 export function quantities(m: QInput): { geo: MeasureResult; main: Quantity; extra: Quantity | null } {
   const geo = measure(m.kind, m.coords, m.breaks ?? []);
-  const k = m.multiplier > 0 ? m.multiplier : 1;
+  const role = roleOf(m);
+  const mult = m.multiplier > 0 ? m.multiplier : 1;
+  // guias: lado direito e lado esquerdo da mesma estrada
+  const k = mult * roleFactor(role);
   const nf = (v: number, d = 2) => v.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const times = k !== 1 ? ` × ${k}` : '';
+  const times = `${mult !== 1 ? ` × ${mult}` : ''}${role === 'guias' ? ' × 2 guias' : role === 'ambos' ? ' × 3 (eixo + 2 guias)' : ''}`;
   if (m.kind === 'linha') {
     const main: Quantity = { value: geo.length * k, unit: 'm', formula: `${nf(geo.length)} m${times}` };
     const extra = m.width && m.width > 0 ? { value: geo.length * m.width * k, unit: 'm²' as const, formula: `${nf(geo.length)} m × ${nf(m.width, 2)} m${times}` } : null;

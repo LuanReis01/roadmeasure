@@ -4,6 +4,7 @@
  * (antes → depois) e o motivo. Só lê o histórico guardado; nada é reconstruído nem inventado.
  */
 import { formatPk } from '@roadmeasure/geo';
+import { ROLE_LABEL, type LineRole } from '../measure/lineRole';
 import type { ElementHistoryRow, MeasureHistoryEntry } from '../measure/db';
 
 export interface HistoryReportRow {
@@ -40,6 +41,7 @@ const FIELD: Record<string, string> = {
   deletedAt: 'apagada',
   gpsAccuracy: 'precisão GPS',
   origin: 'origem',
+  route: 'posição ou cálculo',
   kind: 'tipo',
   road: 'estrada',
   pkStart: 'PK inicial',
@@ -69,6 +71,10 @@ export function fmtValue(key: string, v: unknown): string {
   if (typeof v === 'string') {
     if (ISO.test(v)) return new Date(v).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     return v.length > 40 ? `${v.slice(0, 39)}…` : v;
+  }
+  if (key === 'route') {
+    const p = (v as { posicao?: LineRole }).posicao;
+    return p ? ROLE_LABEL[p] : 'sem posição';
   }
   const s = JSON.stringify(v);
   return s.length > 40 ? `${s.slice(0, 39)}…` : s;

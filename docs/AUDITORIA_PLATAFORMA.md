@@ -1299,3 +1299,8 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 
 - **Mudança.** Nas linhas escolhe-se Eixo ou Guias; as guias contam × 2. Sem migração. Medições anteriores não mudam.
 - **Verificação.** Testes automáticos e ecrãs em 375×812, 812×375 e 768×1024. Por fazer: V46 em aparelho real.
+
+### 5.53 Registo — Eixo e guias em Linha e 2 pontos (2026-12-19, v0.36.0)
+
+- **Mudança.** Só medir, Eixo, Guias (× 2) ou Eixo + guias (× 3), distinguidos no mapa. Sem migração (`route.posicao`). Medidas anteriores não mudam.
+- **Verificação.** Testes automáticos e ecrãs em 375×812 e 768×1024. Por fazer: V47 em aparelho real.

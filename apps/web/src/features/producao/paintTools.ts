@@ -30,7 +30,8 @@ export async function runTool(choice: Choice, tool: PaintTool) {
 
 /** Quantidade de uma medida do mapa, na unidade do catálogo. */
 export function measuredQty(m: Measurement): { value: number; unit: MarkUnit } {
-  const q = quantities(m).main;
+  // a posição (guias × 2) conta-se na marcação, não aqui: senão dobrava duas vezes
+  const q = quantities({ ...m, route: null }).main;
   return { value: q.value, unit: q.unit === 'm' ? 'ml' : q.unit };
 }
 

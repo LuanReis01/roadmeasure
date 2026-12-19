@@ -4,6 +4,7 @@ import { useMapStore } from '../../store/mapStore';
 import { buildOrthoMeta, showMeasureImagery } from './orthoMeasure';
 import type { Measurement, MeasureOrigin } from './db';
 import { createMeasurement, deleteMeasurement, listMeasurements, restoreMeasurement, updateMeasurement, type NewMeasurement } from './measureRepo';
+import { canHaveRole, roleOf, withRole, type LineRole } from './lineRole';
 import { activeProjectId } from './projects';
 import { planTwoPointMeasurement } from './roadMeasure';
 import { usePaintFlow } from '../producao/paintFlow';
@@ -59,6 +60,10 @@ interface MeasureState {
    */
   twoPoint: { phase: 'setup' } | { phase: 'done'; savedId: string } | null;
 
+  /** Linha e 2 pontos: só medir (null), eixo, guias ou as duas coisas. Volta a "só medir" ao abrir a ferramenta. */
+  role: LineRole | null;
+  setRole(r: LineRole | null): void;
+
   load(): Promise<void>;
   select(id: string | null): void;
   update(id: string, patch: Partial<Measurement>): Promise<void>;
@@ -106,6 +111,8 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   routing: false,
   notice: null,
   twoPoint: null,
+  role: null,
+  setRole: (role) => set({ role }),
 
   async load() {
     // só o projeto ativo (ver projects.ts)
@@ -137,14 +144,14 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
 
   startDraw(kind) {
-    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null, twoPoint: null });
+    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null, twoPoint: null, ...(kind === 'distancia' ? {} : { role: null }) });
     // rotunda / meia rotunda: medir sobre a ortofoto DGT mais recente
     if (isOrthoKind(kind)) showMeasureImagery();
     // medição por pontos pela estrada: preparar já a rede (em segundo plano) para o 2.º toque ser imediato
     if (kind === 'distancia' && get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
   },
   openTwoPoint() {
-    set({ draft: null, past: [], future: [], notice: null, twoPoint: { phase: 'setup' } });
+    set({ draft: null, past: [], future: [], notice: null, role: null, twoPoint: { phase: 'setup' } });
     if (get().followRoad) void import('./roadFollow').then((m) => m.prepareRoadGraph()).catch(() => {});
   },
   closeTwoPoint() {
@@ -236,6 +243,9 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
   async saveDraft(d) {
     let saved: Measurement | null = null;
+    // com uma marcação escolhida, a posição é a da marcação; senão, a escolhida no painel da ferramenta
+    const paint = usePaintFlow.getState().stage;
+    const role = !d.editingId && canHaveRole(d.kind) ? (paint?.at === 'medir' ? (paint.choice.position ?? null) : get().role) : null;
     // rotunda / meia rotunda: metadados da imagem e da estimativa (recalculados a cada gravação)
     const ms = useMapStore.getState();
     const ortho = isOrthoKind(d.kind) ? buildOrthoMeta(d.kind, d.coords, ms.map?.getZoom() ?? ms.zoom, ms.imagery) : undefined;
@@ -252,7 +262,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
         coords: plan.coords,
         // E5: calculada pela estrada → origem própria, com os metadados do cálculo
         origin: plan.route ? 'estrada' : d.origin,
-        route: plan.route,
+        route: withRole(plan.route, role),
         width: null,
         multiplier: 1,
         notes: plan.notes,
@@ -277,7 +287,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
         set({ draft: null, past: [], future: [], selectedId: d.editingId });
         return old ?? null;
       }
-      const pkPatch = old?.origin === 'pk' ? { road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null } : old?.origin === 'estrada' ? { route: null } : {};
+      const pkPatch = old?.origin === 'pk' ? { road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null } : old?.origin === 'estrada' ? { route: withRole(null, roleOf(old)) } : {};
       await get().update(d.editingId, { coords: d.coords, origin: d.origin, gpsAccuracy: d.gpsAccuracy, ...pkPatch, ...(ortho ? { route: ortho } : {}) });
       saved = get().list.find((x) => x.id === d.editingId) ?? null;
     } else {
@@ -296,7 +306,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
         pkQuality: null,
         pkSource: null,
         gpsAccuracy: d.gpsAccuracy,
-        ...(ortho ? { route: ortho } : {}),
+        route: ortho ?? withRole(null, role),
       });
     }
     set({ draft: null, past: [], future: [], selectedId: saved?.id ?? null });

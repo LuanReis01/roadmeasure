@@ -24,6 +24,7 @@ const FIELD_LABEL: Record<string, string> = {
   deletedAt: 'apagada',
   gpsAccuracy: 'precisão GPS',
   origin: 'origem',
+  route: 'posição ou cálculo',
 };
 
 /** Histórico de alterações de uma medição. */

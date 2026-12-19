@@ -4,6 +4,8 @@ import { isOrthoKind } from '@roadmeasure/geo';
 import { useGpsStore } from '../gps/gpsStore';
 import { isStale } from '../gps/follow';
 import { measureDb } from '../measure/db';
+import { roleOf, unionRole, withRole } from '../measure/lineRole';
+import { useMeasureStore } from '../measure/measureStore';
 import { readOnlyReason } from '../measure/projects';
 import { userName } from '../pk/identity';
 import { useSyncStore } from '../sync/syncStore';
@@ -48,7 +50,9 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
   }, [close]);
   useEffect(() => void body.current?.scrollTo(0, 0), [category]);
 
-  const pick = (item: CatalogItem | null, variant = '') => setChoice(item && { item, variant, position: fixedPosition(item) });
+  // a medida já diz se é eixo ou guias: fica logo escolhido
+  const known = existing ? roleOf(existing) : null;
+  const pick = (item: CatalogItem | null, variant = '') => setChoice(item && { item, variant, position: hasPosition(item) ? (fixedPosition(item) ?? (known === 'ambos' ? undefined : (known ?? undefined))) : undefined });
   const asLines = !q.trim() && category === 'linhas';
 
   return (
@@ -258,6 +262,11 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
     try {
       const l = newLine(c, { qty, variant, position, zone: (zone ?? suggested).trim(), notes: notes.trim(), by: userName() || '—', ...(m ? { measurementId: m.id } : {}) });
       const { docId } = await addToSheet(m?.projectId ?? activeProject, l);
+      if (m && position) {
+        // o mapa mostra a mesma posição; com eixo e guias na mesma medida, mostra as duas
+        const role = tool ? position : unionRole(roleOf(m), position);
+        if (role !== roleOf(m)) await useMeasureStore.getState().update(m.id, { route: withRole(m.route, role) }).catch(() => useMeasureStore.getState().setNotice('A medição foi adicionada, mas a posição não ficou gravada na medida do mapa.'));
+      }
       go({ at: 'feito', choice: { ...choice, position }, lineId: l.id, docId, tool });
     } catch (e) {
       setErr((e as Error).message);

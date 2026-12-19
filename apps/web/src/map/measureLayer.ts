@@ -5,6 +5,8 @@
 import type { GeoJSONSource, Map as MlMap, SymbolLayerSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
 import { Route, formatArea, formatLength, isOrthoKind, measure, openRing, orthoCurve, type LonLat } from '@roadmeasure/geo';
+import { ROLE_LABEL, drawnRole, hasEixo, hasGuias, roleOf } from '../features/measure/lineRole';
+import type { linksByMeasurement } from '../features/producao/docRepo';
 import type { Measurement } from '../features/measure/db';
 import { quantities } from '../features/measure/db';
 import type { Draft } from '../features/measure/measureStore';
@@ -13,7 +15,7 @@ export const SAVED_SRC = 'measure-saved';
 export const DRAFT_SRC = 'measure-draft';
 export const DRAFT_VERTEX = 'measure-draft-vertex';
 export const DRAFT_MID = 'measure-draft-mid';
-export const SAVED_CLICKABLE = ['measure-saved-line', 'measure-saved-fill', 'measure-saved-point'];
+export const SAVED_CLICKABLE = ['measure-mark-band', 'measure-saved-line', 'measure-saved-fill', 'measure-saved-point'];
 
 const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const COLOR = '#facc15';
@@ -35,13 +37,40 @@ export function addMeasureLayers(map: MlMap) {
   map.addSource(DRAFT_SRC, { type: 'geojson', data: empty });
   const sel = ['case', ['get', 'selected'], COLOR_SEL, COLOR] as unknown as string;
 
+  // eixo e guias (representação, não é um desenho à escala): faixa escura por baixo e as linhas por cima
+  const isMark = (k: string) => ['==', ['get', 'mark'], k] as unknown as boolean;
+  const bandWidth = (wide: number, narrow: number) => ['case', ['get', 'wide'], wide, narrow];
+  map.addLayer({
+    id: 'measure-mark-band',
+    type: 'line',
+    source: SAVED_SRC,
+    filter: isMark('band'),
+    layout: { 'line-join': 'round' },
+    paint: {
+      'line-color': ['case', ['get', 'selected'], '#0e7490', '#1f2937'],
+      'line-opacity': 0.75,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 13, bandWidth(14, 9), 17, bandWidth(22, 12), 20, bandWidth(40, 18)] as unknown as number,
+    },
+  });
+  // guias: uma linha de cada lado; eixo: uma linha tracejada ao meio
+  const side = (px: number) => ['*', ['get', 'side'], px];
+  map.addLayer({
+    id: 'measure-mark-guias',
+    type: 'line',
+    source: SAVED_SRC,
+    filter: isMark('guias'),
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': 2.5, 'line-offset': ['interpolate', ['linear'], ['zoom'], 13, side(5), 17, side(8), 20, side(16)] as unknown as number },
+  });
+  map.addLayer({ id: 'measure-mark-eixo', type: 'line', source: SAVED_SRC, filter: isMark('eixo'), layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR, 'line-width': 3, 'line-dasharray': [3, 1.5] } });
+
   // guardadas
-  map.addLayer({ id: 'measure-saved-fill', type: 'fill', source: SAVED_SRC, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': sel, 'fill-opacity': 0.25 } });
+  map.addLayer({ id: 'measure-saved-fill', type: 'fill', source: SAVED_SRC, filter: ['all', ['!', ['has', 'mark']], ['==', ['geometry-type'], 'Polygon']], paint: { 'fill-color': sel, 'fill-opacity': 0.25 } });
   map.addLayer({
     id: 'measure-saved-line',
     type: 'line',
     source: SAVED_SRC,
-    filter: ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]],
+    filter: ['all', ['!', ['has', 'mark']], ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': sel, 'line-width': ['case', ['get', 'selected'], 4, 3] },
   });
@@ -128,7 +157,7 @@ function centroid(ring: LonLat[]): LonLat {
   return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 }
 
-export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId: string | null, hiddenId: string | null) {
+export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId: string | null, hiddenId: string | null, paint?: ReturnType<typeof linksByMeasurement>) {
   const src = map.getSource(SAVED_SRC) as GeoJSONSource | undefined;
   if (!src) return;
   const features: Feature[] = [];
@@ -137,19 +166,31 @@ export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId
     const props = { id: m.id, selected: m.id === selectedId };
     const q = quantities(m);
     const qty = q.extra ? `${formatValue(q.main.value, q.main.unit)} · ${formatValue(q.extra.value, q.extra.unit)}` : formatValue(q.main.value, q.main.unit);
-    const label = `${m.name}\n${qty}`;
+    const role = roleOf(m);
+    const label = `${m.name}${role ? ` · ${ROLE_LABEL[role]}` : ''}\n${qty}`;
+    const lines = (paint?.get(m.id) ?? []).map((x) => x.line);
+    const drawn = drawnRole(m, lines);
+    /** Uma linha simples ou, quando se sabe o que é, as guias e/ou o eixo sobre uma faixa escura. */
+    const pushLine = (coordinates: LonLat[]) => {
+      const geometry = { type: 'LineString' as const, coordinates };
+      const add = (o: object) => features.push({ type: 'Feature', properties: { ...props, ...o }, geometry });
+      if (!drawn) return void add({});
+      add({ mark: 'band', wide: hasGuias(drawn) });
+      if (hasGuias(drawn)) for (const side of [-1, 1]) add({ mark: 'guias', side });
+      if (hasEixo(drawn)) add({ mark: 'eixo' });
+    };
     if (m.kind === 'percurso' && m.coords.length >= 2) {
       const parts = splitAtBreaks(m.coords, m.breaks ?? []).filter((p) => p.length >= 2);
-      for (const part of parts) features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: part } });
+      for (const part of parts) pushLine(part);
       // rótulo no troço mais longo (não no intervalo de uma pausa)
       const longest = parts.reduce((a, b) => (new Route(b).length > new Route(a).length ? b : a), parts[0] ?? m.coords);
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: midAlong(longest) } });
     } else if (m.kind === 'distancia' && m.coords.length === 2) {
-      features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: m.coords } });
+      pushLine(m.coords);
       for (const p of m.coords) features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: p } });
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: midAlong(m.coords) } });
     } else if (m.kind === 'linha' && m.coords.length >= 2) {
-      features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: m.coords } });
+      pushLine(m.coords);
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: midAlong(m.coords) } });
     } else if (m.kind === 'area' && m.coords.length >= 3) {
       const ring = openRing(m.coords);
@@ -159,7 +200,7 @@ export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId
       // rotunda: o círculo ajustado; meia rotunda: o arco (os pontos marcados por cima)
       const c = orthoCurve(m.kind, m.coords);
       const line = c.outline.length >= 2 ? c.outline : m.coords;
-      features.push({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: line } });
+      pushLine(line);
       for (const p of m.coords) features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: p } });
       const at = m.kind === 'rotunda' && c.center ? c.center : midAlong(line);
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: at } });

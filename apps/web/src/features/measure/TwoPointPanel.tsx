@@ -14,6 +14,10 @@ import { quantities } from './db';
 import { useMeasureStore } from './measureStore';
 import { ROAD_SNAP_M } from './roadMeasure';
 import PaintStrip from '../producao/PaintStrip';
+import { usePaintFlow } from '../producao/paintFlow';
+import RolePicker from './RolePicker';
+import { roleOf } from './lineRole';
+import { roleText } from './roleText';
 
 const btn = 'rounded-lg px-3 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:px-3.5 pointer-coarse:py-2.5 pointer-coarse:text-sm';
 /** Botões principais: grandes, com ícone e texto. */
@@ -73,6 +77,9 @@ export default function TwoPointPanel() {
   const routing = useMeasureStore((s) => s.routing);
   const followRoad = useMeasureStore((s) => s.followRoad);
   const list = useMeasureStore((s) => s.list);
+  const role = useMeasureStore((s) => s.role);
+  const setRole = useMeasureStore((s) => s.setRole);
+  const painting = usePaintFlow((s) => s.stage?.at === 'medir');
   const { addVertex, finish, cancel, closeTwoPoint } = useMeasureStore.getState();
   const status = useGpsStore((s) => s.status);
   const fix = useGpsStore((s) => s.fix);
@@ -129,6 +136,7 @@ export default function TwoPointPanel() {
 
       <PaintStrip qty={null} />
       <div className="space-y-2 px-3 py-2 text-slate-300">
+        {phase !== 'done' && !painting && <RolePicker value={role} onChange={setRole} disabled={routing} />}
         {phase === 'setup' && (
           <>
             <p>Toque em <b className="text-white">Iniciar</b> para ligar o GPS. Depois, em cada ponto, toque em <b className="text-white">Adicionar ponto</b>.</p>
@@ -165,6 +173,18 @@ export default function TwoPointPanel() {
           </>
         )}
 
+        {phase === 'done' && saved && roleOf(saved) && <p className="font-semibold text-white">{roleText(quantities(saved).geo.length, roleOf(saved)!)}</p>}
+        {phase === 'done' && saved && (
+          <button
+            className={`${btn} border border-amber-700 bg-amber-950/50 text-amber-100 hover:bg-amber-900/60`}
+            onClick={() => {
+              closeTwoPoint();
+              usePaintFlow.getState().open('linhas', { measurementId: saved.id });
+            }}
+          >
+            Dar uma marcação de pintura
+          </button>
+        )}
         {phase === 'done' && (
           <p>
             <span className="text-green-400">✓ Guardada</span>

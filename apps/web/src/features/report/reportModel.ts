@@ -5,6 +5,7 @@
  */
 import { formatPk, type LonLat, type MeasureKind, type PkQuality } from '@roadmeasure/geo';
 import { isOrthoMeta, quantities, type ElementState, type Measurement, type MeasureOrigin } from '../measure/db';
+import { ROLE_LABEL, roleOf, type LineRole } from '../measure/lineRole';
 import { STATE_LABEL } from '../elements/catalog';
 import { gpsNotes, gpsSummary, inPkInterval, type GpsSummary, type ReportExtras } from './reportExtras';
 
@@ -60,6 +61,8 @@ export interface ReportRow {
   /** Área geodésica (m²) — só áreas. */
   area: number | null;
   width: number | null;
+  /** eixo, guias ou as duas coisas; null = só medir */
+  role: LineRole | null;
   multiplier: number;
   /** Quantidade final (com multiplicador) e unidade. */
   quantity: number;
@@ -141,7 +144,8 @@ export function toRow(m: Measurement, n: number): ReportRow {
   return {
     n,
     id: m.id,
-    name: m.name,
+    name: roleOf(m) ? `${m.name} · ${ROLE_LABEL[roleOf(m)!]}` : m.name,
+    role: roleOf(m),
     kind: m.kind,
     kindLabel: KIND_LABEL[m.kind],
     road: m.road,

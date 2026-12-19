@@ -136,7 +136,12 @@ function drawMap(w: Writer, rows: ReportRow[], extras: PdfExtras) {
     else if (r.kind === 'pontos') r.coords.forEach((p) => { const [x, y] = toPage(p); d.circle(x, y, 2.2, { fill: c }); });
     else if (r.kind === 'rotunda' || r.kind === 'meia-rotunda') d.path(orthoOutline(r.kind, r.coords).map(toPage), { stroke: c, width: 1.8 });
     else if (r.kind === 'percurso') splitAtBreaks(r.coords, r.breaks).forEach((part) => d.path(part.map(toPage), { stroke: c, width: 1.6 }));
-    else d.path(r.coords.map(toPage), { stroke: c, width: 1.8, dash: r.kind === 'distancia' ? [4, 2] : undefined });
+    else if (r.role === 'guias' || r.role === 'ambos') {
+      // guias: uma linha de cada lado (traço largo com o interior a branco); com o eixo, mais uma ao meio
+      d.path(r.coords.map(toPage), { stroke: c, width: 5 });
+      d.path(r.coords.map(toPage), { stroke: [1, 1, 1], width: 2.8 });
+      if (r.role === 'ambos') d.path(r.coords.map(toPage), { stroke: c, width: 0.9, dash: [4, 2] });
+    } else d.path(r.coords.map(toPage), { stroke: c, width: 1.8, dash: r.kind === 'distancia' ? [4, 2] : undefined });
   }
   // números (ligam ao Nº da tabela)
   for (const r of rows) {

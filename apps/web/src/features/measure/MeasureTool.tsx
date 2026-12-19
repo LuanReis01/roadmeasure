@@ -9,9 +9,14 @@ import { useGpsStore } from '../gps/gpsStore';
 import { useMeasureStore } from './measureStore';
 import { canFinish, useDrawing } from './useDrawing';
 import { ROAD_SNAP_M } from './roadMeasure';
+import RolePicker from './RolePicker';
+import { roleText } from './roleText';
+import { usePaintFlow } from '../producao/paintFlow';
+import { linksByMeasurement } from '../producao/docRepo';
+import { useLive } from '../producao/useLive';
 import TwoPointPanel from './TwoPointPanel';
 import PaintStrip from '../producao/PaintStrip';
-import { quantities } from './db';
+import { measureDb, quantities } from './db';
 
 const KIND_TITLE: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Contar elementos', distancia: '2 pontos', percurso: 'Percurso', rotunda: 'Rotunda (ortofoto)', 'meia-rotunda': 'Meia rotunda (ortofoto)' };
 
@@ -25,8 +30,10 @@ const grey = `${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`;
  */
 export default function MeasureTool() {
   useDrawing();
-  const { draft, past, future, snap, followRoad, routing, notice, undo, redo, cancel, finish, removeLast, addVertex, setSnap, setFollowRoad, setNotice, list, selectedId, load, loaded } =
+  const { draft, past, future, snap, followRoad, routing, notice, undo, redo, cancel, finish, removeLast, addVertex, setSnap, setFollowRoad, setNotice, list, selectedId, load, loaded, role, setRole } =
     useMeasureStore();
+  const painting = usePaintFlow((s) => s.stage?.at === 'medir');
+  const paint = useLive(async () => linksByMeasurement(await measureDb.prodDocs.toArray()), []);
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
   const fix = useGpsStore((s) => s.fix);
@@ -45,8 +52,8 @@ export default function MeasureTool() {
 
   // medições guardadas no mapa (a que está a ser editada fica escondida)
   useEffect(() => {
-    if (map && styleReady) setSavedMeasurements(map, list, selectedId, draft?.editingId ?? null);
-  }, [map, styleReady, list, selectedId, draft?.editingId]);
+    if (map && styleReady) setSavedMeasurements(map, list, selectedId, draft?.editingId ?? null, paint);
+  }, [map, styleReady, list, selectedId, draft?.editingId, paint]);
 
   const toast = notice && (
     <div role="status" className="absolute bottom-3 left-2 right-[4.5rem] z-30 flex items-start gap-2 rounded-lg border border-amber-500/70 bg-slate-900/95 px-3 py-2 text-xs text-amber-100 shadow-xl sm:left-1/2 sm:right-auto sm:w-[28rem] sm:-translate-x-1/2 pointer-coarse:text-sm">
@@ -134,6 +141,12 @@ export default function MeasureTool() {
           {draft.gpsAccuracy !== null && <span className="text-slate-400">GPS ± {Math.round(draft.gpsAccuracy)} m</span>}
         </div>
         {!draft.editingId && <PaintStrip qty={ready || draft.kind === 'pontos' ? quantities({ kind: draft.kind, coords: draft.coords, multiplier: 1, width: null }).main.value : null} />}
+        {draft.kind === 'linha' && !draft.editingId && !painting && (
+          <div className="space-y-1.5 border-b border-slate-700 px-3 py-2">
+            <RolePicker value={role} onChange={setRole} />
+            {role && ready && <p className="text-slate-300">{roleText(r.length, role)}</p>}
+          </div>
+        )}
         {ortho && (
           // compacto: no telemóvel o painel não pode tapar a rotunda
           <div className="border-b border-slate-700 px-3 py-1 text-[11px] leading-snug pointer-coarse:text-xs">

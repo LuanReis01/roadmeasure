@@ -1,4 +1,4 @@
-# Pinturas: sinalização horizontal (v0.35.0)
+# Pinturas: sinalização horizontal (v0.36.0)
 
 Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com duas entradas: **Medições** e **Registo Diário**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
 
@@ -47,6 +47,14 @@ Decisão do utilizador (2026-12-19): nas linhas escolhe-se **Eixo** ou **Guias**
 - Medições anteriores não mudam (contam uma vez); pode indicar-se a posição enquanto a folha estiver em rascunho.
 - Trocar entre Eixo e Guias mantém o comprimento medido. O PDF mostra "Guias: 2 × 500 ml"; o Excel tem as colunas Posição e Medido.
 - A mesma medida do mapa pode dar o eixo e as guias; não entra duas vezes com a mesma posição.
+
+### Só medir, eixo ou guias em Linha e 2 pontos (v0.36.0)
+
+- Linha e 2 pontos têm quatro opções: **Só medir** (a que aparece ao abrir), **Eixo** (× 1), **Guias** (× 2, lado direito e esquerdo) e **Eixo + guias** (× 3). Nos percursos, e em medidas já feitas, escolhe-se no detalhe da medição.
+- O total a contar assim vale na lista, nos relatórios, na progressiva e na base central. O comprimento medido não muda.
+- Guarda-se em `route.posicao` (jsonb que o servidor já aceita): **sem migração**. Ver `features/measure/lineRole.ts`.
+- Mapa: guias = uma linha branca de cada lado; eixo = linha amarela tracejada ao meio; só medir = linha amarela simples. É uma representação, não um desenho à escala nem do tipo de linha (decisão do utilizador, 2026-12-19).
+- Ao dar uma marcação de pintura, a posição passa para a marcação e a quantidade parte do comprimento medido: nunca dobra duas vezes.
 
 ## 3. Cálculo
 

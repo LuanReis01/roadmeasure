@@ -336,6 +336,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V44** Registo diário completo | **Pinturas** → **Registo Diário** → **Novo registo diário**. Preencher trabalhadores, viatura, material e fotografia. **Exportar PDF** e **Excel**. | As medições do dia já estão em "Produção do dia", uma só vez. Os ficheiros chamam-se "Registo Diário de Produção". |
 | **V45** Pinturas em dois aparelhos | A mede sem rede, liga a rede e sincroniza. B sincroniza e abre **Pinturas** → **Medições**. | B vê a mesma medição, sem repetidos, e **Ver no mapa** funciona. |
 | **V46** Eixo e guias (v0.35.0) | 1) **Medir** → **Linhas longitudinais** → LBC → 0,10 m → **Guias** → escrever 500 em "Comprimento já medido" → **Continuar** → **Adicionar às medições**. 2) Repetir com **Eixo**. 3) **Pinturas** → **Medições** → **Exportar PDF**. | 1) 2 × 500 ml × 0,100 = 100 m². 2) 50 m². 3) O PDF indica "Guias: 2 × 500 ml" e "Eixo". |
+| **V47** Eixo e guias em Linha e 2 pontos (v0.36.0) | 1) **Medir** → **Linha** → **Guias** → marcar a linha → **Concluir**. 2) Repetir com **Eixo** e com **Só medir**. 3) **Medir** → **2 pontos** → **Eixo + guias** → **Iniciar** → 2 pontos → **Finalizar**. | 1) Duas linhas no mapa e o dobro do comprimento. 2) Linha tracejada; linha simples; sem dobrar. 3) Três linhas e o triplo do comprimento. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

@@ -5,6 +5,8 @@ import { formatValue } from '../../map/measureLayer';
 import { usePkStore } from '../pk/pkStore';
 import { QualityBadge } from '../pk/PkInfo';
 import { isOrthoMeta, isRouteMeta, measureDb, quantities, type Measurement } from './db';
+import RolePicker from './RolePicker';
+import { ROLE_LABEL, canHaveRole, roleOf, withRole } from './lineRole';
 import { useMeasureStore } from './measureStore';
 import { useTrackStore } from '../track/trackStore';
 import { BackupTools, DeletedList, HistoryList } from './MeasureExtras';
@@ -84,7 +86,7 @@ export default function MeasurePanel() {
                         <span className="ml-auto shrink-0 font-mono text-xs text-slate-200">{formatValue(q.main.value, q.main.unit)}</span>
                       </span>
                       <span className="block text-[11px] text-slate-400">
-                        {KIND_LABEL[m.kind]}
+                        {KIND_LABEL[m.kind]}{roleOf(m) && ` · ${ROLE_LABEL[roleOf(m)!]}`}
                         {m.road && m.pkStart !== null && m.pkEnd !== null ? ` · ${m.road} ${formatPk(m.pkStart)}–${formatPk(m.pkEnd)}` : ''}
                         {q.extra ? ` · ${formatValue(q.extra.value, q.extra.unit)}` : ''}
                       </span>
@@ -144,6 +146,7 @@ function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Meas
         Nome
         <input value={name} onChange={(e) => setName(e.target.value)} className="mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-sm text-slate-100" />
       </label>
+      {canHaveRole(m.kind) && <RolePicker value={roleOf(m)} disabled={busy} onChange={(r) => void onUpdate({ route: withRole(m.route, r) })} />}
       <div className="space-y-1 rounded border border-amber-800/70 bg-amber-950/30 p-2">
         {paint.map(({ line }) => (
           <p key={line.id} className="text-amber-100">

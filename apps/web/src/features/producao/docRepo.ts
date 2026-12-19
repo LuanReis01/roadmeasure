@@ -6,6 +6,7 @@
 import { measureDb } from '../measure/db';
 import { assertWritable } from '../measure/projects';
 import { userName } from '../pk/identity';
+import { roleOf, withRole } from '../measure/lineRole';
 import { KIND_LABEL, STATUS_LABEL, POSITION_LABEL, configOf, isLocked, isVoid, lineName, passes, measuredOf, qtyText, submitProblems, uniqueLines, type CatalogItem, type DocData, type DocKind, type LinePosition, type ProdFunc, type ProdLine } from './model';
 import type { ProdDoc, ProdLogRow, ProdSettings } from './types';
 
@@ -209,8 +210,17 @@ export const removeLine = (id: string, lineId: string, reason?: string) =>
   saveData(id, (d) => ({ ...d, lines: d.lines.filter((l) => l.id !== lineId), photos: d.photos.map((p) => (p.lineId === lineId ? { ...p, lineId: null } : p)) }), reason);
 
 /** Muda entre eixo e guias, mantendo o comprimento medido (nas guias conta a dobrar). */
-export const setPosition = (id: string, lineId: string, position: LinePosition, reason?: string) =>
-  saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, position, qty: measuredOf(l) * passes(position) } : l)) }), reason);
+export async function setPosition(id: string, lineId: string, position: LinePosition, reason?: string) {
+  const was = (await measureDb.prodDocs.get(id))?.data.lines.find((l) => l.id === lineId);
+  const doc = await saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, position, qty: measuredOf(l) * passes(position) } : l)) }), reason);
+  // a medida do mapa acompanha, se dizia o mesmo que esta marcação (com eixo e guias, fica como está)
+  const m = was?.measurementId ? await measureDb.measurements.get(was.measurementId) : undefined;
+  if (m && was?.position && roleOf(m) === was.position && was.position !== position) {
+    const { useMeasureStore } = await import('../measure/measureStore');
+    await useMeasureStore.getState().update(m.id, { route: withRole(m.route, position) });
+  }
+  return doc;
+}
 
 /** Passa uma medição para a versão atual do catálogo — só por decisão de quem edita. */
 export const refreshLine = (id: string, lineId: string, c: CatalogItem, reason?: string) =>

@@ -357,3 +357,7 @@ Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md) e [AUDITORIA_PLATAFORMA
 ## 25. Registo — Eixo e guias → v0.35.0 (2026-12-19)
 
 Feito: escolha Eixo / Guias nas linhas, guias × 2. Falta V46. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
+
+## 26. Registo — Eixo e guias em Linha e 2 pontos → v0.36.0 (2026-12-19)
+
+Feito. Falta V47. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
