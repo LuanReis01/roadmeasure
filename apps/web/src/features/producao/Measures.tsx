@@ -68,6 +68,12 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
       await exportSheet(shown.map((r) => ({ ...r, project: name(r.doc.projectId) })), { from, to }, format);
     });
 
+  const exportModel = () =>
+    void run(async () => {
+      const { exportFolha } = await import('./exportFiles');
+      await exportFolha(shown.map((r) => ({ ...r, project: name(r.doc.projectId) })), { from, to });
+    });
+
   return (
     <div className="mx-auto max-w-4xl space-y-3 p-3 pb-24">
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Tipo de pintura">
@@ -123,9 +129,10 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
           <section className="space-y-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
             <h3 className="font-semibold">Folha de Medição</h3>
             <p className="text-xs text-slate-400">Com as {shown.length} medição(ões) mostradas{type ? ` (${TYPE_LABEL[type]})` : ''}.</p>
+            <button className={`${btnMain} w-full`} disabled={busy} onClick={exportModel}>Folha da empresa (Excel)</button>
             <div className="grid grid-cols-2 gap-2">
               <button className={btn} disabled={busy} onClick={() => exportAs('pdf')}>Exportar PDF</button>
-              <button className={btn} disabled={busy} onClick={() => exportAs('xlsx')}>Exportar Excel</button>
+              <button className={btn} disabled={busy} onClick={() => exportAs('xlsx')}>Excel detalhado</button>
             </div>
           </section>
         </>

@@ -4,7 +4,8 @@
  */
 import { PAINT_KIND_LABEL, fmtDay, paintKind } from './model';
 import { docNumber } from './docRepo';
-import type { SheetInfo, XlsxRow } from './prodExport';
+import type { FolhaHead } from './folhaModelo';
+import { statusNote, type SheetInfo, type XlsxRow } from './prodExport';
 import type { ProdDoc } from './types';
 
 const uniq = (l: string[]) => [...new Set(l.map((x) => x.trim()).filter(Boolean))];
@@ -41,6 +42,22 @@ export function sheetInfo(rows: XlsxRow[], range: { from: string; to: string }):
       ['Folhas', joined(docs.map(docNumber))],
     ],
     extra: new Map(rows.map(({ line, doc, project }) => [line.id, [manyDays && fmtDay(doc.data.date), projects.length > 1 && project].filter(Boolean).join(' · ')])),
+  };
+}
+
+/** Cabeçalho da folha no modelo da empresa. */
+export function folhaHead(rows: XlsxRow[], range: { from: string; to: string } = { from: '', to: '' }): FolhaHead {
+  const docs = docsOf(rows);
+  const s = sheetInfo(rows, range);
+  const one = docs.length === 1 ? docs[0] : undefined;
+  return {
+    // o número da folha só existe quando é uma folha só
+    number: one && (one.no !== null || one.data.number.trim()) ? docNumber(one) : '1',
+    date: s.period,
+    centroCusto: joined(docs.map((d) => d.data.centroCusto)),
+    empreitada: s.project,
+    cliente: joined(docs.map((d) => d.data.cliente)),
+    note: one ? statusNote(one) : s.note,
   };
 }
 

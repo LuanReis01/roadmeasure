@@ -118,6 +118,12 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
       await exportDoc(doc, lines.linked.map((x) => x.doc), ctx.project?.name ?? 'Projeto', format);
     });
 
+  const exportModel = () =>
+    void run(async () => {
+      const { exportFolha } = await import('./exportFiles');
+      await exportFolha([doc, ...lines.linked.map((x) => x.doc)].flatMap((d) => d.data.lines.map((line) => ({ line, doc: d, project: ctx.project?.name ?? 'Projeto' }))));
+    });
+
   const answer = async (text: string) => {
     if (ask === 'corrigir') {
       setFix(text);
@@ -313,8 +319,9 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
       </Section>
 
       <div className="grid grid-cols-2 gap-2">
+        <button className={`${btn} col-span-2`} disabled={busy} onClick={exportModel}>Folha da empresa (Excel)</button>
         <button className={btn} disabled={busy} onClick={() => exportAs('pdf')}>Exportar PDF</button>
-        <button className={btn} disabled={busy} onClick={() => exportAs('xlsx')}>Exportar Excel</button>
+        <button className={btn} disabled={busy} onClick={() => exportAs('xlsx')}>Excel detalhado</button>
       </div>
     </div>
   );

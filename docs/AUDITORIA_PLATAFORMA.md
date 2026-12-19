@@ -1310,3 +1310,9 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Mudança.** Percurso "Eixo + guias": guias constantes, eixo por troços, cálculo no fim. Sem migração.
 - **Problema encontrado.** Parar o carro mais de 15 s abria uma lacuna mesmo com GPS a chegar, e o troço seguinte não era contado. Corrigido nas regras adaptativas versão 2, só para percursos novos.
 - **Verificação.** Testes automáticos e percurso simulado em 375×812 e 768×1024, com paragem longa, troço sem eixo e correção no resumo. Por fazer: V48 no carro.
+
+### 5.55 Registo — Folha de medições no modelo da empresa (2026-12-19, v0.38.0)
+
+- **Mudança.** Excel no modelo da empresa, com fórmulas e partes diárias.
+- **Problema encontrado.** Raias oblíquas (área envolvente) e Yellow Box multiplicavam pelo valor que a folha usa para dividir. Corrigido na migração 0017, por aplicar.
+- **Verificação.** Testes automáticos, migração em base real em memória e ficheiro aberto e recalculado no Microsoft Excel. Por fazer: V49.

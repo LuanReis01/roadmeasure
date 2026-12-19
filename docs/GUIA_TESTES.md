@@ -168,6 +168,13 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0016%';` → **24** (menos, se algum código já tiver sido mudado à mão).
 3. Na aplicação, sincronizar e abrir **Pinturas** → **Mais opções** → **Catálogo**: "Bandas cromáticas" mostra **M20**.
 
+### 0.16 Aplicar a migração 0017 no Supabase (fatores da folha de medições)
+Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0017_fatores_folha.sql`](../db/migrations/0017_fatores_folha.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0017%';` → **31** (menos, se algum fator já tiver sido mudado à mão).
+3. Na aplicação, sincronizar.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -338,6 +345,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V46** Eixo e guias (v0.35.0) | 1) **Medir** → **Linhas longitudinais** → LBC → 0,10 m → **Guias** → escrever 500 em "Comprimento já medido" → **Continuar** → **Adicionar às medições**. 2) Repetir com **Eixo**. 3) **Pinturas** → **Medições** → **Exportar PDF**. | 1) 2 × 500 ml × 0,100 = 100 m². 2) 50 m². 3) O PDF indica "Guias: 2 × 500 ml" e "Eixo". |
 | **V47** Eixo e guias em Linha e 2 pontos (v0.36.0) | 1) **Medir** → **Linha** → **Guias** → marcar a linha → **Concluir**. 2) Repetir com **Eixo** e com **Só medir**. 3) **Medir** → **2 pontos** → **Eixo + guias** → **Iniciar** → 2 pontos → **Finalizar**. | 1) Duas linhas no mapa e o dobro do comprimento. 2) Linha tracejada; linha simples; sem dobrar. 3) Três linhas e o triplo do comprimento. |
 | **V48** Mudar o tipo do eixo no carro (v0.37.0) | 1) **Medir** → **Eixo + guias em percurso** → escolher guias e eixo contínuo → **Iniciar de carro**. 2) Parar o carro em segurança onde começa a tracejada → **Mudar o tipo do eixo** → escolher → **Mudar a partir daqui** → seguir. 3) **Terminar** → **Concluir revisão**. 4) **Adicionar às medições**. | 2) A distância continua, sem perder metros. 3) Guias com o comprimento total × 2 e cada tipo de eixo com os seus metros; os metros de eixo somam o percurso. 4) Uma medição de guias e uma por tipo de eixo em Pinturas. |
+| **V49** Folha da empresa (v0.38.0) | Depois da 0017 (0.16). 1) **Pinturas** → **Medições** → **Folha da empresa (Excel)**. 2) Abrir no Excel e comparar com a aplicação. 3) Medir 90 m² de raias, área envolvente 0,30, e exportar de novo. | 1) Descarrega um ficheiro .xlsx. 2) Mesmo desenho da folha da empresa e os mesmos totais Spray, Manual e Geral. 3) 20 m² de área pintada. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

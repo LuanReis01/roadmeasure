@@ -74,6 +74,18 @@ Decisão do utilizador (2026-12-19): nas linhas escolhe-se **Eixo** ou **Guias**
 - Um elemento sem fator confirmado pode ser registado, mas não entra nas somas e impede a submissão. O servidor também o recusa.
 - O servidor confirma que o fator da medição é o da versão indicada do catálogo.
 
+### Igual à folha de medições da empresa (v0.38.0)
+
+O utilizador entregou o Excel "FOLHA DE MEDIÇÕES" (2026-12-19). Os fatores vêm das fórmulas desse ficheiro:
+
+- **Raias oblíquas (área envolvente) e Yellow Box:** a folha **divide** por 4,5 ou 2,67. O catálogo multiplicava, o que dava áreas 20 ou 7 vezes maiores.
+- **Tracejadas:** valor sem arredondar (0,0714286 em vez de 0,071).
+- **Triângulo de 3,22 m²:** é o de H = 6,00 m.
+
+A correção é a migração [`0017_fatores_folha.sql`](../db/migrations/0017_fatores_folha.sql) (31 elementos). Enquanto não for aplicada, o catálogo mantém os valores antigos. As medições já feitas não mudam; em rascunho, cada uma pode passar para a versão nova.
+
+Por confirmar: nas **bandas cromáticas** a folha mostra 1,000 mas a fórmula multiplica por 2. A aplicação conta 1.
+
 ## 4. Folhas, diários e duplicações
 
 - Uma medição pertence a **um só** registo e tem um identificador único na base de dados.
@@ -153,6 +165,7 @@ Tudo grava primeiro no aparelho. O registo mostra sempre se está por enviar. Re
 ## 9. Exportações
 
 - **Folha de Medição** (Pinturas → Medições): PDF e Excel com as medições mostradas, depois dos filtros, mesmo de várias folhas. Não cria registos. Diz quantas estão aprovadas.
+- **Folha da empresa (Excel):** o modelo da empresa, com os mesmos blocos, cores e fórmulas, mais as 7 marcações do catálogo que não tinha. As quantidades vão para PARTES DIÁRIAS, uma coluna por dia. Uma medição com outro fator fica numa linha própria, para o total ser o da aplicação. Código em `folhaModelo/`.
 - **Registo Diário de Produção:** PDF e Excel do diário, com o tipo de pintura e as observações de trabalhadores e meios.
 - **PDF:** identificação, medições com imagem, subtotais e totais, equipa, meios, materiais, qualidade, segurança, fotografias e validações. Diz em cima se não está aprovado.
 - **Excel:** folhas Identificação ou Diário, Medições, Resumo e Validações. Área e somas são fórmulas; as imagens estão incorporadas.

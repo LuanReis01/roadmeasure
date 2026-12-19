@@ -8,7 +8,8 @@ import { lineImageKey, markArt, type MarkArt } from './markArt';
 import { docNumber } from './docRepo';
 import { buildPeriodXlsx, buildProdPdf, buildProdXlsx, buildSheetXlsx, type ExportImage, type ExportInput, type XlsxRow } from './prodExport';
 import { KIND_LABEL, type ProdLine } from './model';
-import { sheetInfo, virtualDoc } from './sheetExport';
+import { buildFolha, folhaAssets } from './folhaModelo';
+import { folhaHead, sheetInfo, virtualDoc } from './sheetExport';
 import type { ProdDoc } from './types';
 
 async function toJpeg(png: Uint8Array): Promise<Uint8Array | undefined> {
@@ -99,6 +100,14 @@ export async function exportDoc(doc: ProdDoc, linked: ProdDoc[], projectName: st
   const name = clean(`${KIND_LABEL[doc.kind].normalize('NFD').replace(/\p{M}/gu, '')}_${doc.no === null && !doc.data.number ? 'sem_numero' : docNumber(doc)}_${doc.data.date}_${projectName}`);
   if (format === 'pdf') download(buildProdPdf(input), `${name}.pdf`, 'application/pdf');
   else download(buildProdXlsx(input), `${name}.xlsx`, XLSX);
+}
+
+/** Excel no modelo da folha de medições da empresa, com as medições de uma ou de várias folhas. */
+export async function exportFolha(rows: XlsxRow[], range?: { from: string; to: string }) {
+  if (!rows.length) throw new Error('Não há medições para exportar.');
+  const head = folhaHead(rows, range);
+  const bytes = buildFolha(rows, head, await folhaAssets(), { generatedBy: userName() || '—', generatedAt: new Date() });
+  download(bytes, `${clean(`Folha_de_Medicoes_${head.date.replace(/\//g, '-')}_${head.empreitada}`)}.xlsx`, XLSX);
 }
 
 export async function exportPeriod(rows: XlsxRow[], title: string) {

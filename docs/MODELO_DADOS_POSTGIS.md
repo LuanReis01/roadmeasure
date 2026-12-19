@@ -271,4 +271,6 @@ Valores estimados por cálculo (tamanho de linha + índice), **não medidos** �
 
 A migração 0016 só cria versões novas de 24 elementos do catálogo, com os códigos do RST.
 
+A migração 0017 só cria versões novas de 31 elementos, com os fatores da folha de medições da empresa.
+
 Regras e permissões: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).

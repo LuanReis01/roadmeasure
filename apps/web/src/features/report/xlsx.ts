@@ -17,7 +17,9 @@ export type Cell =
   | { t: 's'; v: string; s?: number }
   | { t: 'n'; v: number | null; s?: number }
   | { t: 'd'; v: string | Date; s?: number }
-  | { t: 'f'; f: string; v: number; s?: number };
+  | { t: 'f'; f: string; v: number; s?: number }
+  /** célula vazia, só com o desenho */
+  | { t: 'b'; s: number };
 
 // estilos (índices de cellXfs em styles.xml)
 export const S = { normal: 0, bold: 1, num2: 2, date: 3, int: 4, totalNum: 5, title: 6, header: 7, totalInt: 8, wrap: 9, num3: 10, num6: 11, mid: 12, total3: 13, int0: 14 } as const;
@@ -52,6 +54,8 @@ function cellXml(c: Cell | null, ref: string): string {
       return c.v === null || !Number.isFinite(c.v) ? '' : `<c r="${ref}"${s}><v>${c.v}</v></c>`;
     case 'd':
       return `<c r="${ref}" s="${c.s ?? S.date}"><v>${excelSerial(typeof c.v === 'string' ? new Date(c.v) : c.v)}</v></c>`;
+    case 'b':
+      return `<c r="${ref}" s="${c.s}"/>`;
     case 'f':
       return `<c r="${ref}"${s}><f>${xmlEsc(c.f)}</f><v>${c.v}</v></c>`;
   }
@@ -77,8 +81,17 @@ export interface Sheet {
   images?: SheetImage[];
   /** ao imprimir, caber na largura de uma página */
   fitWidth?: boolean;
+  /** ao imprimir, caber neste número de páginas em altura */
+  fitPages?: number;
   /** altura de linhas (índice a partir de 0 → pontos) */
   heights?: Map<number, number>;
+  merges?: string[];
+  /** estilo das colunas sem conteúdo */
+  defaultStyle?: number;
+  /** esconde as colunas a partir desta (a partir de 1) */
+  hideFrom?: number;
+  /** quebras de página depois destas linhas (a partir de 1) */
+  breaks?: number[];
 }
 
 function sheetXml(sh: Sheet): string {
@@ -92,14 +105,17 @@ function sheetXml(sh: Sheet): string {
   const pane = sh.freezeRow
     ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freezeRow}" topLeftCell="A${sh.freezeRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
-  const cols = `<cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+  const colStyle = sh.defaultStyle ? ` style="${sh.defaultStyle}"` : '';
+  const cols = `<cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}"${colStyle} customWidth="1"/>`).join('')}${sh.hideFrom ? `<col min="${sh.hideFrom}" max="16384" width="9"${colStyle} hidden="1"/>` : ''}</cols>`;
+  const merges = sh.merges?.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+  const breaks = sh.breaks?.length ? `<rowBreaks count="${sh.breaks.length}" manualBreakCount="${sh.breaks.length}">${sh.breaks.map((b) => `<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks>` : '';
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     (sh.fitWidth ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
-    `${pane}${cols}<sheetData>${rows}</sheetData>${sh.filter ? `<autoFilter ref="${sh.filter}"/>` : ''}` +
+    `${pane}${cols}<sheetData>${rows}</sheetData>${sh.filter ? `<autoFilter ref="${sh.filter}"/>` : ''}${merges}` +
     '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
-    `<pageSetup paperSize="9" orientation="landscape"${sh.fitWidth ? ' fitToWidth="1" fitToHeight="0"' : ''}/>${sh.images?.length ? '<drawing r:id="rId1"/>' : ''}</worksheet>`
+    `<pageSetup paperSize="9" orientation="landscape"${sh.fitWidth ? ' fitToWidth="1" fitToHeight="' + (sh.fitPages ?? 0) + '"' : ''}/>${breaks}${sh.images?.length ? '<drawing r:id="rId1"/>' : ''}</worksheet>`
   );
 }
 
@@ -264,7 +280,7 @@ export function buildXlsx(rep: Report): Uint8Array {
 }
 
 /** Ficheiro .xlsx com as folhas dadas (e as imagens incorporadas nele, sem ligações externas). */
-export function packWorkbook(sheets: Sheet[], o: { title: string; creator: string; created: Date; names?: string }): Uint8Array {
+export function packWorkbook(sheets: Sheet[], o: { title: string; creator: string; created: Date; names?: string; styles?: string; theme?: string }): Uint8Array {
   const draws = sheets.flatMap((s, i) => (s.images?.length ? [{ sheet: i + 1, images: s.images }] : []));
   // cada imagem diferente é guardada uma só vez
   const media: { bytes: Uint8Array; name: string }[] = [];
@@ -287,6 +303,7 @@ export function packWorkbook(sheets: Sheet[], o: { title: string; creator: strin
         draws.map((_, k) => `<Override PartName="/xl/drawings/drawing${k + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('') +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
         sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+        (o.theme ? '<Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' : '') +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
         '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>',
     },
@@ -317,9 +334,10 @@ export function packWorkbook(sheets: Sheet[], o: { title: string; creator: strin
       xml:
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
-        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${o.theme ? `<Relationship Id="rId${sheets.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>` : ''}</Relationships>`,
     },
-    { name: 'xl/styles.xml', xml: STYLES },
+    { name: 'xl/styles.xml', xml: o.styles ?? STYLES },
+    ...(o.theme ? [{ name: 'xl/theme/theme1.xml', xml: o.theme }] : []),
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, xml: sheetXml(s) })),
     ...drawFiles,
   ];

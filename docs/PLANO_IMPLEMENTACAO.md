@@ -365,3 +365,7 @@ Feito. Falta V47. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
 ## 27. Registo — Tipo do eixo a mudar durante o percurso → v0.37.0 (2026-12-19)
 
 Feito e testado com GPS simulado. Falta V48, no carro. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
+
+## 28. Registo — Folha de medições no modelo da empresa → v0.38.0 (2026-12-19)
+
+Feito. Falta aplicar a 0017 e fazer a V49. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
