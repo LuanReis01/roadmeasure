@@ -2,14 +2,15 @@
 import { useMemo, useState } from 'react';
 import { userName } from '../pk/identity';
 import { listCatalog } from './catalogRepo';
-import { TYPE_LABEL, fmt, fmtFactor, lineArea, needsImage, newLine, parseQty, searchCatalog, type CatalogItem, type MarkType, type ProdLine } from './model';
-import { MarkImage, Note, btnMain, input, useLive } from './ui';
+import { TYPE_LABEL, fixedPosition, fmt, fmtFactor, hasPosition, lineArea, needsImage, newLine, parseQty, passes, qtyText, searchCatalog, type CatalogItem, type LinePosition, type MarkType, type ProdLine } from './model';
+import { MarkImage, Note, PositionPicker, btnMain, input, useLive } from './ui';
 
 export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promise<boolean> }) {
   const [type, setType] = useState<MarkType>('spray');
   const [q, setQ] = useState('');
   const [group, setGroup] = useState('');
   const [zone, setZone] = useState('');
+  const [chosen, setChosen] = useState<LinePosition>();
   const [openId, setOpenId] = useState<string | null>(null);
   const [done, setDone] = useState('');
   const all = useLive(listCatalog, []);
@@ -17,10 +18,15 @@ export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promi
   const groups = useMemo(() => [...new Set(ofType.map((c) => c.group))], [ofType]);
   const list = useMemo(() => searchCatalog(group ? ofType.filter((c) => c.group === group) : ofType, q), [ofType, group, q]);
 
+  /** undefined = não se aplica; null = falta escolher */
+  const positionOf = (c: CatalogItem) => (hasPosition(c) ? (fixedPosition(c) ?? chosen ?? null) : undefined);
+
   const add = async (c: CatalogItem, qty: number, variant = '') => {
-    const l = newLine(c, { qty, variant, zone: zone.trim(), by: userName() || '—' });
+    const position = positionOf(c);
+    if (position === null) return false;
+    const l = newLine(c, { qty, variant, position, zone: zone.trim(), by: userName() || '—' });
     if (!(await onAdd(l))) return false;
-    setDone(`Acrescentado: ${c.name} — ${fmt(qty, 0)} ${c.unit}${lineArea(l) === null ? '' : ` = ${fmt(lineArea(l))} m²`}`);
+    setDone(`Acrescentado: ${c.name} — ${qtyText(l)}${lineArea(l) === null ? '' : ` = ${fmt(lineArea(l))} m²`}`);
     return true;
   };
 
@@ -44,15 +50,21 @@ export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promi
           </button>
         ))}
       </div>
+      {list.some((c) => hasPosition(c) && !fixedPosition(c)) && (
+        <div>
+          <p className="mb-1 text-xs text-slate-400">Posição das próximas linhas{!chosen && <b className="text-amber-200"> — escolha para poder acrescentar</b>}</p>
+          <PositionPicker value={chosen} onChange={setChosen} />
+        </div>
+      )}
       <p className="min-h-8 text-xs text-emerald-300" role="status">{done}</p>
       {all && !list.length && <Note>Nenhum elemento corresponde à pesquisa.</Note>}
       {type === 'spray' ? (
         <div className="divide-y divide-slate-800 rounded-lg border border-slate-800">
-          {list.map((c) => <SprayRow key={`${c.id}-${c.version}`} c={c} onAdd={add} />)}
+          {list.map((c) => <SprayRow key={`${c.id}-${c.version}`} c={c} position={positionOf(c)} onAdd={add} />)}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {list.map((c) => <ManualCard key={`${c.id}-${c.version}`} c={c} open={openId === c.id} onOpen={() => setOpenId(openId === c.id ? null : c.id)} onAdd={add} />)}
+          {list.map((c) => <ManualCard key={`${c.id}-${c.version}`} c={c} position={positionOf(c)} open={openId === c.id} onOpen={() => setOpenId(openId === c.id ? null : c.id)} onAdd={add} />)}
         </div>
       )}
     </div>
@@ -61,10 +73,11 @@ export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promi
 
 type Add = (c: CatalogItem, qty: number, variant?: string) => Promise<boolean>;
 
-function SprayRow({ c, onAdd }: { c: CatalogItem; onAdd: Add }) {
+type Pos = LinePosition | null | undefined;
+function SprayRow({ c, position, onAdd }: { c: CatalogItem; position: Pos; onAdd: Add }) {
   const [t, setT] = useState('');
   const qty = parseQty(t);
-  const area = qty === null ? null : lineArea({ factor: c.factor, qty });
+  const area = qty === null ? null : lineArea({ factor: c.factor, qty: qty * passes(position ?? undefined) });
   const go = async () => {
     if (qty !== null && (await onAdd(c, qty))) setT('');
   };
@@ -74,24 +87,24 @@ function SprayRow({ c, onAdd }: { c: CatalogItem; onAdd: Add }) {
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-tight">{c.name}</span>
         <span className="block text-xs text-slate-400">
-          {[c.code, c.group].filter(Boolean).join(' · ')} · fator {fmtFactor(c.factor)}
+          {[c.code, c.group].filter(Boolean).join(' · ')} · fator {fmtFactor(c.factor)}{position === 'guias' && ' · guias × 2'}
           {area !== null && <b className="text-sky-300"> · {fmt(area)} m²</b>}
         </span>
       </span>
       <input className={`${input} !w-[4.5rem] text-right`} inputMode="decimal" value={t} onChange={(e) => setT(e.target.value)} placeholder={c.unit} aria-label={`Quantidade em ${c.unit}: ${c.name}`} aria-invalid={t !== '' && qty === null} />
-      <button className={`${btnMain} !px-3 text-base`} disabled={qty === null} aria-label={`Acrescentar ${c.name}`}>+</button>
+      <button className={`${btnMain} !px-3 text-base`} disabled={qty === null || position === null} aria-label={`Acrescentar ${c.name}`}>+</button>
     </form>
   );
 }
 
-function ManualCard({ c, open, onOpen, onAdd }: { c: CatalogItem; open: boolean; onOpen: () => void; onAdd: Add }) {
+function ManualCard({ c, position, open, onOpen, onAdd }: { c: CatalogItem; position: Pos; open: boolean; onOpen: () => void; onAdd: Add }) {
   const [t, setT] = useState('');
   const [variant, setVariant] = useState('');
   const variants = c.images.filter((i) => i.label);
   const hash = (variants.length ? c.images.find((i) => i.label === variant) : c.images[0])?.hash ?? null;
   const qty = parseQty(t);
   const whole = c.unit !== 'un' || qty === null || Number.isInteger(qty);
-  const area = qty === null ? null : lineArea({ factor: c.factor, qty });
+  const area = qty === null ? null : lineArea({ factor: c.factor, qty: qty * passes(position ?? undefined) });
   const go = async () => {
     if (qty !== null && whole && (await onAdd(c, qty, variant))) setT('');
   };
@@ -124,7 +137,7 @@ function ManualCard({ c, open, onOpen, onAdd }: { c: CatalogItem; open: boolean;
           <div className="flex items-center gap-2">
             <input autoFocus className={`${input} flex-1`} inputMode={c.unit === 'un' ? 'numeric' : 'decimal'} value={t} onChange={(e) => setT(e.target.value)} placeholder={`Qtd. (${c.unit})`} aria-label={`Quantidade em ${c.unit}`} />
             <span className="w-20 shrink-0 text-right text-sm font-semibold text-sky-300">{area === null ? '—' : `${fmt(area)} m²`}</span>
-            <button className={btnMain} disabled={qty === null || !whole || (variants.length > 0 && !variant)}>Acrescentar</button>
+            <button className={btnMain} disabled={qty === null || !whole || position === null || (variants.length > 0 && !variant)}>Acrescentar</button>
           </div>
           {!whole && <p className="text-xs text-amber-300">Em unidades, indique um número inteiro.</p>}
           {variants.length > 0 && !variant && <p className="text-xs text-slate-400">Escolha primeiro o símbolo pintado.</p>}

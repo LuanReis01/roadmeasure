@@ -60,7 +60,22 @@ export interface ProdLine {
   config?: string;
   /** medida feita no mapa que deu esta quantidade; ausente = quantidade escrita à mão */
   measurementId?: string;
+  /** só em linhas (ml): nas guias, `qty` JÁ é o dobro do comprimento medido; ausente = não indicado (conta uma vez) */
+  position?: LinePosition;
 }
+
+/** Onde a linha foi pintada. Decisão do utilizador (2026-12-19): as guias contam sempre a dobrar. */
+export type LinePosition = 'eixo' | 'guias';
+export const POSITION_LABEL: Record<LinePosition, string> = { eixo: 'Eixo', guias: 'Guias' };
+/** Quantas vezes se conta o comprimento medido. */
+export const passes = (p: LinePosition | undefined) => (p === 'guias' ? 2 : 1);
+export const hasPosition = (c: Pick<CatalogItem, 'unit'>) => c.unit === 'ml';
+/** "Guia contínua" e "Guia dentada" só podem ser guias (a M18, linhas de guia em cruzamentos, não é deste tipo). */
+export const fixedPosition = (c: Pick<CatalogItem, 'unit' | 'name'>): LinePosition | undefined => (hasPosition(c) && /^guia\b/i.test(c.name.trim()) ? 'guias' : undefined);
+/** Comprimento medido, antes de contar as duas guias. */
+export const measuredOf = (l: Pick<ProdLine, 'qty' | 'position'>) => clean(l.qty / passes(l.position));
+/** "2 × 500 ml" nas guias; "500 ml" no resto. */
+export const qtyText = (l: Pick<ProdLine, 'qty' | 'position' | 'unit'>) => `${l.position === 'guias' ? '2 × ' : ''}${fmt(measuredOf(l), 0)} ${l.unit}`;
 
 /** Categorias da opção Medir, pela ordem em que aparecem. */
 export const CATEGORIES = {
@@ -311,7 +326,7 @@ export function submitProblems(kind: DocKind, d: DocData): string[] {
  * Só avisa: podem ser dois trabalhos iguais.
  */
 export function possibleDuplicates(own: ProdLine[], linked: ProdLine[]): ProdLine[] {
-  const k = (l: ProdLine) => [l.elementId, l.variant, l.qty, l.zone.trim().toLowerCase()].join('|');
+  const k = (l: ProdLine) => [l.elementId, l.variant, l.position ?? '', l.qty, l.zone.trim().toLowerCase()].join('|');
   const set = new Set(linked.map(k));
   return own.filter((l) => set.has(k(l)));
 }
@@ -341,8 +356,11 @@ export function searchCatalog(list: CatalogItem[], q: string): CatalogItem[] {
   });
 }
 
-/** Fotografia do elemento no momento da medição: alterações futuras do catálogo não a mudam. */
-export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string; measurementId?: string }): ProdLine {
+/**
+ * Fotografia do elemento no momento da medição: alterações futuras do catálogo não a mudam.
+ * `o.qty` é a quantidade MEDIDA; nas guias fica guardado o dobro.
+ */
+export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string; measurementId?: string; position?: LinePosition }): ProdLine {
   const variant = o.variant ?? '';
   // elemento com variantes e nenhuma escolhida: sem imagem (não se adivinha qual é)
   const img = c.images.find((i) => i.label === variant);
@@ -358,13 +376,14 @@ export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone
     factor: c.factor,
     unit: c.unit,
     imageHash: img?.hash ?? null,
-    qty: o.qty,
+    qty: clean(o.qty * passes(o.position)),
     zone: o.zone ?? '',
     notes: o.notes ?? '',
     at: o.at ?? new Date().toISOString(),
     by: o.by,
     ...(configOf(c) ? { config: configOf(c) } : {}),
     ...(o.measurementId ? { measurementId: o.measurementId } : {}),
+    ...(o.position ? { position: o.position } : {}),
   };
 }
 

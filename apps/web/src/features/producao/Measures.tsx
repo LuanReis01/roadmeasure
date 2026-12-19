@@ -6,9 +6,9 @@ import { useMeasureStore } from '../measure/measureStore';
 import { readOnlyReason } from '../measure/projects';
 import { useSyncStore } from '../sync/syncStore';
 import { listCatalog } from './catalogRepo';
-import { docNumber, lockReason, refreshLine, removeLine, updateLine } from './docRepo';
+import { docNumber, lockReason, refreshLine, removeLine, setPosition, updateLine } from './docRepo';
 import LinesTable, { type LineActions } from './LinesTable';
-import { CATEGORIES, STATUS_LABEL, TYPE_LABEL, categoryOf, configOf, fmt, fmtDay, fmtFactor, lineArea, lineName, roundQty, totals, type CatalogItem, type Category, type MarkType, type ProdLine } from './model';
+import { CATEGORIES, POSITION_LABEL, STATUS_LABEL, TYPE_LABEL, categoryOf, configOf, fmt, fmtDay, fmtFactor, hasPosition, lineArea, lineName, measuredOf, passes, qtyText, roundQty, totals, type CatalogItem, type Category, type MarkType, type ProdLine } from './model';
 import { usePaintFlow } from './paintFlow';
 import { measuredQty } from './paintTools';
 import { useProdUi } from './prodUi';
@@ -58,6 +58,7 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
     return {
       update: (id, p) => void run(() => updateLine(d.id, id, p)),
       remove: (id) => confirm('Retirar esta medição das Pinturas? Fica registado no histórico. A medida no mapa não é apagada.') && void run(() => removeLine(d.id, id)),
+      position: (id, p) => void run(() => setPosition(d.id, id, p)),
       refresh: (id, c) => void run(() => refreshLine(d.id, id, c)),
     };
   };
@@ -156,7 +157,8 @@ function Detail({ l, doc, project, item, canEdit, onQty, onOpen }: { l: ProdLine
     ['Grupo', l.group],
     ['Designação', lineName(l)],
     ['Configuração', config || '—'],
-    ['Quantidade', `${fmt(l.qty, 0)} ${l.unit}`],
+    ...(hasPosition(l) ? ([['Posição', l.position ? POSITION_LABEL[l.position] : 'não indicada (conta uma vez)']] as [string, string][]) : []),
+    ['Quantidade', l.position === 'guias' ? `${qtyText(l)} = ${fmt(l.qty, 0)} ${l.unit}` : qtyText(l)],
     ['Fator aplicado', fmtFactor(l.factor)],
     ['Área pintada', l.factor === null ? 'fator pendente' : `${fmt(lineArea(l))} m²`],
     ['Registada por', l.by],
@@ -171,10 +173,10 @@ function Detail({ l, doc, project, item, canEdit, onQty, onOpen }: { l: ProdLine
           </div>
         ))}
       </dl>
-      {now !== null && now !== l.qty && (
+      {now !== null && now !== measuredOf(l) && (
         <Note tone="warn">
-          A medida no mapa é agora de {fmt(now, 0)} {l.unit}. Esta medição mantém {fmt(l.qty, 0)} {l.unit}.{' '}
-          {canEdit && <button className="underline" onClick={() => onQty(now)}>Usar a medida do mapa</button>}
+          A medida no mapa é agora de {fmt(now, 0)} {l.unit}. Esta medição mantém {fmt(measuredOf(l), 0)} {l.unit}{l.position === 'guias' && ' em cada guia'}.{' '}
+          {canEdit && <button className="underline" onClick={() => onQty(now * passes(l.position))}>Usar a medida do mapa</button>}
         </Note>
       )}
       {m?.deletedAt && <Note>A medida foi apagada do mapa. A medição de pintura mantém-se.</Note>}

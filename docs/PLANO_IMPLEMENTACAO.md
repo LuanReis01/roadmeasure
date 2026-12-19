@@ -353,3 +353,7 @@ Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md) e [AUDITORIA_PLATAFORMA
 | Sincronização dos campos novos | Testada com as migrações reais. Falta V45 |
 
 Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md) e [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.51.
+
+## 25. Registo — Eixo e guias → v0.35.0 (2026-12-19)
+
+Feito: escolha Eixo / Guias nas linhas, guias × 2. Falta V46. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).

@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { measureDb } from '../measure/db';
 import { photoBytes } from '../photos/photoRepo';
-import { STATUS_LABEL, type DocStatus } from './model';
+import { POSITION_LABEL, STATUS_LABEL, fixedPosition, type CatalogItem, type DocStatus, type LinePosition } from './model';
 import { markArt } from './markArt';
 import { placeholderPng } from './placeholderPng';
 import { useLive } from './useLive';
@@ -36,6 +36,20 @@ export function StatusBadge({ s }: { s: DocStatus }) {
 }
 
 /** Campo de texto que só grava quando se sai dele (ou com Enter). */
+/** Eixo ou guias. Nos tipos "Guia…" só há uma resposta, que aparece já marcada. */
+export function PositionPicker({ item, value, onChange }: { item?: Pick<CatalogItem, 'unit' | 'name'>; value: LinePosition | undefined; onChange: (p: LinePosition) => void }) {
+  const fixed = item && fixedPosition(item);
+  return (
+    <div role="radiogroup" aria-label="Posição da linha" className="grid grid-cols-2 gap-1.5">
+      {(fixed ? [fixed] : (['eixo', 'guias'] as const)).map((p) => (
+        <button key={p} type="button" role="radio" aria-checked={(fixed ?? value) === p} onClick={() => onChange(p)} className={`min-h-11 rounded-lg border px-3 py-1.5 text-sm font-medium ${fixed ? 'col-span-2' : ''} ${(fixed ?? value) === p ? 'border-sky-500 bg-sky-900 text-sky-50' : 'border-slate-600 text-slate-200'}`}>
+          {POSITION_LABEL[p]}{p === 'guias' && <span className="font-normal"> (× 2)</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Field({ label, value, onSave, disabled, type = 'text', area, list, placeholder, className = '', inputMode }: {
   label: string; value: string; onSave: (v: string) => void; disabled?: boolean; type?: 'text' | 'date' | 'time'; area?: boolean; list?: readonly string[]; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric';
 }) {

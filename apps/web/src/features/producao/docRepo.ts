@@ -6,7 +6,7 @@
 import { measureDb } from '../measure/db';
 import { assertWritable } from '../measure/projects';
 import { userName } from '../pk/identity';
-import { KIND_LABEL, STATUS_LABEL, configOf, fmt, isLocked, isVoid, lineName, submitProblems, uniqueLines, type CatalogItem, type DocData, type DocKind, type ProdFunc, type ProdLine } from './model';
+import { KIND_LABEL, STATUS_LABEL, POSITION_LABEL, configOf, isLocked, isVoid, lineName, passes, measuredOf, qtyText, submitProblems, uniqueLines, type CatalogItem, type DocData, type DocKind, type LinePosition, type ProdFunc, type ProdLine } from './model';
 import type { ProdDoc, ProdLogRow, ProdSettings } from './types';
 
 const who = () => userName() || '—';
@@ -111,6 +111,7 @@ const FIELD: Partial<Record<keyof DocData, string>> = {
   tipoPintura: 'Tipo de pintura', photos: 'Fotografias', folhas: 'Folhas associadas', equipa: 'Equipa', meios: 'Viaturas e equipamentos', materiais: 'Materiais', textos: 'Qualidade, segurança e observações',
 };
 
+const posText = (l: ProdLine) => (l.position ? `${POSITION_LABEL[l.position]} ` : '');
 /** Resumo legível do que mudou entre duas versões. */
 export function diffData(a: DocData, b: DocData): string[] {
   const out: string[] = [];
@@ -122,12 +123,12 @@ export function diffData(a: DocData, b: DocData): string[] {
   const is = new Map(b.lines.map((l) => [l.id, l]));
   for (const l of b.lines) {
     const o = was.get(l.id);
-    if (!o) out.push(`Medição acrescentada: ${lineName(l)} — ${fmt(l.qty, 0)} ${l.unit}`);
-    else if (o.qty !== l.qty) out.push(`${lineName(l)}: ${fmt(o.qty, 0)} → ${fmt(l.qty, 0)} ${l.unit}`);
+    if (!o) out.push(`Medição acrescentada: ${lineName(l)} — ${posText(l)}${qtyText(l)}`);
+    else if (o.qty !== l.qty || o.position !== l.position) out.push(`${lineName(l)}: ${posText(o)}${qtyText(o)} → ${posText(l)}${qtyText(l)}`);
     else if (o.catalogVersion !== l.catalogVersion) out.push(`${lineName(l)}: catálogo v${o.catalogVersion} → v${l.catalogVersion}`);
     else if (o.zone !== l.zone || o.notes !== l.notes || o.variant !== l.variant) out.push(`${lineName(l)}: localização ou notas`);
   }
-  for (const l of a.lines) if (!is.has(l.id)) out.push(`Medição retirada: ${lineName(l)} — ${fmt(l.qty, 0)} ${l.unit}`);
+  for (const l of a.lines) if (!is.has(l.id)) out.push(`Medição retirada: ${lineName(l)} — ${posText(l)}${qtyText(l)}`);
   return out;
 }
 
@@ -180,13 +181,13 @@ let queue: Promise<unknown> = Promise.resolve();
 /**
  * Junta uma medição à folha do dia DESTE aparelho (cria-a se for preciso). Uma folha por aparelho e
  * dia: duas pessoas a medir ao mesmo tempo não escrevem na mesma folha, e por isso não há conflitos.
- * A mesma medida do mapa não entra duas vezes com a mesma marcação.
+ * A mesma medida do mapa não entra duas vezes com a mesma marcação e posição (eixo ou guias).
  */
 export function addToSheet(projectId: string, l: ProdLine): Promise<{ docId: string }> {
   const job = queue.then(async () => {
     if (l.measurementId) {
       const docs = await measureDb.prodDocs.where('projectId').equals(projectId).toArray();
-      if (linksByMeasurement(docs).get(l.measurementId)?.some((x) => x.line.elementId === l.elementId && x.line.variant === l.variant))
+      if (linksByMeasurement(docs).get(l.measurementId)?.some((x) => x.line.elementId === l.elementId && x.line.variant === l.variant && x.line.position === l.position))
         throw new Error('Esta medida já está em Pinturas com a mesma marcação.');
     }
     const known = localStorage.getItem(sheetKey(projectId));
@@ -206,6 +207,10 @@ export const updateLine = (id: string, lineId: string, p: Partial<Pick<ProdLine,
   saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, ...p } : l)) }), reason);
 export const removeLine = (id: string, lineId: string, reason?: string) =>
   saveData(id, (d) => ({ ...d, lines: d.lines.filter((l) => l.id !== lineId), photos: d.photos.map((p) => (p.lineId === lineId ? { ...p, lineId: null } : p)) }), reason);
+
+/** Muda entre eixo e guias, mantendo o comprimento medido (nas guias conta a dobrar). */
+export const setPosition = (id: string, lineId: string, position: LinePosition, reason?: string) =>
+  saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, position, qty: measuredOf(l) * passes(position) } : l)) }), reason);
 
 /** Passa uma medição para a versão atual do catálogo — só por decisão de quem edita. */
 export const refreshLine = (id: string, lineId: string, c: CatalogItem, reason?: string) =>

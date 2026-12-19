@@ -12,7 +12,7 @@ import { downloadGeoJSON } from './exportGeoJSON';
 import ReportPanel from '../report/ReportPanel';
 import ProgressivePanel from '../progressive/ProgressivePanel';
 import { linksByMeasurement } from '../producao/docRepo';
-import { fmt as fmtArea, fmtFactor, lineArea, lineName } from '../producao/model';
+import { POSITION_LABEL, fmt as fmtArea, fmtFactor, lineArea, lineName, qtyText } from '../producao/model';
 import { usePaintFlow } from '../producao/paintFlow';
 import { useProdUi } from '../producao/prodUi';
 import { useLive } from '../producao/useLive';
@@ -90,7 +90,7 @@ export default function MeasurePanel() {
                       </span>
                       {paint?.get(m.id)?.map(({ line }) => (
                         <span key={line.id} className="block text-[11px] text-amber-200">
-                          {lineName(line)} · {line.factor === null ? 'fator pendente' : `${fmtArea(lineArea(line))} m²`}
+                          {lineName(line)}{line.position && ` · ${POSITION_LABEL[line.position]}`} · {line.factor === null ? 'fator pendente' : `${fmtArea(lineArea(line))} m²`}
                         </span>
                       ))}
                     </button>
@@ -147,9 +147,9 @@ function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Meas
       <div className="space-y-1 rounded border border-amber-800/70 bg-amber-950/30 p-2">
         {paint.map(({ line }) => (
           <p key={line.id} className="text-amber-100">
-            <b>{lineName(line)}</b>
+            <b>{lineName(line)}</b>{line.position && ` · ${POSITION_LABEL[line.position]}`}
             <span className="block text-slate-300">
-              {fmtArea(line.qty, 0)} {line.unit} × {fmtFactor(line.factor)} = {line.factor === null ? 'fator pendente' : `${fmtArea(lineArea(line))} m²`}
+              {qtyText(line)} × {fmtFactor(line.factor)} = {line.factor === null ? 'fator pendente' : `${fmtArea(lineArea(line))} m²`}
             </span>
           </p>
         ))}

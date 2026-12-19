@@ -6,7 +6,7 @@
 import { A4, PdfDoc, fit, wrap, type RGB } from '../report/pdfDoc';
 import { S, num, packWorkbook, str, type Cell, type Sheet, type SheetImage } from '../report/xlsx';
 import {
-  ACTION_LABEL, EQUIP_LABEL, FUNC_LABEL, PAINT_KIND_LABEL, STATUS_LABEL, TEXT_SECTIONS, TYPE_LABEL, byGroup, fmt, fmtDay, fmtFactor, lineArea, lineName, needsImage, paintKind, totals, uniqueLines, workedHours,
+  ACTION_LABEL, EQUIP_LABEL, FUNC_LABEL, PAINT_KIND_LABEL, POSITION_LABEL, STATUS_LABEL, TEXT_SECTIONS, TYPE_LABEL, byGroup, fmt, fmtDay, fmtFactor, lineArea, lineName, measuredOf, needsImage, paintKind, qtyText, totals, uniqueLines, workedHours,
   type MarkType, type ProdFunc, type ProdLine, type TextSection,
 } from './model';
 import { lineImageKey } from './markArt';
@@ -171,7 +171,7 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
         for (const l of g.lines) {
           const name = wrap(lineName(l), COLS[2] - 6, 8.5);
           const conf = (l.config || '—').split(' · ').filter(Boolean).map((t) => t.replace('traço/espaço ', 't/e '));
-          const extra = [i.sheet?.extra.get(l.id), l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
+          const extra = [l.position && (l.position === 'guias' ? `Guias: ${qtyText(l)}` : POSITION_LABEL[l.position]), i.sheet?.extra.get(l.id), l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
           const key = lineImageKey(l);
           const pic = needsImage(l) || (key && i.images.get(key)?.jpeg);
           const h = Math.max(pic ? 36 : 20, name.length * 10.5 + extra.length * 9 + 8);
@@ -320,7 +320,7 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
 
 // ───────────────────────────── Excel ─────────────────────────────
 
-export const XLSX_COLUMNS = ['Tipo', 'Grupo', 'Código', 'Designação', 'Imagem', 'Fator', 'Quantidade', 'Unidade', 'Área efetiva (m²)', 'Localização / zona', 'Observações', 'Versão do catálogo', 'Registo', 'Data', 'Estado', 'Chefe de equipa', 'Empreitada', 'Configuração'] as const;
+export const XLSX_COLUMNS = ['Tipo', 'Grupo', 'Código', 'Designação', 'Imagem', 'Fator', 'Quantidade', 'Unidade', 'Área efetiva (m²)', 'Localização / zona', 'Observações', 'Versão do catálogo', 'Registo', 'Data', 'Estado', 'Chefe de equipa', 'Empreitada', 'Configuração', 'Posição', 'Medido (antes do × 2 das guias)'] as const;
 const IMG = { w: 78, h: 52 };
 export interface XlsxRow {
   line: ProdLine;
@@ -348,7 +348,7 @@ export function measureSheets(rows: XlsxRow[], images: Map<string, ExportImage>)
       l.factor === null ? str('por confirmar', S.mid) : num(l.factor, S.num6),
       num(l.qty, S.num6), str(l.unit, S.mid),
       area === null ? null : { t: 'f', f: `F${r}*G${r}`, v: area, s: S.num3 },
-      str(l.zone, S.mid), str(l.notes, S.mid), num(l.catalogVersion, S.int0), str(docTitle(d), S.mid), str(fmtDay(d.data.date), S.mid), str(STATUS_LABEL[d.status], S.mid), str(d.data.chefe, S.mid), str(project, S.mid), str(l.config ?? '', S.mid),
+      str(l.zone, S.mid), str(l.notes, S.mid), num(l.catalogVersion, S.int0), str(docTitle(d), S.mid), str(fmtDay(d.data.date), S.mid), str(STATUS_LABEL[d.status], S.mid), str(d.data.chefe, S.mid), str(project, S.mid), str(l.config ?? '', S.mid), str(l.position ? POSITION_LABEL[l.position] : '', S.mid), num(measuredOf(l), S.num6),
     ];
   });
   const last = Math.max(2, rows.length + 1);
@@ -374,7 +374,7 @@ export function measureSheets(rows: XlsxRow[], images: Map<string, ExportImage>)
     ...(t.pending ? [[], [str(`${t.pending} medição(ões) com o fator por confirmar não entram nas somas.`, S.bold)]] : []),
   ];
   return [
-    { name: 'Medições', rows: [XLSX_COLUMNS.map((h) => str(h, S.header)), ...body], fitWidth: true, widths: [9, 18, 14, 42, 13, 11, 12, 9, 14, 24, 28, 10, 30, 12, 18, 20, 26, 24], freezeRow: 1, filter: `A1:R${last}`, images: pics, heights },
+    { name: 'Medições', rows: [XLSX_COLUMNS.map((h) => str(h, S.header)), ...body], fitWidth: true, widths: [9, 18, 14, 42, 13, 11, 12, 9, 14, 24, 28, 10, 30, 12, 18, 20, 26, 24, 11, 18], freezeRow: 1, filter: `A1:T${last}`, images: pics, heights },
     { name: 'Resumo', rows: summary, fitWidth: true, widths: [18, 24, 12, 20] },
   ];
 }

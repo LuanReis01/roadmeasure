@@ -1,4 +1,4 @@
-# Pinturas: sinalização horizontal (v0.34.0)
+# Pinturas: sinalização horizontal (v0.35.0)
 
 Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com duas entradas: **Medições** e **Registo Diário**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
 
@@ -36,6 +36,17 @@ Uma medição de pintura é uma linha de uma folha (`ProdLine`), com `measuremen
 - A mesma medida com a mesma marcação não entra duas vezes. Com outra marcação, é outro trabalho e entra.
 - Se a medida for alterada no mapa, a medição de pintura **mantém** a quantidade; o detalhe avisa e deixa usar o valor novo. Se for apagada, a medição fica, com aviso.
 - Se a folha do dia já foi submetida, a medição seguinte abre outra.
+
+### Eixo e guias (v0.35.0)
+
+Decisão do utilizador (2026-12-19): nas linhas escolhe-se **Eixo** ou **Guias**, e nas guias a medição conta sempre **× 2**.
+
+- Vale para tudo o que se mede em metros lineares, no mapa e ao escrever à mão. É obrigatório escolher.
+- Os tipos **Guia contínua** e **Guia dentada** são sempre guias. A M18 (linhas de guia em cruzamentos) não é desse tipo: escolhe-se.
+- `ProdLine.position` guarda a escolha. `qty` guarda **já o dobro**, para o servidor, os totais e as versões anteriores da aplicação darem o mesmo resultado sem migração.
+- Medições anteriores não mudam (contam uma vez); pode indicar-se a posição enquanto a folha estiver em rascunho.
+- Trocar entre Eixo e Guias mantém o comprimento medido. O PDF mostra "Guias: 2 × 500 ml"; o Excel tem as colunas Posição e Medido.
+- A mesma medida do mapa pode dar o eixo e as guias; não entra duas vezes com a mesma posição.
 
 ## 3. Cálculo
 

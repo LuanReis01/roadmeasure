@@ -7,12 +7,14 @@
  */
 import { create } from 'zustand';
 import type { MeasureKind, TrackMode } from '@roadmeasure/geo';
-import type { CatalogItem, Category } from './model';
+import type { CatalogItem, Category, LinePosition } from './model';
 
 export type PaintTool = Exclude<MeasureKind, 'percurso'> | `track-${TrackMode}`;
 export interface Choice {
   item: CatalogItem;
   variant: string;
+  /** só nas linhas: eixo ou guias */
+  position?: LinePosition;
 }
 export type Stage =
   /** `measurementId`: medida que já existe no mapa e a que se vai dar uma marcação */

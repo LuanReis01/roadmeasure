@@ -1,11 +1,12 @@
 /** Memória de cálculo: cada medição com a imagem, o fator × quantidade e a área; subtotais por grupo. */
 import { useState, type ReactNode } from 'react';
-import { TYPE_LABEL, byGroup, fmt, fmtFactor, lineArea, lineName, needsImage, parseQty, totals, type CatalogItem, type MarkType, type ProdLine } from './model';
-import { Field, MarkImage, btn, btnDanger } from './ui';
+import { POSITION_LABEL, TYPE_LABEL, byGroup, fmt, fmtFactor, lineArea, lineName, hasPosition, measuredOf, needsImage, parseQty, passes, qtyText, totals, type CatalogItem, type LinePosition, type MarkType, type ProdLine } from './model';
+import { Field, MarkImage, PositionPicker, btn, btnDanger } from './ui';
 
 export interface LineActions {
   update: (id: string, p: Partial<Pick<ProdLine, 'qty' | 'zone' | 'notes'>>) => void;
   remove: (id: string) => void;
+  position: (id: string, p: LinePosition) => void;
   refresh: (id: string, c: CatalogItem) => void;
   photo?: (id: string) => void;
 }
@@ -46,7 +47,7 @@ export default function LinesTable({ lines, actions, catalog, photos, meta, deta
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm leading-tight">{lineName(l)}</span>
                         <span className="block text-xs text-slate-400">
-                          {l.code && `${l.code} · `}{fmtFactor(l.factor)} × {fmt(l.qty, 0)} {l.unit}
+                          {l.code && `${l.code} · `}{l.position && `${POSITION_LABEL[l.position]} · `}{fmtFactor(l.factor)} × {qtyText(l)}
                           {l.zone && ` · ${l.zone}`}
                           {photos?.get(l.id) ? ` · ${photos.get(l.id)} foto(s)` : ''}
                         </span>
@@ -77,14 +78,15 @@ function EditLine({ l, a, newer: c }: { l: ProdLine; a: LineActions; newer?: Cat
   return (
     <div className="space-y-2 bg-slate-800/40 p-2">
       <div className="grid grid-cols-2 gap-2">
-        <Field label={`Quantidade (${l.unit})`} inputMode="decimal" value={String(l.qty).replace('.', ',')} onSave={(t) => {
+        <Field label={l.position === 'guias' ? `Comprimento medido (${l.unit}), conta × 2` : `Quantidade (${l.unit})`} inputMode="decimal" value={String(measuredOf(l)).replace('.', ',')} onSave={(t) => {
           const q = parseQty(t);
           const ok = q !== null && (l.unit !== 'un' || Number.isInteger(q));
           setBad(!ok);
-          if (ok) a.update(l.id, { qty: q });
+          if (ok) a.update(l.id, { qty: q * passes(l.position) });
         }} />
         <Field label="Local / zona" value={l.zone} onSave={(zone) => a.update(l.id, { zone })} />
       </div>
+      {hasPosition(l) && <PositionPicker item={l} value={l.position} onChange={(p) => p !== l.position && a.position(l.id, p)} />}
       {bad && <p className="text-xs text-amber-300">Quantidade inválida: não foi gravada.</p>}
       <Field label="Observações" value={l.notes} onSave={(notes) => a.update(l.id, { notes })} />
       <p className="text-[11px] text-slate-500">Catálogo v{l.catalogVersion} · registada por {l.by}</p>

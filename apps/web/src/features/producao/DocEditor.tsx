@@ -12,7 +12,7 @@ import { decide, type Decision } from './actions';
 import { listCatalog } from './catalogRepo';
 import DiarySections from './DiarySections';
 import { DocHistory, LinkedFolhas, Steps, SyncLine, when } from './DocParts';
-import { canDecide, canFix, cancelSubmit, deleteDoc, docLines, docNumber, docTitle, keepMine, lockReason, refreshLine, removeLine, requestSubmit, restoreDoc, saveData, updateLine, useServerVersion as takeServerVersion } from './docRepo';
+import { canDecide, canFix, cancelSubmit, deleteDoc, docLines, docNumber, docTitle, keepMine, lockReason, refreshLine, removeLine, requestSubmit, restoreDoc, saveData, setPosition, updateLine, useServerVersion as takeServerVersion } from './docRepo';
 import LinesTable, { type LineActions } from './LinesTable';
 import MeasurePicker from './MeasurePicker';
 import { ACTION_LABEL, PAINT_KIND_LABEL, STATUS_LABEL, STEP_LABEL, fmt, fmtDay, lineName, paintKind, possibleDuplicates, submitProblems, totals, type DocData, type PaintKind } from './model';
@@ -90,6 +90,7 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
     ? {
         update: (l, p) => void run(() => updateLine(id, l, p, reason)),
         remove: (l) => confirm('Retirar esta medição? Fica registado no histórico.') && void run(() => removeLine(id, l, reason)),
+        position: (l, p) => void run(() => setPosition(id, l, p, reason)),
         refresh: (l, c) => void run(() => refreshLine(id, l, c, reason)),
         photo: (l) => {
           photoLine.current = l;

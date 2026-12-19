@@ -5,8 +5,8 @@ import { geodesicDestination, type LonLat } from '@roadmeasure/geo';
 import { measureDb } from '../src/features/measure/db';
 import { useMeasureStore } from '../src/features/measure/measureStore';
 import { CATALOG_SEED } from '../src/features/producao/catalogSeed';
-import { addToSheet, createDoc, deleteDoc, docLines, freeSheets, linksByMeasurement, requestSubmit, saveData, updateLine } from '../src/features/producao/docRepo';
-import { CATEGORIES, categoryOf, configOf, lineArea, newLine, paintKind, roundQty, totals, type Category } from '../src/features/producao/model';
+import { addToSheet, createDoc, deleteDoc, docLines, freeSheets, linksByMeasurement, requestSubmit, saveData, setPosition, updateLine } from '../src/features/producao/docRepo';
+import { CATEGORIES, categoryOf, configOf, fixedPosition, hasPosition, lineArea, measuredOf, newLine, paintKind, passes, qtyText, roundQty, totals, type Category } from '../src/features/producao/model';
 import { trackPaint, usePaintFlow } from '../src/features/producao/paintFlow';
 import { measuredQty } from '../src/features/producao/paintTools';
 import { buildProdPdf, buildProdXlsx, buildSheetXlsx } from '../src/features/producao/prodExport';
@@ -69,6 +69,58 @@ describe('categorias da opção Medir', () => {
   it('exemplos do pedido: fator da tabela × quantidade', () => {
     const area = (id: string, qty: number) => lineArea(line(id, qty));
     expect([area('lbc-010', 100), area('lbt-010-2-5', 100), area('guia-dent-010', 100), area('man-seta6-simples', 2), area('man-deficiencia', 3)]).toEqual([10, 2.9, 20, 2.8, 1.152]);
+  });
+});
+
+describe('eixo e guias', () => {
+  const at = (id: string, qty: number, position: 'eixo' | 'guias', measurementId?: string) => newLine(item(id), { qty, by: 'Ana', position, measurementId });
+
+  it('nas guias a medida conta a dobrar; no eixo e nas linhas antigas conta uma vez', () => {
+    expect(at('lbc-010', 500, 'guias')).toMatchObject({ qty: 1000, position: 'guias' });
+    expect(lineArea(at('lbc-010', 500, 'guias'))).toBe(100);
+    expect(lineArea(at('lbc-010', 500, 'eixo'))).toBe(50);
+    expect(line('lbc-010', 500)).not.toHaveProperty('position');
+    expect([passes(undefined), passes('eixo'), passes('guias')]).toEqual([1, 1, 2]);
+    expect(measuredOf(at('lbc-010', 123.45, 'guias'))).toBe(123.45);
+    expect([qtyText(at('lbc-010', 500, 'guias')), qtyText(at('lbc-010', 500, 'eixo'))]).toEqual(['2 × 500 ml', '500 ml']);
+  });
+
+  it('só as linhas têm posição, e os tipos "Guia…" são sempre guias', () => {
+    expect(CATALOG_SEED.filter((c) => !hasPosition(c)).every((c) => c.unit !== 'ml')).toBe(true);
+    expect([...new Set(CATALOG_SEED.filter(fixedPosition).map((c) => c.group))]).toEqual(['Guia contínua', 'Guia dentada']);
+    expect(fixedPosition(item('man-guia-m18'))).toBeUndefined();
+  });
+
+  it('trocar a posição mantém o comprimento medido, sem dobrar duas vezes', async () => {
+    const l = line('lbc-010', 500);
+    const { docId } = await addToSheet(PROJ, l);
+    const now = async () => (await measureDb.prodDocs.get(docId))!.data.lines[0];
+    for (const [p, qty] of [['eixo', 500], ['guias', 1000], ['guias', 1000], ['eixo', 500]] as const) {
+      await setPosition(docId, l.id, p);
+      expect(await now()).toMatchObject({ position: p, qty });
+    }
+  });
+
+  it('a mesma medida pode dar o eixo e as guias, mas não as guias duas vezes', async () => {
+    const m = await drawLine('lbc-010');
+    await addToSheet(PROJ, at('lbc-010', 100, 'eixo', m.id));
+    await addToSheet(PROJ, at('lbc-010', 100, 'guias', m.id));
+    await expect(addToSheet(PROJ, at('lbc-010', 100, 'guias', m.id))).rejects.toThrow('já está em Pinturas');
+    expect(totals((await docs())[0].data.lines).total).toBe(30);
+  });
+
+  it('a posição escolhida sobrevive ao percurso GPS e sai no PDF', async () => {
+    flow().go({ at: 'medir', choice: { ...choice('lbc-010'), position: 'guias' }, tool: 'track-carro' });
+    trackPaint.started('t9');
+    flow().close();
+    trackPaint.recovered('t9');
+    expect(flow().stage).toMatchObject({ choice: { position: 'guias' } });
+    const { docId } = await addToSheet(PROJ, at('lbc-010', 500, 'guias'));
+    const doc = (await measureDb.prodDocs.get(docId))!;
+    const rows = doc.data.lines.map((l) => ({ line: l, doc, project: 'Obra A' }));
+    const base = { doc: virtualDoc(rows), linked: [], projectName: 'Obra A', images: new Map(), photos: new Map(), generatedAt: new Date(), generatedBy: 'Ana', sheet: sheetInfo(rows, { from: '', to: '' }) };
+    const b = buildProdPdf(base as unknown as Parameters<typeof buildProdPdf>[0]);
+    for (const s of ['Guias: 2 × 500 ml', '100,00 m²']) expect(pdfHas(b, s), s).toBe(true);
   });
 });
 

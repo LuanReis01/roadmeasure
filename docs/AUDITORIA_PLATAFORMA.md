@@ -1294,3 +1294,8 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Mudança.** Escolhe-se a marcação antes de medir, confirma-se a área e a medição entra em Pinturas. Pinturas tem duas entradas: Medições e Registo Diário. O resto ficou em "Mais opções"; nada foi retirado.
 - **Reutilizado.** Ferramentas de medição, catálogo, folhas, diários, sincronização, PDF e Excel. Sem migração nova.
 - **Verificação.** Testes automáticos e os três tamanhos de ecrã. Por fazer: V42 a V45 em aparelhos reais. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
+
+### 5.52 Registo — Eixo e guias (2026-12-19, v0.35.0)
+
+- **Mudança.** Nas linhas escolhe-se Eixo ou Guias; as guias contam × 2. Sem migração. Medições anteriores não mudam.
+- **Verificação.** Testes automáticos e ecrãs em 375×812, 812×375 e 768×1024. Por fazer: V46 em aparelho real.

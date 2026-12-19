@@ -9,11 +9,11 @@ import { userName } from '../pk/identity';
 import { useSyncStore } from '../sync/syncStore';
 import { ensureCatalog, listCatalog } from './catalogRepo';
 import { addToSheet } from './docRepo';
-import { CATEGORIES, categoryOf, configOf, fmt, fmtFactor, lineArea, lineName, needsImage, newLine, parseQty, roundQty, searchCatalog, type CatalogItem, type Category, type MarkUnit } from './model';
+import { CATEGORIES, POSITION_LABEL, categoryOf, configOf, fixedPosition, fmt, fmtFactor, hasPosition, lineArea, lineName, needsImage, newLine, parseQty, passes, qtyText, roundQty, searchCatalog, type CatalogItem, type Category, type LinePosition, type MarkUnit } from './model';
 import { usePaintFlow, type Choice, type Stage } from './paintFlow';
 import { TOOLS, measuredQty, placeText, runTool } from './paintTools';
 import { useProdUi } from './prodUi';
-import { MarkImage, Note, btn, btnMain, input, useLive } from './ui';
+import { MarkImage, Note, PositionPicker, btn, btnMain, input, useLive } from './ui';
 
 export default function PaintFlow() {
   const stage = usePaintFlow((s) => s.stage);
@@ -48,7 +48,7 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
   }, [close]);
   useEffect(() => void body.current?.scrollTo(0, 0), [category]);
 
-  const pick = (item: CatalogItem | null, variant = '') => setChoice(item && { item, variant });
+  const pick = (item: CatalogItem | null, variant = '') => setChoice(item && { item, variant, position: fixedPosition(item) });
   const asLines = !q.trim() && category === 'linhas';
 
   return (
@@ -74,7 +74,7 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
           {asLines ? <LineChooser list={list} choice={choice} onPick={pick} /> : <Cards list={list} choice={choice} onPick={pick} />}
         </div>
       </div>
-      {choice && <Ready key={`${choice.item.id}|${choice.variant}`} choice={choice} measurementId={stage.measurementId ?? null} />}
+      {choice && <Ready key={`${choice.item.id}|${choice.variant}`} choice={choice} onPosition={(position) => setChoice({ ...choice, position })} measurementId={stage.measurementId ?? null} />}
     </div>
   );
 }
@@ -163,28 +163,29 @@ function Cards({ list, choice, onPick }: { list: CatalogItem[]; choice: Choice |
 }
 
 /** Dados do elemento escolhido e como medi-lo, conforme a unidade do catálogo. */
-function Ready({ choice, measurementId }: { choice: Choice; measurementId: string | null }) {
+function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPosition: (p: LinePosition) => void; measurementId: string | null }) {
   const { item: c } = choice;
   const go = usePaintFlow((s) => s.go);
   const [t, setT] = useState('');
   const [err, setErr] = useState('');
   const qty = parseQty(t);
   const whole = c.unit !== 'un' || qty === null || Number.isInteger(qty);
+  const missing = hasPosition(c) && !choice.position;
   const label: Record<MarkUnit, string> = { ml: 'Comprimento já medido (m)', 'm²': 'Área já medida (m²)', un: 'Quantidade (un)' };
   const typed = (
     <form className="flex items-end gap-2" onSubmit={(e) => {
       e.preventDefault();
-      if (qty !== null && whole) go({ at: 'confirmar', choice, measurementId: null, qty, tool: null });
+      if (qty !== null && whole && !missing) go({ at: 'confirmar', choice, measurementId: null, qty, tool: null });
     }}>
       <label className="min-w-0 flex-1 text-xs text-slate-400">
         {label[c.unit]}
         <input className={`${input} mt-1`} inputMode={c.unit === 'un' ? 'numeric' : 'decimal'} value={t} onChange={(e) => setT(e.target.value)} aria-invalid={t !== '' && (qty === null || !whole)} />
       </label>
-      <button className={c.unit === 'un' ? btnMain : btn} disabled={qty === null || !whole}>Continuar</button>
+      <button className={c.unit === 'un' ? btnMain : btn} disabled={qty === null || !whole || missing}>Continuar</button>
     </form>
   );
   return (
-    <section aria-label="Marcação escolhida" className="shrink-0 border-t border-sky-700 bg-slate-900 px-3 py-3 shadow-2xl">
+    <section aria-label="Marcação escolhida" className="max-h-[65%] shrink-0 overflow-y-auto border-t border-sky-700 bg-slate-900 px-3 py-3 shadow-2xl">
       <div className="mx-auto max-w-3xl space-y-2.5">
         <div className="flex items-center gap-3">
           {(needsImage(c) || hashOf(choice)) && <MarkImage hash={hashOf(choice)} of={c.id} variant={choice.variant} alt={lineName({ name: c.name, variant: choice.variant })} className="h-14 w-16" />}
@@ -195,14 +196,20 @@ function Ready({ choice, measurementId }: { choice: Choice; measurementId: strin
           </div>
         </div>
         {c.factor === null && <Note tone="warn">Pendente de configuração: o fator ainda não está confirmado. Pode medir, mas a área só se calcula depois.</Note>}
+        {hasPosition(c) && (
+          <div>
+            <p className="mb-1 text-xs text-slate-400">Posição da linha{missing && <b className="text-amber-200"> — escolha para continuar</b>}</p>
+            <PositionPicker item={c} value={choice.position} onChange={onPosition} />
+          </div>
+        )}
         {measurementId ? (
-          <button className={`${btnMain} w-full`} onClick={() => go({ at: 'confirmar', choice, measurementId, qty: null, tool: null })}>Usar esta marcação</button>
+          <button className={`${btnMain} w-full`} disabled={missing} onClick={() => go({ at: 'confirmar', choice, measurementId, qty: null, tool: null })}>Usar esta marcação</button>
         ) : (
           <>
             {c.unit === 'un' && typed}
             <div className={`grid gap-1.5 ${TOOLS[c.unit].length > 1 ? 'grid-cols-2 sm:grid-cols-3' : ''}`}>
               {TOOLS[c.unit].map(({ tool, label: l }, k) => (
-                <button key={tool} className={k === 0 && c.unit !== 'un' ? btnMain : btn} onClick={() => void runTool(choice, tool).catch((e: Error) => setErr(e.message))}>{l}</button>
+                <button key={tool} disabled={missing} className={k === 0 && c.unit !== 'un' ? btnMain : btn} onClick={() => void runTool(choice, tool).catch((e: Error) => setErr(e.message))}>{l}</button>
               ))}
             </div>
             {c.unit === 'm²' && c.factor === 1 && <p className="text-xs text-amber-200">O fator é 1: contorne só a superfície pintada (cada barra ou quadrado), sem os intervalos.</p>}
@@ -225,6 +232,7 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
   const { go, close } = usePaintFlow.getState();
   const { projects, activeProject } = useSyncStore();
   const m = useLive(async () => (measurementId ? (await measureDb.measurements.get(measurementId)) ?? null : null), [measurementId]);
+  const [position, setPosition] = useState(choice.position ?? fixedPosition(c));
   const [zone, setZone] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -239,6 +247,8 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
   const measured = m ? measuredQty(m) : null;
   const qty = measured ? roundQty(measured.value) : (stage.qty ?? 0);
   const ok = qty > 0 && (!measured || measured.unit === c.unit);
+  const missing = hasPosition(c) && !position;
+  const total = { qty: qty * passes(position), position, unit: c.unit };
   const project = projects.find((p) => p.id === (m?.projectId ?? activeProject));
   const ro = readOnlyReason(project);
 
@@ -246,9 +256,9 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
     setBusy(true);
     setErr('');
     try {
-      const l = newLine(c, { qty, variant, zone: (zone ?? suggested).trim(), notes: notes.trim(), by: userName() || '—', ...(m ? { measurementId: m.id } : {}) });
+      const l = newLine(c, { qty, variant, position, zone: (zone ?? suggested).trim(), notes: notes.trim(), by: userName() || '—', ...(m ? { measurementId: m.id } : {}) });
       const { docId } = await addToSheet(m?.projectId ?? activeProject, l);
-      go({ at: 'feito', choice, lineId: l.id, docId, tool });
+      go({ at: 'feito', choice: { ...choice, position }, lineId: l.id, docId, tool });
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -265,10 +275,12 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
         </div>
       </div>
       <div className="rounded-lg bg-slate-800 p-2.5 text-center" role="status">
-        <p className="text-xs text-slate-300">{fmt(qty, c.unit === 'un' ? 0 : 2)} {c.unit} × {fmtFactor(c.factor)}</p>
-        <p className="text-2xl font-semibold text-sky-300">{c.factor === null ? 'fator pendente' : `${fmt(lineArea({ factor: c.factor, qty }))} m²`}</p>
+        <p className="text-xs text-slate-300">{qtyText(total)} × {fmtFactor(c.factor)}</p>
+        <p className="text-2xl font-semibold text-sky-300">{c.factor === null ? 'fator pendente' : `${fmt(lineArea({ factor: c.factor, qty: total.qty }))} m²`}</p>
         <p className="text-[11px] text-slate-400">área efetivamente pintada</p>
       </div>
+      {hasPosition(c) && <PositionPicker item={c} value={position} onChange={setPosition} />}
+      {position === 'guias' && m && m.multiplier !== 1 && <Note tone="warn">Esta medida do mapa já tem o multiplicador {m.multiplier}. Se ele já conta as duas guias, escolha Eixo ou retire-o no mapa, para não contar a mais.</Note>}
       {!ok && <Note tone="error">A medida não serve para esta marcação (que se mede em {c.unit}).</Note>}
       {m && isOrthoKind(m.kind) && <Note tone="warn">Comprimento estimado na ortofoto, sem precisão topográfica.</Note>}
       {m?.gpsAccuracy != null && <p className="text-xs text-slate-400">Medido com GPS; pior precisão declarada ± {Math.round(m.gpsAccuracy)} m.</p>}
@@ -284,7 +296,7 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
       {ro && <Note tone="warn">{ro}</Note>}
       {err && <Note tone="error">{err}</Note>}
       <div className="flex flex-col gap-2 sm:flex-row-reverse">
-        <button className={`${btnMain} flex-1 py-3`} disabled={busy || !ok || !!ro} onClick={() => void add()}>Adicionar às medições</button>
+        <button className={`${btnMain} flex-1 py-3`} disabled={busy || !ok || missing || !!ro} onClick={() => void add()}>Adicionar às medições</button>
         <button className={`${btn} flex-1`} disabled={busy} onClick={close}>Não adicionar</button>
       </div>
       {m && <p className="text-[11px] text-slate-500">Sem adicionar, a medida fica só na lista do mapa, como “{m.name}”. Pode dar-lhe uma marcação mais tarde.</p>}
@@ -300,7 +312,7 @@ function Done({ stage }: { stage: At<'feito'> }) {
     <section role="region" aria-label="Medição adicionada" className={`${panel} space-y-2.5`}>
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 text-sm" role="status">
-          <span className="text-emerald-300">✔ Adicionada a Pinturas.</span> {lineName({ name: choice.item.name, variant: choice.variant })}
+          <span className="text-emerald-300">✔ Adicionada a Pinturas.</span> {lineName({ name: choice.item.name, variant: choice.variant })}{line?.position && ` · ${POSITION_LABEL[line.position]}`}
           {line && <b className="whitespace-nowrap text-sky-300"> {line.factor === null ? 'fator pendente' : `${fmt(lineArea(line))} m²`}</b>}
         </p>
         <button className="rounded px-2 py-0.5 text-slate-400 hover:bg-slate-700" onClick={close} aria-label="Fechar">✕</button>
