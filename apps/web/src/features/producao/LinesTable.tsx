@@ -1,5 +1,5 @@
 /** Memória de cálculo: cada medição com a imagem, o fator × quantidade e a área; subtotais por grupo. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TYPE_LABEL, byGroup, fmt, fmtFactor, lineArea, lineName, needsImage, parseQty, totals, type CatalogItem, type MarkType, type ProdLine } from './model';
 import { Field, MarkImage, btn, btnDanger } from './ui';
 
@@ -7,11 +7,21 @@ export interface LineActions {
   update: (id: string, p: Partial<Pick<ProdLine, 'qty' | 'zone' | 'notes'>>) => void;
   remove: (id: string) => void;
   refresh: (id: string, c: CatalogItem) => void;
-  photo: (id: string) => void;
+  photo?: (id: string) => void;
 }
 
-export default function LinesTable({ lines, actions, catalog, photos }: { lines: ProdLine[]; actions?: LineActions; catalog?: Map<string, CatalogItem>; photos?: Map<string, number> }) {
+export default function LinesTable({ lines, actions, catalog, photos, meta, detail }: {
+  lines: ProdLine[];
+  actions?: LineActions | ((l: ProdLine) => LineActions | undefined);
+  catalog?: Map<string, CatalogItem>;
+  photos?: Map<string, number>;
+  /** mais uma linha de texto por medição (data, empreitada…) */
+  meta?: (l: ProdLine) => string;
+  detail?: (l: ProdLine) => ReactNode;
+}) {
   const [sel, setSel] = useState<string | null>(null);
+  const act = (l: ProdLine) => (typeof actions === 'function' ? actions(l) : actions);
+  const opens = !!(actions || detail);
   return (
     <div className="space-y-4">
       {(['spray', 'manual'] as MarkType[]).map((type) => {
@@ -20,7 +30,7 @@ export default function LinesTable({ lines, actions, catalog, photos }: { lines:
         return (
           <div key={type}>
             <h4 className="mb-1 flex justify-between text-sm font-semibold">
-              <span>Marcação {TYPE_LABEL[type]}</span>
+              <span>Pintura {TYPE_LABEL[type]}</span>
               <span>{fmt(totals(ls).total)} m²</span>
             </h4>
             {byGroup(ls).map((g) => (
@@ -31,7 +41,7 @@ export default function LinesTable({ lines, actions, catalog, photos }: { lines:
                 </div>
                 {g.lines.map((l) => (
                   <div key={l.id} className="border-t border-slate-800 first:border-t-0">
-                    <button disabled={!actions} onClick={() => setSel(sel === l.id ? null : l.id)} aria-expanded={actions ? sel === l.id : undefined} className="flex w-full items-center gap-2 px-2 py-1.5 text-left">
+                    <button disabled={!opens} onClick={() => setSel(sel === l.id ? null : l.id)} aria-expanded={opens ? sel === l.id : undefined} className="flex w-full items-center gap-2 px-2 py-1.5 text-left">
                       {(needsImage(l) || l.imageHash) && <MarkImage hash={l.imageHash} of={l.elementId} variant={l.variant} alt={lineName(l)} className="h-11 w-14" />}
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm leading-tight">{lineName(l)}</span>
@@ -40,10 +50,12 @@ export default function LinesTable({ lines, actions, catalog, photos }: { lines:
                           {l.zone && ` · ${l.zone}`}
                           {photos?.get(l.id) ? ` · ${photos.get(l.id)} foto(s)` : ''}
                         </span>
+                        {meta && <span className="block text-xs text-slate-500">{meta(l)}</span>}
                       </span>
                       <span className={`shrink-0 text-right text-sm font-semibold ${l.factor === null ? 'text-amber-300' : ''}`}>{l.factor === null ? 'fator por confirmar' : `${fmt(lineArea(l))} m²`}</span>
                     </button>
-                    {actions && sel === l.id && <EditLine l={l} a={actions} newer={newer(l, catalog)} />}
+                    {sel === l.id && detail?.(l)}
+                    {sel === l.id && act(l) && <EditLine l={l} a={act(l)!} newer={newer(l, catalog)} />}
                   </div>
                 ))}
               </div>
@@ -83,7 +95,7 @@ function EditLine({ l, a, newer: c }: { l: ProdLine; a: LineActions; newer?: Cat
         </p>
       )}
       <div className="flex gap-2">
-        <button className={`${btn} flex-1`} onClick={() => a.photo(l.id)}>Fotografar</button>
+        {a.photo && <button className={`${btn} flex-1`} onClick={() => a.photo!(l.id)}>Fotografar</button>}
         <button className={`${btnDanger} flex-1`} onClick={() => a.remove(l.id)}>Retirar</button>
       </div>
     </div>

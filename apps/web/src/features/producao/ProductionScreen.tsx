@@ -1,4 +1,7 @@
-/** Ecrã de produção: registos, painel, catálogo e empreitada, por cima do mapa. */
+/**
+ * Ecrã Pinturas, por cima do mapa: Medições e Registo Diário. O que é de escritório (folhas e
+ * validação, painel, catálogo, dados da empreitada) fica em "Mais opções".
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { measureDb } from '../measure/db';
 import { readOnlyReason } from '../measure/projects';
@@ -8,23 +11,24 @@ import { ensureCatalog } from './catalogRepo';
 import Dashboard from './Dashboard';
 import DocEditor from './DocEditor';
 import { canDecide, createDoc, docLines, docTitle } from './docRepo';
-import { STATUSES, STATUS_LABEL, fmt, fmtDay, totals, type DocKind, type DocStatus } from './model';
+import { STATUSES, STATUS_LABEL, fmt, fmtDay, isVoid, totals, type DocKind, type DocStatus } from './model';
+import Measures from './Measures';
 import { isProdUnavailable } from './prodSync';
-import { useProdUi } from './prodUi';
+import { useProdUi, type ProdView } from './prodUi';
 import SettingsTab from './SettingsTab';
 import type { ProdDoc } from './types';
 import { Note, StatusBadge, btn, btnMain, input, useLive } from './ui';
 
-const TABS = [['registos', 'Registos'], ['painel', 'Painel'], ['catalogo', 'Catálogo'], ['empreitada', 'Empreitada']] as const;
-type Tab = (typeof TABS)[number][0];
+const TITLE: Record<ProdView, string> = { inicio: 'Pinturas', medicoes: 'Medições', diarios: 'Registo Diário', registos: 'Folhas e validação', painel: 'Painel', catalogo: 'Catálogo', empreitada: 'Empreitada' };
 type StatusFilter = DocStatus | 'por-validar' | 'para-mim' | 'por-enviar' | 'eliminados' | '';
 
 export default function ProductionScreen() {
   const close = useProdUi((s) => s.close);
   const docId = useProdUi((s) => s.docId);
   const openDoc = useProdUi((s) => s.openDoc);
+  const tab = useProdUi((s) => s.view);
+  const setTab = useProdUi((s) => s.go);
   const { projects, activeProject, user, configured, last } = useSyncStore();
-  const [tab, setTab] = useState<Tab>('registos');
   const [project, setProject] = useState(activeProject);
   const [status, setStatus] = useState<StatusFilter>('');
   const docs = useLive(() => measureDb.prodDocs.toArray(), []);
@@ -34,37 +38,35 @@ export default function ProductionScreen() {
   useEffect(() => void ensureCatalog(), []);
   useEffect(() => void body.current?.scrollTo(0, 0), [docId, tab]);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && !(e.target as HTMLElement).closest('input,textarea,select') && (docId ? openDoc(null) : close());
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && !(e.target as HTMLElement).closest('input,textarea,select') && (docId ? openDoc(null) : tab !== 'inicio' ? setTab('inicio') : close());
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [docId, openDoc, close]);
+  }, [docId, tab, setTab, openDoc, close]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Produção" className="fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100">
+    <div role="dialog" aria-modal="true" aria-label="Pinturas" className="fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100">
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
-        <h1 className="font-semibold">Produção</h1>
-        <select className={`${input} ml-auto !w-auto max-w-[55%] truncate`} aria-label="Empreitada" value={project} disabled={!!docId} onChange={(e) => setProject(e.target.value)}>
+        {!docId && tab !== 'inicio' && <button className={btn} onClick={() => setTab('inicio')} aria-label="Voltar a Pinturas">←</button>}
+        <h1 className="min-w-0 truncate font-semibold">{TITLE[tab]}</h1>
+        <select className={`${input} ml-auto !w-auto max-w-[45%] truncate sm:max-w-[55%]`} aria-label="Empreitada" value={project} disabled={!!docId} onChange={(e) => setProject(e.target.value)}>
           <option value="">Todas as empreitadas</option>
           {usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <button className={btn} onClick={close} aria-label="Fechar e voltar ao mapa">✕</button>
       </header>
-      {!docId && (
-        <nav className="grid shrink-0 grid-cols-4 border-b border-slate-700 bg-slate-900" role="tablist" aria-label="Áreas da produção">
-          {TABS.map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={`border-b-2 py-2.5 text-xs sm:text-sm ${tab === k ? 'border-sky-500 font-semibold text-sky-300' : 'border-transparent text-slate-400'}`} onClick={() => setTab(k)}>{l}</button>
-          ))}
-        </nav>
-      )}
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {user && last && isProdUnavailable() && (
-          <div className="p-3 pb-0"><Note tone="warn">A base central ainda não tem o módulo de produção (falta aplicar a migração 0015). O que registar fica guardado só neste aparelho e será enviado depois.</Note></div>
+          <div className="p-3 pb-0"><Note tone="warn">A base central ainda não tem o módulo Pinturas (falta aplicar a migração 0015). O que registar fica guardado só neste aparelho e será enviado depois.</Note></div>
         )}
         {configured && !user && <div className="p-3 pb-0"><Note>Está a trabalhar só neste aparelho. Entre na base central para enviar, submeter e validar.</Note></div>}
         {docId ? (
           <DocEditor key={docId} id={docId} onBack={() => openDoc(null)} onOpen={openDoc} />
-        ) : tab === 'registos' ? (
-          <DocList docs={docs} project={project} status={status} setStatus={setStatus} onOpen={openDoc} />
+        ) : tab === 'inicio' ? (
+          <Home docs={docs ?? []} project={project} go={setTab} />
+        ) : tab === 'medicoes' ? (
+          <Measures docs={docs ?? []} project={project} />
+        ) : tab === 'registos' || tab === 'diarios' ? (
+          <DocList key={tab} only={tab === 'diarios' ? 'diario' : undefined} docs={docs} project={project} status={status} setStatus={setStatus} onOpen={openDoc} />
         ) : tab === 'painel' ? (
           <Dashboard docs={docs ?? []} projects={projects} project={project} onStatus={(s) => {
             setStatus(s);
@@ -80,17 +82,47 @@ export default function ProductionScreen() {
   );
 }
 
+/** As duas áreas de Pinturas e, à parte, o que só se usa de vez em quando. */
+function Home({ docs, project, go }: { docs: ProdDoc[]; project: string; go: (v: ProdView) => void }) {
+  const mine = docs.filter((d) => !d.deletedAt && (!project || d.projectId === project));
+  const t = totals(mine.filter((d) => !isVoid(d.status)).flatMap((d) => d.data.lines));
+  const diaries = mine.filter((d) => d.kind === 'diario').length;
+  const cards = [
+    ['medicoes', 'Medições', 'Sinalização medida no mapa: Manual e Spray', `${fmt(t.total)} m² em ${t.lines} medição(ões)`],
+    ['diarios', 'Registo Diário', 'Trabalhadores, viaturas, materiais e produção do dia', `${diaries} registo(s)`],
+  ] as const;
+  return (
+    <div className="mx-auto max-w-4xl space-y-4 p-3 pb-24">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {cards.map(([v, title, hint, info]) => (
+          <button key={v} onClick={() => go(v)} className="min-h-32 rounded-2xl border border-sky-800 bg-slate-900 p-4 text-left hover:border-sky-500">
+            <span className="block text-xl font-semibold">{title} <span aria-hidden className="text-sky-400">›</span></span>
+            <span className="mt-1 block text-sm text-slate-400">{hint}</span>
+            <span className="mt-3 block text-sm font-semibold text-sky-300">{info}</span>
+          </button>
+        ))}
+      </div>
+      <details className="rounded-xl border border-slate-800">
+        <summary className="cursor-pointer px-3 py-3 text-sm text-slate-400">Mais opções</summary>
+        <div className="grid grid-cols-2 gap-2 p-3 pt-0">
+          {(['registos', 'painel', 'catalogo', 'empreitada'] as const).map((v) => <button key={v} className={btn} onClick={() => go(v)}>{TITLE[v]}</button>)}
+        </div>
+      </details>
+    </div>
+  );
+}
+
 const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-function DocList({ docs, project, status, setStatus, onOpen }: { docs: ProdDoc[] | undefined; project: string; status: StatusFilter; setStatus: (s: StatusFilter) => void; onOpen: (id: string) => void }) {
+function DocList({ only, docs, project, status, setStatus, onOpen }: { only?: DocKind; docs: ProdDoc[] | undefined; project: string; status: StatusFilter; setStatus: (s: StatusFilter) => void; onOpen: (id: string) => void }) {
   const projects = useSyncStore((s) => s.projects);
   const settings = useLive(async () => new Map((await measureDb.prodSettings.toArray()).map((s) => [s.projectId, s])), []);
-  const [kind, setKind] = useState<DocKind | ''>('');
+  const [kind, setKind] = useState<DocKind | ''>(only ?? '');
   const [q, setQ] = useState('');
   const [date, setDate] = useState('');
   const [err, setErr] = useState('');
   const names = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
-  const mineCount = (docs ?? []).filter((d) => !d.deletedAt && (!project || d.projectId === project) && canDecide(d, settings?.get(d.projectId))).length;
+  const mineCount = (docs ?? []).filter((d) => !d.deletedAt && (!project || d.projectId === project) && (!only || d.kind === only) && canDecide(d, settings?.get(d.projectId))).length;
   const list = useMemo(() => {
     const words = norm(q).split(/\s+/).filter(Boolean);
     return (docs ?? [])
@@ -117,9 +149,9 @@ function DocList({ docs, project, status, setStatus, onOpen }: { docs: ProdDoc[]
 
   return (
     <div className="mx-auto max-w-4xl space-y-3 p-3 pb-24">
-      <div className="grid grid-cols-2 gap-2">
-        <button className={`${btnMain} py-3`} disabled={!project || !!ro} onClick={() => create('diario')}>+ Novo diário</button>
-        <button className={`${btnMain} py-3`} disabled={!project || !!ro} onClick={() => create('folha')}>+ Nova folha</button>
+      <div className={`grid gap-2 ${only ? '' : 'grid-cols-2'}`}>
+        <button className={`${btnMain} py-3`} disabled={!project || !!ro} onClick={() => create('diario')}>+ Novo registo diário</button>
+        {!only && <button className={`${btnMain} py-3`} disabled={!project || !!ro} onClick={() => create('folha')}>+ Nova folha</button>}
       </div>
       {!project && <p className="text-xs text-slate-400">Para criar um registo, escolha primeiro a empreitada, em cima.</p>}
       {ro && <Note tone="warn">{ro}</Note>}
@@ -128,12 +160,14 @@ function DocList({ docs, project, status, setStatus, onOpen }: { docs: ProdDoc[]
         <button className="w-full rounded-xl border border-sky-700 bg-sky-950 p-3 text-left text-sm" onClick={() => setStatus('para-mim')}>{mineCount} registo(s) à espera da sua validação ›</button>
       )}
       <input type="search" className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar: número, local, equipa, marcação…" aria-label="Procurar registos" />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <select className={input} value={kind} aria-label="Tipo de registo" onChange={(e) => setKind(e.target.value as DocKind | '')}>
-          <option value="">Tudo</option>
-          <option value="diario">Diários</option>
-          <option value="folha">Folhas</option>
-        </select>
+      <div className={`grid grid-cols-2 gap-2 ${only ? '' : 'sm:grid-cols-3'}`}>
+        {!only && (
+          <select className={input} value={kind} aria-label="Tipo de registo" onChange={(e) => setKind(e.target.value as DocKind | '')}>
+            <option value="">Tudo</option>
+            <option value="diario">Registos diários</option>
+            <option value="folha">Folhas de medição</option>
+          </select>
+        )}
         <select className={input} value={status} aria-label="Estado" onChange={(e) => setStatus(e.target.value as StatusFilter)}>
           <option value="">Qualquer estado</option>
           <option value="para-mim">À minha espera</option>
@@ -142,9 +176,9 @@ function DocList({ docs, project, status, setStatus, onOpen }: { docs: ProdDoc[]
           {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           <option value="eliminados">Eliminados</option>
         </select>
-        <input type="date" className={`${input} col-span-2 sm:col-span-1`} value={date} aria-label="Data" onChange={(e) => setDate(e.target.value)} />
+        <input type="date" className={only ? input : `${input} col-span-2 sm:col-span-1`} value={date} aria-label="Data" onChange={(e) => setDate(e.target.value)} />
       </div>
-      {docs && !list.length && <Note>{docs.length ? 'Nenhum registo corresponde à procura.' : 'Ainda não há registos. Crie um diário para a produção do dia, ou uma folha de medições.'}</Note>}
+      {docs && !list.length && <Note>{docs.some((d) => !only || d.kind === only) ? 'Nenhum registo corresponde à procura.' : 'Ainda não há registos. Toque em “+ Novo registo diário”.'}</Note>}
       <ul className="space-y-2">
         {list.map((d) => {
           const t = totals(docLines(d, docs!).every);

@@ -8,6 +8,7 @@ import { buildTrackGeometry, geodesicDistance, measure, noFixPeriods, type LonLa
 import { useGpsStore, type GpsFix } from '../gps/gpsStore';
 import { useMeasureStore } from '../measure/measureStore';
 import type { TrackPointRow, TrackRow } from '../measure/db';
+import { trackPaint, usePaintFlow } from '../producao/paintFlow';
 import {
   TrackSession,
   finishTrack,
@@ -239,8 +240,10 @@ export const useTrackStore = create<TrackState>((set, get) => {
         // ex.: projeto ativo só de leitura
         set({ error: (e as Error).message });
         alert((e as Error).message);
+        usePaintFlow.getState().abandon();
         return;
       }
+      trackPaint.started(sess.track.id);
       set({ session: sess, track: sess.track, points: [], reviewing: false, selectedSeq: null, error: null, unfinished: [] });
       useGpsStore.getState().start();
       useGpsStore.getState().setFollow(true);
@@ -288,11 +291,13 @@ export const useTrackStore = create<TrackState>((set, get) => {
       stopListening();
       releaseWake(set);
       await s.discard();
+      trackPaint.discarded(s.track.id);
       set({ session: null, track: null, points: [], motion: null });
     },
 
     async recover(t) {
       const sess = await TrackSession.recover(t);
+      trackPaint.recovered(t.id);
       set({ session: sess, track: sess.track, points: await trackPoints(t.id), unfinished: [], reviewing: false });
       listen();
     },
@@ -310,6 +315,8 @@ export const useTrackStore = create<TrackState>((set, get) => {
         await useMeasureStore.getState().load();
       }
       set({ reviewing: false, track: null, points: [], selectedSeq: null, mapAction: null, error: null });
+      // só agora a distância é a definitiva: segue para a marcação escolhida, se havia uma
+      if (t) trackPaint.reviewed(t.id, useMeasureStore.getState().list.find((m) => m.trackId === t.id)?.id ?? null);
     },
 
     selectPoint(seq) {

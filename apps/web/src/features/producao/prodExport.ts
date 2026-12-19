@@ -6,7 +6,7 @@
 import { A4, PdfDoc, fit, wrap, type RGB } from '../report/pdfDoc';
 import { S, num, packWorkbook, str, type Cell, type Sheet, type SheetImage } from '../report/xlsx';
 import {
-  ACTION_LABEL, EQUIP_LABEL, FUNC_LABEL, STATUS_LABEL, TEXT_SECTIONS, TYPE_LABEL, byGroup, fmt, fmtDay, fmtFactor, lineArea, lineName, needsImage, totals, uniqueLines, workedHours,
+  ACTION_LABEL, EQUIP_LABEL, FUNC_LABEL, PAINT_KIND_LABEL, STATUS_LABEL, TEXT_SECTIONS, TYPE_LABEL, byGroup, fmt, fmtDay, fmtFactor, lineArea, lineName, needsImage, paintKind, totals, uniqueLines, workedHours,
   type MarkType, type ProdFunc, type ProdLine, type TextSection,
 } from './model';
 import { lineImageKey } from './markArt';
@@ -32,6 +32,18 @@ export interface ExportInput {
   images: Map<string, ExportImage>;
   /** miniaturas JPEG das fotografias (id → bytes e dimensões) */
   photos: Map<string, { jpeg: Uint8Array; width: number; height: number }>;
+  /** Folha de Medição com medições de várias folhas: cabeçalho próprio, sem os estados de um registo só */
+  sheet?: SheetInfo;
+}
+export interface SheetInfo {
+  title: string;
+  note: string;
+  approved: boolean;
+  project: string;
+  period: string;
+  identity: [string, string][];
+  /** data e empreitada de cada medição, quando variam */
+  extra: Map<string, string>;
 }
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
@@ -46,9 +58,16 @@ export function statusNote(d: ProdDoc): string {
   return d.status === 'aprovado' ? `Aprovado${d.version > 1 ? ` (revisão ${d.version - 1})` : ''}.` : `Estado: ${STATUS_LABEL[d.status]}. Documento não aprovado.`;
 }
 
-const identity = (i: ExportInput): [string, string][] => [
+const titleOf = (i: ExportInput) => i.sheet?.title ?? docTitle(i.doc);
+const noteOf = (i: ExportInput) => i.sheet?.note ?? statusNote(i.doc);
+const paintLabel = (i: ExportInput) => {
+  const k = paintKind(i.doc.data, [i.doc, ...i.linked].flatMap((d) => d.data.lines));
+  return k ? PAINT_KIND_LABEL[k] : '';
+};
+const identity = (i: ExportInput): [string, string][] => i.sheet?.identity ?? [
   ['Empreitada', i.projectName], ['N.º', docNumber(i.doc)], ['Cliente', i.doc.data.cliente], ['Data', fmtDay(i.doc.data.date)],
-  ['Local', i.doc.data.local], ['Centro de custo', i.doc.data.centroCusto], ['Chefe de equipa', i.doc.data.chefe], ['Responsável', i.doc.data.responsavel],
+  ['Local', i.doc.data.local], ['Centro de custo', i.doc.data.centroCusto], ['Chefe de equipa', i.doc.data.chefe], [i.doc.kind === 'diario' ? 'Resp. registo' : 'Responsável', i.doc.data.responsavel],
+  ...(i.doc.kind === 'diario' ? ([['Tipo de pintura', paintLabel(i)]] as [string, string][]) : []),
 ];
 
 // ───────────────────────────── PDF ─────────────────────────────
@@ -59,8 +78,8 @@ const DARK: RGB = [0.06, 0.09, 0.16];
 const GREY: RGB = [0.4, 0.45, 0.5];
 const LIGHT: RGB = [0.89, 0.91, 0.94];
 const AMBER: RGB = [0.7, 0.35, 0];
-// imagem | código | designação | fator | quantidade | un | área
-const COLS = [52, 58, 205, 50, 62, 26, 70] as const;
+// imagem | código | designação | configuração | fator | quantidade | un | área
+const COLS = [52, 56, 158, 63, 46, 58, 24, 66] as const;
 const X = COLS.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w], [M]);
 
 export function buildProdPdf(i: ExportInput): Uint8Array {
@@ -127,23 +146,23 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
 
   const lineHead = () => {
     doc.rect(M, y, W, 15, { fill: LIGHT });
-    ['Imagem', 'Código', 'Designação', 'Fator', 'Quantidade', 'Un.', 'Área (m²)'].forEach((h, k) =>
-      doc.text(k >= 3 && k !== 5 ? X[k + 1] - 3 : X[k] + 3, y + 10, h, { size: 8, bold: true, align: k >= 3 && k !== 5 ? 'right' : 'left' }),
+    ['Imagem', 'Código RST', 'Designação', 'Configuração', 'Fator', 'Quantidade', 'Un.', 'Área (m²)'].forEach((h, k) =>
+      doc.text(k >= 4 && k !== 6 ? X[k + 1] - 3 : X[k] + 3, y + 10, h, { size: 8, bold: true, align: k >= 4 && k !== 6 ? 'right' : 'left' }),
     );
     y += 15;
   };
   const sumRow = (label: string, v: number, strong = false) => {
     ensure(16);
     if (strong) doc.rect(M, y, W, 15, { fill: LIGHT });
-    doc.text(X[6] - 3, y + 10.5, label, { size: 8.5, bold: true, align: 'right' });
-    doc.text(X[7] - 3, y + 10.5, `${fmt(v)} m²`, { size: 8.5, bold: true, align: 'right' });
+    doc.text(X[7] - 3, y + 10.5, label, { size: 8.5, bold: true, align: 'right' });
+    doc.text(X[8] - 3, y + 10.5, `${fmt(v)} m²`, { size: 8.5, bold: true, align: 'right' });
     y += 16;
   };
   const measures = (lines: ProdLine[]) => {
     for (const type of ['spray', 'manual'] as MarkType[]) {
       const ls = lines.filter((l) => l.type === type);
       if (!ls.length) continue;
-      heading(`Marcação ${TYPE_LABEL[type]}`);
+      heading(`Pintura ${TYPE_LABEL[type]}`);
       lineHead();
       for (const g of byGroup(ls)) {
         ensure(48, lineHead);
@@ -151,7 +170,8 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
         y += 15;
         for (const l of g.lines) {
           const name = wrap(lineName(l), COLS[2] - 6, 8.5);
-          const extra = [l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
+          const conf = (l.config || '—').split(' · ').filter(Boolean).map((t) => t.replace('traço/espaço ', 't/e '));
+          const extra = [i.sheet?.extra.get(l.id), l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
           const key = lineImageKey(l);
           const pic = needsImage(l) || (key && i.images.get(key)?.jpeg);
           const h = Math.max(pic ? 36 : 20, name.length * 10.5 + extra.length * 9 + 8);
@@ -165,10 +185,11 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
           doc.text(X[1] + 3, mid, fit(l.code || '—', COLS[1] - 6, 8.5), { size: 8.5 });
           name.forEach((t, n) => doc.text(X[2] + 3, y + 11 + n * 10.5, t, { size: 8.5 }));
           extra.forEach((t, n) => doc.text(X[2] + 3, y + 11 + name.length * 10.5 + n * 9, t, { size: 7.5, color: GREY }));
-          doc.text(X[4] - 3, mid, l.factor === null ? 'por conf.' : fmtFactor(l.factor), { size: 8.5, align: 'right' });
-          doc.text(X[5] - 3, mid, fmt(l.qty, l.unit === 'un' ? 0 : 2), { size: 8.5, align: 'right' });
-          doc.text(X[5] + 3, mid, l.unit, { size: 8.5 });
-          doc.text(X[7] - 3, mid, fmt(lineArea(l)), { size: 8.5, align: 'right' });
+          conf.forEach((t, n) => doc.text(X[3] + 3, mid + (n - (conf.length - 1) / 2) * 10, fit(t, COLS[3] - 6, 8.5), { size: 8.5 }));
+          doc.text(X[5] - 3, mid, l.factor === null ? 'por conf.' : fmtFactor(l.factor), { size: 8.5, align: 'right' });
+          doc.text(X[6] - 3, mid, fmt(l.qty, l.unit === 'un' ? 0 : 2), { size: 8.5, align: 'right' });
+          doc.text(X[6] + 3, mid, l.unit, { size: 8.5 });
+          doc.text(X[8] - 3, mid, fmt(lineArea(l)), { size: 8.5, align: 'right' });
           y += h;
           doc.line(M, y, M + W, y, LIGHT, 0.5);
         }
@@ -181,10 +202,10 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
   // —— cabeçalho e identificação ——
   page();
   const d = i.doc.data;
-  doc.text(M, y + 16, fit(docTitle(i.doc), W, 16, true), { size: 16, bold: true, color: DARK });
+  doc.text(M, y + 16, fit(titleOf(i), W, 16, true), { size: 16, bold: true, color: DARK });
   y += 24;
-  for (const l of wrap(statusNote(i.doc), W, 9, true)) {
-    doc.text(M, y + 9, l, { size: 9, bold: true, color: i.doc.status === 'aprovado' && !i.doc.opId ? [0.05, 0.45, 0.25] : AMBER });
+  for (const l of wrap(noteOf(i), W, 9, true)) {
+    doc.text(M, y + 9, l, { size: 9, bold: true, color: (i.sheet ? i.sheet.approved : i.doc.status === 'aprovado' && !i.doc.opId) ? [0.05, 0.45, 0.25] : AMBER });
     y += 12;
   }
   y += 6;
@@ -227,14 +248,14 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
   // —— diário ——
   if (i.doc.kind === 'diario') {
     if (d.equipa.length) {
-      heading('Equipa');
+      heading('Trabalhadores');
       const hours = d.equipa.map(workedHours);
-      table(['Trabalhador', 'Função', 'Entrada', 'Saída', 'Pausas (min)', 'Horas'], [183, 120, 55, 55, 60, 50], d.equipa.map((e, k) => [e.nome, e.funcao, e.entrada || '—', e.saida || '—', String(e.pausaMin || 0), fmt(hours[k])]), [4, 5]);
+      table(['Trabalhador', 'Função', 'Entrada', 'Saída', 'Pausa (min)', 'Horas', 'Observações'], [130, 85, 42, 42, 56, 42, 126], d.equipa.map((e, k) => [e.nome, e.funcao, e.entrada || '—', e.saida || '—', String(e.pausaMin || 0), fmt(hours[k]), e.obs ?? '']), [4, 5]);
       para('Total de horas', fmt(hours.reduce<number>((a, h) => a + (h ?? 0), 0)));
     }
     if (d.meios.length) {
       heading('Viaturas e equipamentos');
-      table(['Tipo', 'Viatura / equipamento', 'Horas', 'Avarias ou anomalias'], [115, 168, 50, 190], d.meios.map((e) => [EQUIP_LABEL[e.tipo], e.nome, fmt(e.horas, 0), e.avaria || '—']), [2]);
+      table(['Tipo', 'Viatura / equipamento', 'Horas', 'Avarias ou indisponibilidades', 'Observações'], [105, 135, 40, 130, 113], d.meios.map((e) => [EQUIP_LABEL[e.tipo], e.nome, fmt(e.horas, 0), e.avaria || '—', e.obs ?? '']), [2]);
     }
     if (d.materiais.length) {
       heading('Materiais');
@@ -279,12 +300,13 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
   }
 
   // —— validações ——
-  heading('Validações e histórico de estados');
+  // medições de várias folhas: o estado está no cabeçalho
+  if (!i.sheet) heading('Validações e histórico de estados');
   if (i.doc.events.length)
     table(['Data', 'Ação', 'Pessoa', 'Função', 'Notas / motivo'], [78, 105, 95, 105, 140], i.doc.events.map((e) => [stamp(e.at), `${ACTION_LABEL[e.action] ?? e.action}${e.version > 1 ? ` (rev. ${e.version - 1})` : ''}`, e.user, funcName(e.func), [e.reason, e.notes].filter(Boolean).join(' — ')]));
-  else para('Estado', 'Registo ainda só neste aparelho: sem submissão nem validações.');
+  else if (!i.sheet) para('Estado', 'Registo ainda só neste aparelho: sem submissão nem validações.');
 
-  const foot = `${i.projectName} · ${docTitle(i.doc)} · gerado em ${stamp(i.generatedAt.toISOString())} por ${i.generatedBy} · RoadMeasure ${i.appVersion}`;
+  const foot = `${i.projectName} · ${titleOf(i)} · gerado em ${stamp(i.generatedAt.toISOString())} por ${i.generatedBy} · RoadMeasure ${i.appVersion}`;
   doc.pages.forEach((p, n) => {
     const keep = doc.pages.length;
     doc.pages.push(p); // escreve na página n
@@ -293,12 +315,12 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
     doc.text(M + W, A4.h - 22, `página ${n + 1} de ${keep}`, { size: 7.5, color: GREY, align: 'right' });
     doc.pages.pop();
   });
-  return doc.build({ title: `${docTitle(i.doc)} — ${i.projectName}`, author: i.generatedBy, created: i.generatedAt });
+  return doc.build({ title: `${titleOf(i)} — ${i.projectName}`, author: i.generatedBy, created: i.generatedAt });
 }
 
 // ───────────────────────────── Excel ─────────────────────────────
 
-export const XLSX_COLUMNS = ['Tipo', 'Grupo', 'Código', 'Designação', 'Imagem', 'Fator', 'Quantidade', 'Unidade', 'Área efetiva (m²)', 'Localização / zona', 'Observações', 'Versão do catálogo', 'Registo', 'Data', 'Estado', 'Chefe de equipa', 'Empreitada'] as const;
+export const XLSX_COLUMNS = ['Tipo', 'Grupo', 'Código', 'Designação', 'Imagem', 'Fator', 'Quantidade', 'Unidade', 'Área efetiva (m²)', 'Localização / zona', 'Observações', 'Versão do catálogo', 'Registo', 'Data', 'Estado', 'Chefe de equipa', 'Empreitada', 'Configuração'] as const;
 const IMG = { w: 78, h: 52 };
 export interface XlsxRow {
   line: ProdLine;
@@ -326,7 +348,7 @@ export function measureSheets(rows: XlsxRow[], images: Map<string, ExportImage>)
       l.factor === null ? str('por confirmar', S.mid) : num(l.factor, S.num6),
       num(l.qty, S.num6), str(l.unit, S.mid),
       area === null ? null : { t: 'f', f: `F${r}*G${r}`, v: area, s: S.num3 },
-      str(l.zone, S.mid), str(l.notes, S.mid), num(l.catalogVersion, S.int0), str(docTitle(d), S.mid), str(fmtDay(d.data.date), S.mid), str(STATUS_LABEL[d.status], S.mid), str(d.data.chefe, S.mid), str(project, S.mid),
+      str(l.zone, S.mid), str(l.notes, S.mid), num(l.catalogVersion, S.int0), str(docTitle(d), S.mid), str(fmtDay(d.data.date), S.mid), str(STATUS_LABEL[d.status], S.mid), str(d.data.chefe, S.mid), str(project, S.mid), str(l.config ?? '', S.mid),
     ];
   });
   const last = Math.max(2, rows.length + 1);
@@ -352,7 +374,7 @@ export function measureSheets(rows: XlsxRow[], images: Map<string, ExportImage>)
     ...(t.pending ? [[], [str(`${t.pending} medição(ões) com o fator por confirmar não entram nas somas.`, S.bold)]] : []),
   ];
   return [
-    { name: 'Medições', rows: [XLSX_COLUMNS.map((h) => str(h, S.header)), ...body], fitWidth: true, widths: [9, 18, 14, 42, 13, 11, 12, 9, 14, 24, 28, 10, 30, 12, 18, 20, 26], freezeRow: 1, filter: `A1:Q${last}`, images: pics, heights },
+    { name: 'Medições', rows: [XLSX_COLUMNS.map((h) => str(h, S.header)), ...body], fitWidth: true, widths: [9, 18, 14, 42, 13, 11, 12, 9, 14, 24, 28, 10, 30, 12, 18, 20, 26, 24], freezeRow: 1, filter: `A1:R${last}`, images: pics, heights },
     { name: 'Resumo', rows: summary, fitWidth: true, widths: [18, 24, 12, 20] },
   ];
 }
@@ -368,18 +390,18 @@ export function buildProdXlsx(i: ExportInput): Uint8Array {
   if (i.doc.kind === 'diario') {
     const first = info.length + 4;
     if (d.equipa.length) {
-      info.push([], [str('Equipa', S.title)], head(['Trabalhador', 'Função', 'Entrada', 'Saída', 'Pausas (min)', 'Horas']));
-      d.equipa.forEach((e) => info.push([str(e.nome), str(e.funcao), str(e.entrada), str(e.saida), num(e.pausaMin || 0, S.int), num(workedHours(e))]));
+      info.push([], [str('Trabalhadores', S.title)], head(['Trabalhador', 'Função', 'Entrada', 'Saída', 'Pausas (min)', 'Horas', 'Observações']));
+      d.equipa.forEach((e) => info.push([str(e.nome), str(e.funcao), str(e.entrada), str(e.saida), num(e.pausaMin || 0, S.int), num(workedHours(e)), str(e.obs ?? '')]));
       info.push([str('Total de horas', S.bold), null, null, null, null, { t: 'f', f: `SUM(F${first}:F${first + d.equipa.length - 1})`, v: d.equipa.reduce((a, e) => a + (workedHours(e) ?? 0), 0), s: S.totalNum }]);
     }
-    if (d.meios.length) info.push([], [str('Viaturas e equipamentos', S.title)], head(['Tipo', 'Viatura / equipamento', 'Horas', 'Avarias']), ...d.meios.map((e) => [str(EQUIP_LABEL[e.tipo]), str(e.nome), num(e.horas), str(e.avaria)]));
+    if (d.meios.length) info.push([], [str('Viaturas e equipamentos', S.title)], head(['Tipo', 'Viatura / equipamento', 'Horas', 'Avarias ou indisponibilidades', 'Observações']), ...d.meios.map((e) => [str(EQUIP_LABEL[e.tipo]), str(e.nome), num(e.horas), str(e.avaria), str(e.obs ?? '')]));
     if (d.materiais.length) info.push([], [str('Materiais', S.title)], head(['Material', 'Cor', 'Lote', 'Quantidade', 'Unidade', 'Observações']), ...d.materiais.map((m) => [str(m.tipo), str(m.cor), str(m.lote), num(m.qtd), str(m.unidade), str(m.obs)]));
     for (const k of Object.keys(TEXT_SECTIONS) as TextSection[]) {
       const f = TEXT_SECTIONS[k].fields.filter(([n]) => d.textos[k]?.[n]?.trim());
       if (f.length) info.push([], [str(TEXT_SECTIONS[k].title, S.title)], ...f.map(([n, label]) => kv(label, d.textos[k]![n])));
     }
   }
-  const sheets: Sheet[] = [{ name: i.doc.kind === 'diario' ? 'Diário' : 'Identificação', rows: info, fitWidth: true, widths: [32, 46, 14, 14, 14, 30] }, ...measureSheets(rows, i.images)];
+  const sheets: Sheet[] = [{ name: i.doc.kind === 'diario' ? 'Registo Diário' : 'Identificação', rows: info, fitWidth: true, widths: [32, 46, 14, 16, 16, 30, 34] }, ...measureSheets(rows, i.images)];
   const shots = [i.doc, ...i.linked].flatMap((x) => x.data.photos.map((p) => ({ p, x })));
   if (shots.length) {
     const images: SheetImage[] = [];
@@ -410,6 +432,12 @@ export function buildProdXlsx(i: ExportInput): Uint8Array {
     freezeRow: 1,
   });
   return packWorkbook(sheets, { title: `${docTitle(i.doc)} — ${i.projectName}`, creator: i.generatedBy, created: i.generatedAt });
+}
+
+/** Folha de Medição em Excel: identificação, medições (com as imagens no ficheiro) e resumo com subtotais. */
+export function buildSheetXlsx(rows: XlsxRow[], images: Map<string, ExportImage>, s: SheetInfo, o: { generatedBy: string; generatedAt: Date }): Uint8Array {
+  const info: (Cell | null)[][] = [[str(s.title, S.title)], [str(s.note, S.bold)], [], ...s.identity.map(([a, b]): (Cell | null)[] => [str(a, S.bold), str(b, S.wrap)])];
+  return packWorkbook([{ name: 'Identificação', rows: info, fitWidth: true, widths: [32, 60] }, ...measureSheets(rows, images)], { title: s.title, creator: o.generatedBy, created: o.generatedAt });
 }
 
 /** Excel do painel: todas as medições filtradas, de vários registos. */

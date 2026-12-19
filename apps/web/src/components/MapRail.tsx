@@ -1,10 +1,11 @@
 /**
  * Barra flutuante na lateral direita do mapa (pensada para telemóvel e tablet):
- *  - Medir: abre o menu com todas as ferramentas (linha, 2 pontos, área, rotunda e meia rotunda na
+ *  - Medir: primeiro a sinalização horizontal (por categoria, com cálculo da área pintada), depois
+ *    as ferramentas só de medida (linha, 2 pontos, área, rotunda e meia rotunda na
  *    ortofoto, contar, percurso GPS);
  *  - GPS: mostrar/centrar a minha localização;
  *  - PK: registar a referência PK observada;
- *  - Pintura: folhas de medições e diários de produção;
+ *  - Pinturas: medições de sinalização horizontal e registo diário;
  *  - aproximar/afastar e repor o norte (só aparece com o mapa rodado ou inclinado).
  * Botões grandes (≥ 44 px) em ecrãs táteis; o menu fecha ao escolher ou ao tocar fora.
  */
@@ -18,6 +19,8 @@ import { openConfirmHere } from '../features/pk/confirmStore';
 import { GpsButton } from '../features/gps/GpsControl';
 import { useGpsStore } from '../features/gps/gpsStore';
 import { useProdUi } from '../features/producao/prodUi';
+import { usePaintFlow } from '../features/producao/paintFlow';
+import { CATEGORIES, type Category } from '../features/producao/model';
 
 const BTN =
   'flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:h-12 pointer-coarse:w-12';
@@ -50,6 +53,7 @@ export default function MapRail() {
   const drawing = useMeasureStore((s) => s.draft !== null);
   const followRoad = useMeasureStore((s) => s.followRoad);
   const trackBusy = useTrackStore((s) => !!s.session || s.reviewing);
+  const confirming = usePaintFlow((s) => s.stage?.at === 'confirmar');
   const refOpen = useRefUi((s) => s.open);
   const [menu, setMenu] = useState(false);
   const [rotated, setRotated] = useState(false);
@@ -76,18 +80,20 @@ export default function MapRail() {
     };
   }, [map]);
 
-  const busy = drawing || trackBusy;
+  const busy = drawing || trackBusy || confirming;
   useEffect(() => {
     if (busy) setMenu(false);
   }, [busy]);
 
   const draw = (kind: MeasureKind) => () => {
     setMenu(false);
+    usePaintFlow.getState().close();
     useMapStore.getState().setPicked(null);
     useMeasureStore.getState().startDraw(kind);
   };
   const track = (m: TrackMode) => () => {
     setMenu(false);
+    usePaintFlow.getState().close();
     useMapStore.getState().setPicked(null);
     useMeasureStore.getState().closeTwoPoint();
     void useTrackStore.getState().start(m);
@@ -98,6 +104,7 @@ export default function MapRail() {
     { key: 'distancia', label: '2 pontos', hint: followRoad ? 'Do ponto 1 ao ponto 2, pela estrada' : 'Do ponto 1 ao ponto 2, em linha reta', icon: 'M5 19 C9 19 9 5 19 5 M5 19h.01 M19 5h.01', iconW: 2.5, color: 'text-rose-300', run: () => {
       // medição entre 2 pontos: abre o painel com Iniciar (não começa a desenhar logo)
       setMenu(false);
+      usePaintFlow.getState().close();
       useMapStore.getState().setPicked(null);
       useMeasureStore.getState().openTwoPoint();
     } },
@@ -143,9 +150,9 @@ export default function MapRail() {
           </span>
           <span className="text-[9px] font-semibold leading-none">PK</span>
         </button>
-        <button className={`${BTN} text-amber-200`} onClick={() => useProdUi.getState().show()} aria-label="Produção: folhas e diários" title="Folhas de medições e diários de produção">
+        <button className={`${BTN} text-amber-200`} onClick={() => useProdUi.getState().show()} aria-label="Pinturas: medições e registo diário" title="Pinturas: medições e registo diário">
           <Icon d="M6 3h9l4 4v14H6z M9 11h7 M9 15h7 M9 7h3" />
-          <span className="text-[9px] font-semibold leading-none">Pintura</span>
+          <span className="text-[9px] font-semibold leading-none">Pinturas</span>
         </button>
       </div>
 
@@ -172,9 +179,27 @@ export default function MapRail() {
         <div
           role="menu"
           aria-label="Ferramentas de medição"
-          className="absolute right-full top-0 mr-2 w-64 max-w-[calc(100vw-5.5rem)] overflow-hidden rounded-xl border border-slate-600 bg-slate-900/97 shadow-2xl backdrop-blur"
+          className="absolute right-full top-0 mr-2 max-h-[calc(100dvh-7rem)] w-72 max-w-[calc(100vw-5.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-900/97 shadow-2xl backdrop-blur"
         >
-          <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Medir</div>
+          <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sinalização horizontal</div>
+          <div className="grid grid-cols-2 gap-1.5 border-b border-slate-700 p-2">
+            {(Object.keys(CATEGORIES) as Category[]).map((c) => (
+              <button
+                key={c}
+                role="menuitem"
+                className="min-h-11 rounded-lg border border-amber-700/70 bg-amber-950/40 px-2 py-1.5 text-left text-xs font-semibold leading-tight text-amber-100 hover:bg-amber-900/60 pointer-coarse:text-sm"
+                onClick={() => {
+                  setMenu(false);
+                  useMapStore.getState().setPicked(null);
+                  useMeasureStore.getState().closeTwoPoint();
+                  usePaintFlow.getState().open(c);
+                }}
+              >
+                {CATEGORIES[c]}
+              </button>
+            ))}
+          </div>
+          <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Só medir, sem pintura</div>
           {tools.map((t) => (
             <button
               key={t.key}

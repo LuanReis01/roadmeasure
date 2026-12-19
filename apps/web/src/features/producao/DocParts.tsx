@@ -4,10 +4,11 @@ import { measureDb } from '../measure/db';
 import { useSyncStore } from '../sync/syncStore';
 import { loadHistory } from './actions';
 import type { Save } from './DocEditor';
-import { docNumber, docTitle } from './docRepo';
-import { ACTION_LABEL, FUNC_LABEL, STATUS_LABEL, STEP_LABEL, fmt, fmtDay, isVoid, totals, type ProdFunc } from './model';
+import { docNumber, docTitle, freeSheets } from './docRepo';
+import LinesTable from './LinesTable';
+import { ACTION_LABEL, FUNC_LABEL, STATUS_LABEL, STEP_LABEL, fmt, fmtDay, isVoid, totals, uniqueLines, type ProdFunc } from './model';
 import type { ProdDoc, ServerHistory } from './types';
-import { Note, Section, StatusBadge, btn, input, useLive } from './ui';
+import { Note, Section, StatusBadge, btn, btnMain, input, useLive } from './ui';
 
 export const when = (iso: string) => new Date(iso).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -54,9 +55,20 @@ export function Steps({ doc }: { doc: ProdDoc }) {
 export function LinkedFolhas({ doc, all, editable, save, onOpen, dup }: { doc: ProdDoc; all: ProdDoc[]; editable: boolean; save: Save; onOpen: (id: string) => void; dup: number }) {
   const linked = all.filter((d) => doc.data.folhas.includes(d.id));
   const free = all.filter((d) => d.kind === 'folha' && !isVoid(d.status) && !doc.data.folhas.includes(d.id)).sort((a, b) => b.data.date.localeCompare(a.data.date));
+  const ofDay = freeSheets(all, doc.data.date);
+  const lines = uniqueLines(linked.flatMap((f) => f.data.lines));
   const elsewhere = (id: string) => all.filter((d) => d.kind === 'diario' && d.id !== doc.id && d.data.folhas.includes(id)).length;
   return (
-    <Section title="Folhas associadas" info={`${linked.length} · ${fmt(totals(linked.flatMap((f) => f.data.lines)).total)} m²`} open={linked.length > 0}>
+    <Section title="Produção do dia" info={`${lines.length} medição(ões) · ${fmt(totals(lines).total)} m²`} open>
+      {editable && ofDay.length > 0 && (
+        <div className="space-y-2 rounded-lg border border-sky-700 bg-sky-950 p-2.5 text-sm">
+          <p>
+            Há {ofDay.reduce((n, f) => n + f.data.lines.length, 0)} medição(ões) de {fmtDay(doc.data.date)} por associar ({fmt(totals(ofDay.flatMap((f) => f.data.lines)).total)} m²).
+          </p>
+          <button className={`${btnMain} w-full`} onClick={() => void save((d) => ({ ...d, folhas: [...new Set([...d.folhas, ...ofDay.map((f) => f.id)])] }))}>Associar as medições deste dia</button>
+        </div>
+      )}
+      {lines.length > 0 ? <LinesTable lines={lines} /> : <p className="text-sm text-slate-400">Sem medições associadas.</p>}
       {linked.map((f) => (
         <div key={f.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-800/60 p-2">
           <button className="min-w-0 flex-1 basis-40 text-left" onClick={() => onOpen(f.id)}>
@@ -77,12 +89,12 @@ export function LinkedFolhas({ doc, all, editable, save, onOpen, dup }: { doc: P
       )}
       {editable &&
         (free.length ? (
-          <select className={input} value="" aria-label="Associar uma folha" onChange={(e) => {
-            // guardado já: a lista volta a "Associar uma folha…" antes de a gravação acabar
+          <select className={input} value="" aria-label="Associar medições de outra folha" onChange={(e) => {
+            // guardado já: a lista volta ao início antes de a gravação acabar
             const id = e.target.value;
             if (id) void save((d) => ({ ...d, folhas: [...new Set([...d.folhas, id])] }));
           }}>
-            <option value="">+ Associar uma folha…</option>
+            <option value="">+ Associar medições de outra folha…</option>
             {free.map((f) => (
               <option key={f.id} value={f.id}>
                 {[docNumber(f), fmtDay(f.data.date), `${fmt(totals(f.data.lines).total)} m²`, f.data.local].filter(Boolean).join(' — ')}
@@ -92,7 +104,7 @@ export function LinkedFolhas({ doc, all, editable, save, onOpen, dup }: { doc: P
         ) : (
           <p className="text-xs text-slate-400">Não há outras folhas nesta empreitada para associar.</p>
         ))}
-      <p className="text-xs text-slate-500">Associar não copia medições: cada uma conta uma só vez nos totais da empreitada.</p>
+      <p className="text-xs text-slate-500">Associar não copia: cada medição conta uma só vez nos totais.</p>
     </Section>
   );
 }

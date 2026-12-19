@@ -1,11 +1,13 @@
 /** Peças comuns dos ecrãs de produção (botões grandes, campos que gravam ao sair, imagens). */
-import { liveQuery } from 'dexie';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { measureDb } from '../measure/db';
 import { photoBytes } from '../photos/photoRepo';
 import { STATUS_LABEL, type DocStatus } from './model';
 import { markArt } from './markArt';
 import { placeholderPng } from './placeholderPng';
+import { useLive } from './useLive';
+
+export { useLive };
 
 export const btn = 'rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:min-h-11';
 export const btnMain = 'rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:min-h-11';
@@ -13,16 +15,6 @@ export const btnDanger = 'rounded-lg border border-red-800 px-3 py-2 text-sm tex
 // 16 px em ecrãs táteis: com menos, o iPhone amplia a página ao tocar no campo
 export const input = 'w-full min-w-0 rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-2 text-sm text-slate-100 placeholder:text-slate-500 disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-300 pointer-coarse:text-base';
 
-/** Dados do aparelho sempre atualizados (muda quando a base local muda). */
-export function useLive<T>(query: () => Promise<T>, deps: unknown[]): T | undefined {
-  const [v, setV] = useState<T>();
-  useEffect(() => {
-    const s = liveQuery(query).subscribe({ next: setV, error: (e) => console.error('produção: leitura local', e) });
-    return () => s.unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return v;
-}
 
 const STATUS_STYLE: Record<DocStatus, [string, string]> = {
   rascunho: ['✎', 'bg-slate-700 text-slate-100'],

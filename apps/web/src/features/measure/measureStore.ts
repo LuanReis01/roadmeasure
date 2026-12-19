@@ -6,6 +6,7 @@ import type { Measurement, MeasureOrigin } from './db';
 import { createMeasurement, deleteMeasurement, listMeasurements, restoreMeasurement, updateMeasurement, type NewMeasurement } from './measureRepo';
 import { activeProjectId } from './projects';
 import { planTwoPointMeasurement } from './roadMeasure';
+import { usePaintFlow } from '../producao/paintFlow';
 
 export interface Draft {
   kind: MeasureKind;
@@ -148,6 +149,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
   closeTwoPoint() {
     set({ twoPoint: null });
+    usePaintFlow.getState().abandon();
   },
   editGeometry(id) {
     const m = get().list.find((x) => x.id === id);
@@ -213,6 +215,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
   cancel() {
     set({ draft: null, past: [], future: [], twoPoint: null });
+    usePaintFlow.getState().abandon();
   },
   async finish() {
     const d = get().draft;
@@ -220,7 +223,8 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     try {
       const saved = await get().saveDraft(d);
       // medição nova entre 2 pontos: mostrar o resultado e a opção de iniciar outra
-      if (saved && d.kind === 'distancia' && !d.editingId) set({ twoPoint: { phase: 'done', savedId: saved.id } });
+      // (se estava a medir uma marcação, segue para a confirmação da área)
+      if (saved && !d.editingId && !usePaintFlow.getState().measured(saved.id) && d.kind === 'distancia') set({ twoPoint: { phase: 'done', savedId: saved.id } });
       return saved;
     } catch (e) {
       // ex.: projeto ativo só de leitura — o desenho fica aberto (pode ser cancelado)

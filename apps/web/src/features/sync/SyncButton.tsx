@@ -166,8 +166,8 @@ function ProductionIssues() {
   useEffect(() => void prodCounts().then((c) => setN(c.conflicts + c.refused)), [counts]);
   if (!n) return null;
   return (
-    <button className="w-full rounded border border-amber-800 p-2 text-left text-xs text-amber-200" onClick={() => useProdUi.getState().show()}>
-      {n} folha(s) ou diário(s) de produção a precisar de atenção. Abrir a produção ›
+    <button className="w-full rounded border border-amber-800 p-2 text-left text-xs text-amber-200" onClick={() => useProdUi.getState().show('registos')}>
+      {n} folha(s) de medição ou registo(s) diário(s) a precisar de atenção. Abrir ›
     </button>
   );
 }

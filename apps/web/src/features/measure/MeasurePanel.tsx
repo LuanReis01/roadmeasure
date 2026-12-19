@@ -4,18 +4,25 @@ import { useMapStore } from '../../store/mapStore';
 import { formatValue } from '../../map/measureLayer';
 import { usePkStore } from '../pk/pkStore';
 import { QualityBadge } from '../pk/PkInfo';
-import { isOrthoMeta, isRouteMeta, quantities, type Measurement } from './db';
+import { isOrthoMeta, isRouteMeta, measureDb, quantities, type Measurement } from './db';
 import { useMeasureStore } from './measureStore';
 import { useTrackStore } from '../track/trackStore';
 import { BackupTools, DeletedList, HistoryList } from './MeasureExtras';
 import { downloadGeoJSON } from './exportGeoJSON';
 import ReportPanel from '../report/ReportPanel';
 import ProgressivePanel from '../progressive/ProgressivePanel';
+import { linksByMeasurement } from '../producao/docRepo';
+import { fmt as fmtArea, fmtFactor, lineArea, lineName } from '../producao/model';
+import { usePaintFlow } from '../producao/paintFlow';
+import { useProdUi } from '../producao/prodUi';
+import { useLive } from '../producao/useLive';
+
+type PaintLinks = ReturnType<typeof linksByMeasurement>;
 
 const KIND_LABEL = { linha: 'Linha', area: 'Área', pontos: 'Pontos', distancia: 'Distância (2 pontos)', percurso: 'Percurso GPS', rotunda: 'Rotunda (ortofoto)', 'meia-rotunda': 'Meia rotunda (ortofoto)' } as const;
 const ORIGIN_LABEL = { desenho: 'desenhada no mapa', gps: 'pontos GPS', pk: 'entre PK (eixo)', estrada: 'pela estrada (eixo da RRN)' } as const;
 
-function zoomTo(m: Measurement) {
+export function zoomTo(m: Measurement) {
   const map = useMapStore.getState().map;
   if (!map || !m.coords.length) return;
   const b = bboxOfLines([{ type: 'LineString', coordinates: m.coords }]);
@@ -27,6 +34,7 @@ function zoomTo(m: Measurement) {
 export default function MeasurePanel() {
   const { list, selectedId, select, update, remove, editGeometry, draft } = useMeasureStore();
   const selected = list.find((m) => m.id === selectedId) ?? null;
+  const paint = useLive(async () => linksByMeasurement(await measureDb.prodDocs.toArray()), []);
 
   const totals = useMemo(() => {
     const t = { m: 0, 'm²': 0, un: 0 };
@@ -80,6 +88,11 @@ export default function MeasurePanel() {
                         {m.road && m.pkStart !== null && m.pkEnd !== null ? ` · ${m.road} ${formatPk(m.pkStart)}–${formatPk(m.pkEnd)}` : ''}
                         {q.extra ? ` · ${formatValue(q.extra.value, q.extra.unit)}` : ''}
                       </span>
+                      {paint?.get(m.id)?.map(({ line }) => (
+                        <span key={line.id} className="block text-[11px] text-amber-200">
+                          {lineName(line)} · {line.factor === null ? 'fator pendente' : `${fmtArea(lineArea(line))} m²`}
+                        </span>
+                      ))}
                     </button>
                   </li>
                 );
@@ -89,7 +102,7 @@ export default function MeasurePanel() {
         )}
       </div>
 
-      {selected && <MeasureDetail m={selected} busy={!!draft} onEdit={() => editGeometry(selected.id)} onUpdate={(p) => update(selected.id, p)} onRemove={() => remove(selected.id)} />}
+      {selected && <MeasureDetail m={selected} paint={paint?.get(selected.id) ?? []} busy={!!draft} onEdit={() => editGeometry(selected.id)} onUpdate={(p) => update(selected.id, p)} onRemove={() => remove(selected.id)} />}
 
       <DeletedList />
       <BackupTools />
@@ -97,7 +110,7 @@ export default function MeasurePanel() {
   );
 }
 
-function MeasureDetail({ m, busy, onEdit, onUpdate, onRemove }: { m: Measurement; busy: boolean; onEdit(): void; onUpdate(p: Partial<Measurement>): Promise<void>; onRemove(): Promise<void> }) {
+function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Measurement; paint: NonNullable<ReturnType<PaintLinks['get']>>; busy: boolean; onEdit(): void; onUpdate(p: Partial<Measurement>): Promise<void>; onRemove(): Promise<void> }) {
   const [name, setName] = useState(m.name);
   const [width, setWidth] = useState(m.width === null ? '' : String(m.width).replace('.', ','));
   const [mult, setMult] = useState(String(m.multiplier));
@@ -131,8 +144,28 @@ function MeasureDetail({ m, busy, onEdit, onUpdate, onRemove }: { m: Measurement
         Nome
         <input value={name} onChange={(e) => setName(e.target.value)} className="mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-sm text-slate-100" />
       </label>
+      <div className="space-y-1 rounded border border-amber-800/70 bg-amber-950/30 p-2">
+        {paint.map(({ line }) => (
+          <p key={line.id} className="text-amber-100">
+            <b>{lineName(line)}</b>
+            <span className="block text-slate-300">
+              {fmtArea(line.qty, 0)} {line.unit} × {fmtFactor(line.factor)} = {line.factor === null ? 'fator pendente' : `${fmtArea(lineArea(line))} m²`}
+            </span>
+          </p>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <button className="rounded bg-amber-700 px-2 py-1.5 font-semibold text-white hover:bg-amber-600 disabled:opacity-40" disabled={busy} onClick={() => usePaintFlow.getState().open(q.main.unit === 'm' ? 'linhas' : q.main.unit === 'un' ? 'setas' : 'transversais', { measurementId: m.id })}>
+            {paint.length ? 'Juntar outra marcação' : 'Dar uma marcação de pintura'}
+          </button>
+          {paint.length > 0 && (
+            <button className="rounded border border-slate-600 px-2 py-1.5 text-slate-200 hover:bg-slate-700" onClick={() => useProdUi.getState().show('medicoes')}>
+              Ver em Pinturas
+            </button>
+          )}
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-2">
-        {m.kind === 'linha' && (
+        {m.kind === 'linha' && (m.width !== null || !paint.length) && (
           <label className="block text-slate-400" title="Largura da marca pintada: a área é comprimento × largura">
             Largura da marca (m)
             <input value={width} onChange={(e) => setWidth(e.target.value)} placeholder="ex.: 0,15" inputMode="decimal" className={`mt-0.5 w-full rounded border bg-slate-800 px-2 py-1 font-mono text-slate-100 ${widthErr ? 'border-red-500' : 'border-slate-600'}`} />
@@ -160,7 +193,7 @@ function MeasureDetail({ m, busy, onEdit, onUpdate, onRemove }: { m: Measurement
         </dd>
         {q.extra && (
           <>
-            <dt className="text-slate-400">Área pintada</dt>
+            <dt className="text-slate-400" title="Comprimento × largura. A área das folhas de medição usa sempre o fator do catálogo.">Área pela largura</dt>
             <dd className="font-mono text-slate-100">
               {formatValue(q.extra.value, q.extra.unit)} <span className="text-slate-500">({q.extra.formula})</span>
             </dd>

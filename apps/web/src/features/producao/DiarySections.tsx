@@ -23,7 +23,7 @@ export default function DiarySections({ data: d, editable, save }: { data: DocDa
 
   return (
     <>
-      <Section title="Equipa" info={`${d.equipa.length} pessoa(s) · ${fmt(hours, 0)} h`}>
+      <Section title="Trabalhadores" info={`${d.equipa.length} pessoa(s) · ${fmt(hours, 0)} h`}>
         {d.equipa.map((e) => (
           <div key={e.id} className="space-y-2 rounded-lg bg-slate-800/50 p-2">
             <div className="grid grid-cols-2 gap-2">
@@ -35,6 +35,7 @@ export default function DiarySections({ data: d, editable, save }: { data: DocDa
               <Field label="Saída" type="time" value={e.saida} disabled={ro} onSave={(saida) => patch('equipa', e.id, { saida })} />
               <Field label="Pausas (min)" inputMode="numeric" value={String(e.pausaMin)} disabled={ro} onSave={(v) => patch('equipa', e.id, { pausaMin: Math.max(0, Math.round(Number(v.replace(',', '.')) || 0)) })} />
             </div>
+            <Field label="Observações" value={e.obs ?? ''} disabled={ro} onSave={(obs) => patch('equipa', e.id, { obs })} />
             <div className="flex justify-between text-xs text-slate-400">
               <span>Total: {workedHours(e) === null ? 'indique a entrada e a saída' : `${fmt(workedHours(e), 0)} h`}</span>
               {del('equipa', e.id)}
@@ -62,12 +63,13 @@ export default function DiarySections({ data: d, editable, save }: { data: DocDa
               <Field label={EQUIP_LABEL[e.tipo]} value={e.nome} disabled={ro} onSave={(nome) => patch('meios', e.id, { nome })} placeholder={e.tipo === 'viatura' ? 'Matrícula ou nome' : 'Nome'} />
               <Field label="Horas" inputMode="decimal" value={show(e.horas)} disabled={ro} onSave={(v) => patch('meios', e.id, { horas: parseQty(v) })} />
             </div>
-            <Field label="Avarias ou anomalias" value={e.avaria} disabled={ro} onSave={(avaria) => patch('meios', e.id, { avaria })} />
+            <Field label="Avarias ou indisponibilidades" value={e.avaria} disabled={ro} onSave={(avaria) => patch('meios', e.id, { avaria })} />
+            <Field label="Observações" value={e.obs ?? ''} disabled={ro} onSave={(obs) => patch('meios', e.id, { obs })} />
             {del('meios', e.id)}
           </div>
         ))}
         {editable && (
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(Object.keys(EQUIP_LABEL) as EquipKind[]).map((t) => (
               <button key={t} className={btn} onClick={() => push('meios', { id: crypto.randomUUID(), tipo: t, nome: '', horas: null, avaria: '' })}>
                 + {EQUIP_LABEL[t]}

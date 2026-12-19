@@ -7,7 +7,7 @@ import { asAdmin, asUser, createDb, createUser } from '../../../db/test/pg';
 import { measureDb } from '../src/features/measure/db';
 import { setUserName } from '../src/features/pk/identity';
 import { ensureCatalog, listCatalog } from '../src/features/producao/catalogRepo';
-import { addLine, cancelSubmit, createDoc, deleteDoc, docLines, docNumber, keepMine, removeLine, requestSubmit, restoreDoc, saveData, updateLine, useServerVersion } from '../src/features/producao/docRepo';
+import { addLine, addToSheet, cancelSubmit, createDoc, deleteDoc, docLines, docNumber, keepMine, removeLine, requestSubmit, restoreDoc, saveData, updateLine, useServerVersion } from '../src/features/producao/docRepo';
 import { newLine, totals } from '../src/features/producao/model';
 import { placeholderPng } from '../src/features/producao/placeholderPng';
 import { prodCounts } from '../src/features/producao/prodSync';
@@ -205,5 +205,26 @@ describe('produção no aparelho e na base central', () => {
     expect(await sync(B)).toMatchObject({ refused: 1 });
     expect((await get(d.id)).syncError).toMatch(/não corresponde/);
     expect((await get(d.id)).opId).toBeTruthy();
+  });
+});
+
+describe('Pinturas: medições feitas no mapa', () => {
+  it('a ligação à medida, a configuração e os campos novos do diário chegam à base central e voltam iguais', async () => {
+    // a folha que o teste anterior deixou recusada não faz parte deste
+    await measureDb.prodDocs.filter((x) => !!x.syncError).delete();
+    const measurementId = randomUUID();
+    const { docId } = await addToSheet(proj, { ...(await line('lbc-010', 100)), measurementId });
+    const d = await createDoc(proj, 'diario');
+    await saveData(d.id, (x) => ({ ...x, tipoPintura: 'spray', equipa: [{ id: 'e', nome: 'Rui', funcao: '', entrada: '', saida: '', pausaMin: 0, obs: 'nota' }], meios: [{ id: 'm', tipo: 'ferramenta', nome: 'Rolo', horas: 1, avaria: '', obs: '' }] }));
+    const before = [await get(docId), await get(d.id)].map((x) => x.data);
+    expect(before[1].folhas).toContain(docId);
+    await sync();
+    expect([(await get(docId)).syncError, (await get(d.id)).syncError]).toEqual([null, null]);
+    const srv = await q<{ docs: { id: string; data: object }[] }>(B, 'rm.prod_pull($1, 0, 200)', [remoteProj]);
+    expect([docId, d.id].map((id) => srv.docs.find((x) => x.id === id)!.data)).toEqual(before);
+    // repetir a sincronização não duplica nem altera
+    await sync();
+    expect([await get(docId), await get(d.id)].map((x) => x.data)).toEqual(before);
+    expect((await get(docId)).opId).toBeNull();
   });
 });

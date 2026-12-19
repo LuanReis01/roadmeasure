@@ -6,8 +6,9 @@ import { jpegInfo } from '../report/pdfDoc';
 import { APP_VERSION } from '../report/ReportPanel';
 import { lineImageKey, markArt, type MarkArt } from './markArt';
 import { docNumber } from './docRepo';
-import { buildPeriodXlsx, buildProdPdf, buildProdXlsx, type ExportImage, type ExportInput, type XlsxRow } from './prodExport';
-import type { ProdLine } from './model';
+import { buildPeriodXlsx, buildProdPdf, buildProdXlsx, buildSheetXlsx, type ExportImage, type ExportInput, type XlsxRow } from './prodExport';
+import { KIND_LABEL, type ProdLine } from './model';
+import { sheetInfo, virtualDoc } from './sheetExport';
 import type { ProdDoc } from './types';
 
 async function toJpeg(png: Uint8Array): Promise<Uint8Array | undefined> {
@@ -66,20 +67,36 @@ function download(bytes: Uint8Array, name: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const clean = (s: string) => s.replace(/[^\p{L}\p{N}-]+/gu, '_').slice(0, 60);
+const clean = (s: string) => s.replace(/[^\p{L}\p{N}-]+/gu, '_').slice(0, 100);
 
-export async function exportDoc(doc: ProdDoc, linked: ProdDoc[], projectName: string, format: 'pdf' | 'xlsx') {
-  const thumbs = await pdfPhotoThumbs([doc, ...linked].flatMap((d) => d.data.photos.map((p) => p.id)));
+async function photosOf(docs: ProdDoc[]): Promise<ExportInput['photos']> {
   const photos: ExportInput['photos'] = new Map();
-  for (const [id, jpeg] of thumbs) {
+  for (const [id, jpeg] of await pdfPhotoThumbs(docs.flatMap((d) => d.data.photos.map((p) => p.id)))) {
     const i = jpegInfo(jpeg);
     if (i) photos.set(id, { jpeg, width: i.width, height: i.height });
   }
+  return photos;
+}
+
+/** Folha de Medição com as medições escolhidas em Pinturas → Medições. */
+export async function exportSheet(rows: XlsxRow[], range: { from: string; to: string }, format: 'pdf' | 'xlsx') {
+  if (!rows.length) throw new Error('Não há medições para exportar.');
+  const sheet = sheetInfo(rows, range);
+  const images = await lineImages(rows.map((r) => r.line), format === 'pdf');
+  const meta = { generatedBy: userName() || '—', generatedAt: new Date() };
+  const name = clean(`Folha_de_Medicao_${sheet.period.replace(/\//g, '-')}_${sheet.project}`);
+  if (format === 'xlsx') return download(buildSheetXlsx(rows, images, sheet, meta), `${name}.xlsx`, XLSX);
+  const doc = virtualDoc(rows);
+  download(buildProdPdf({ doc, linked: [], projectName: sheet.project, ...meta, appVersion: APP_VERSION, images, photos: await photosOf([doc]), sheet }), `${name}.pdf`, 'application/pdf');
+}
+
+export async function exportDoc(doc: ProdDoc, linked: ProdDoc[], projectName: string, format: 'pdf' | 'xlsx') {
+  const photos = await photosOf([doc, ...linked]);
   const input: ExportInput = {
     doc, linked, projectName, generatedBy: userName() || '—', generatedAt: new Date(), appVersion: APP_VERSION, photos,
     images: await lineImages([doc, ...linked].flatMap((d) => d.data.lines), format === 'pdf'),
   };
-  const name = clean(`${doc.kind}_${doc.no === null && !doc.data.number ? 'sem_numero' : docNumber(doc)}_${doc.data.date}_${projectName}`);
+  const name = clean(`${KIND_LABEL[doc.kind].normalize('NFD').replace(/\p{M}/gu, '')}_${doc.no === null && !doc.data.number ? 'sem_numero' : docNumber(doc)}_${doc.data.date}_${projectName}`);
   if (format === 'pdf') download(buildProdPdf(input), `${name}.pdf`, 'application/pdf');
   else download(buildProdXlsx(input), `${name}.xlsx`, XLSX);
 }

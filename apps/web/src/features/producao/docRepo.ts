@@ -6,7 +6,7 @@
 import { measureDb } from '../measure/db';
 import { assertWritable } from '../measure/projects';
 import { userName } from '../pk/identity';
-import { KIND_LABEL, STATUS_LABEL, fmt, isLocked, lineName, submitProblems, uniqueLines, type CatalogItem, type DocData, type DocKind, type ProdFunc, type ProdLine } from './model';
+import { KIND_LABEL, STATUS_LABEL, configOf, fmt, isLocked, isVoid, lineName, submitProblems, uniqueLines, type CatalogItem, type DocData, type DocKind, type ProdFunc, type ProdLine } from './model';
 import type { ProdDoc, ProdLogRow, ProdSettings } from './types';
 
 const who = () => userName() || '—';
@@ -39,6 +39,9 @@ export async function createDoc(projectId: string, kind: DocKind, o: { date?: st
   const prev = (await measureDb.prodDocs.where('projectId').equals(projectId).toArray()).filter((d) => !d.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.data;
   const set = await measureDb.prodSettings.get(projectId);
   const survey = (await measureDb.projects.get(projectId))?.survey;
+  const date = o.date ?? today();
+  // diário: as medições desse dia entram logo na produção, por ligação (nunca por cópia)
+  const folhas = kind === 'diario' ? freeSheets(await measureDb.prodDocs.where('projectId').equals(projectId).toArray(), date).map((d) => d.id) : [];
   const at = now();
   const doc: ProdDoc = {
     id: crypto.randomUUID(),
@@ -51,7 +54,7 @@ export async function createDoc(projectId: string, kind: DocKind, o: { date?: st
     step: null,
     data: {
       number: '',
-      date: o.date ?? today(),
+      date,
       cliente: set?.cliente || prev?.cliente || '',
       local: prev?.local || set?.local || survey?.zona || '',
       centroCusto: set?.centroCusto || prev?.centroCusto || '',
@@ -60,9 +63,9 @@ export async function createDoc(projectId: string, kind: DocKind, o: { date?: st
       notes: '',
       lines: [],
       photos: [],
-      folhas: [],
+      folhas,
       // a equipa costuma ser a mesma: nomes e funções, sem horas
-      equipa: kind === 'diario' ? (prev?.equipa ?? []).map((e) => ({ ...e, id: crypto.randomUUID(), entrada: '', saida: '', pausaMin: 0 })) : [],
+      equipa: kind === 'diario' ? (prev?.equipa ?? []).map((e) => ({ ...e, id: crypto.randomUUID(), entrada: '', saida: '', pausaMin: 0, obs: '' })) : [],
       meios: [],
       materiais: [],
       textos: {},
@@ -105,7 +108,7 @@ async function log(docId: string, changes: string[], discarded?: DocData) {
 
 const FIELD: Partial<Record<keyof DocData, string>> = {
   number: 'Número', date: 'Data', cliente: 'Cliente', local: 'Local', centroCusto: 'Centro de custo', chefe: 'Chefe de equipa', responsavel: 'Responsável', notes: 'Observações',
-  photos: 'Fotografias', folhas: 'Folhas associadas', equipa: 'Equipa', meios: 'Viaturas e equipamentos', materiais: 'Materiais', textos: 'Qualidade, segurança e observações',
+  tipoPintura: 'Tipo de pintura', photos: 'Fotografias', folhas: 'Folhas associadas', equipa: 'Equipa', meios: 'Viaturas e equipamentos', materiais: 'Materiais', textos: 'Qualidade, segurança e observações',
 };
 
 /** Resumo legível do que mudou entre duas versões. */
@@ -113,7 +116,7 @@ export function diffData(a: DocData, b: DocData): string[] {
   const out: string[] = [];
   for (const k of Object.keys(FIELD) as (keyof DocData)[]) {
     if (JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
-    out.push(typeof a[k] === 'string' ? `${FIELD[k]}: "${a[k] as string}" → "${b[k] as string}"` : `${FIELD[k]} alterado(a)`);
+    out.push(typeof a[k] === 'string' && k !== 'tipoPintura' ? `${FIELD[k]}: "${a[k] as string}" → "${b[k] as string}"` : `${FIELD[k]} alterado(a)`);
   }
   const was = new Map(a.lines.map((l) => [l.id, l]));
   const is = new Map(b.lines.map((l) => [l.id, l]));
@@ -156,6 +159,49 @@ export function saveData(id: string, fn: (d: DocData) => DocData, reason?: strin
 }
 
 export const addLine = (id: string, l: ProdLine, reason?: string) => saveData(id, (d) => ({ ...d, lines: [...d.lines, l] }), reason);
+
+/** Folhas de um dia com medições, que ainda não estão em nenhum diário. */
+export function freeSheets(docs: ProdDoc[], date: string): ProdDoc[] {
+  const used = new Set(docs.filter((d) => d.kind === 'diario' && !d.deletedAt && !isVoid(d.status)).flatMap((d) => d.data.folhas));
+  return docs.filter((d) => d.kind === 'folha' && !d.deletedAt && !isVoid(d.status) && d.data.date === date && d.data.lines.length > 0 && !used.has(d.id));
+}
+
+/** Medições de pintura feitas a partir de cada medida do mapa. */
+export function linksByMeasurement(docs: ProdDoc[]): Map<string, { line: ProdLine; doc: ProdDoc }[]> {
+  const m = new Map<string, { line: ProdLine; doc: ProdDoc }[]>();
+  for (const doc of docs)
+    if (!doc.deletedAt && !isVoid(doc.status))
+      for (const line of doc.data.lines) if (line.measurementId) m.set(line.measurementId, [...(m.get(line.measurementId) ?? []), { line, doc }]);
+  return m;
+}
+
+const sheetKey = (projectId: string) => `roadmeasure.pinturas.folha.${projectId}`;
+let queue: Promise<unknown> = Promise.resolve();
+/**
+ * Junta uma medição à folha do dia DESTE aparelho (cria-a se for preciso). Uma folha por aparelho e
+ * dia: duas pessoas a medir ao mesmo tempo não escrevem na mesma folha, e por isso não há conflitos.
+ * A mesma medida do mapa não entra duas vezes com a mesma marcação.
+ */
+export function addToSheet(projectId: string, l: ProdLine): Promise<{ docId: string }> {
+  const job = queue.then(async () => {
+    if (l.measurementId) {
+      const docs = await measureDb.prodDocs.where('projectId').equals(projectId).toArray();
+      if (linksByMeasurement(docs).get(l.measurementId)?.some((x) => x.line.elementId === l.elementId && x.line.variant === l.variant))
+        throw new Error('Esta medida já está em Pinturas com a mesma marcação.');
+    }
+    const known = localStorage.getItem(sheetKey(projectId));
+    let doc = known ? await measureDb.prodDocs.get(known) : undefined;
+    if (!doc || doc.projectId !== projectId || doc.data.date !== today() || lockReason(doc)) {
+      doc = await createDoc(projectId, 'folha');
+      localStorage.setItem(sheetKey(projectId), doc.id);
+    }
+    await addLine(doc.id, l);
+    return { docId: doc.id };
+  });
+  queue = job.catch(() => undefined);
+  return job;
+}
+
 export const updateLine = (id: string, lineId: string, p: Partial<Pick<ProdLine, 'qty' | 'zone' | 'notes'>>, reason?: string) =>
   saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, ...p } : l)) }), reason);
 export const removeLine = (id: string, lineId: string, reason?: string) =>
@@ -170,7 +216,7 @@ export const refreshLine = (id: string, lineId: string, c: CatalogItem, reason?:
       lines: d.lines.map((l) =>
         l.id !== lineId
           ? l
-          : { ...l, catalogVersion: c.version, code: c.code, group: c.group, name: c.name, type: c.type, factor: c.factor, unit: c.unit, imageHash: c.images.find((i) => i.label === l.variant)?.hash ?? null },
+          : { ...l, catalogVersion: c.version, code: c.code, group: c.group, name: c.name, type: c.type, factor: c.factor, unit: c.unit, config: configOf(c), imageHash: c.images.find((i) => i.label === l.variant)?.hash ?? null },
       ),
     }),
     reason,

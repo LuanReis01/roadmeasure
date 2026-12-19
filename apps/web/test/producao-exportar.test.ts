@@ -84,7 +84,7 @@ describe('Excel', () => {
 describe('PDF', () => {
   it('folha: secções, subtotais, total e aviso de não aprovada', () => {
     const b = buildProdPdf(input());
-    for (const s of ['Folha de medições FM-0001', 'Marcação Spray', 'Marcação Manual', 'Subtotal LBC', 'Área total Spray', 'Total geral', '16,00 m²', 'Estado: Rascunho. Documento não aprovado.', 'M15 / A / B']) expect(pdfHas(b, s), s).toBe(true);
+    for (const s of ['Folha de Medição FM-0001', 'Pintura Spray', 'Pintura Manual', 'Subtotal LBC', 'Área total Spray', 'Total geral', '16,00 m²', 'Estado: Rascunho. Documento não aprovado.', 'M15 / A / B']) expect(pdfHas(b, s), s).toBe(true);
     expect(Buffer.from(b).toString('latin1')).toContain('/Width 160 /Height 120 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 19200');
   });
 

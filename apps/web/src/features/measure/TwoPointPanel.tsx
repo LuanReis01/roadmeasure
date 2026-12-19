@@ -13,6 +13,7 @@ import { isStale } from '../gps/follow';
 import { quantities } from './db';
 import { useMeasureStore } from './measureStore';
 import { ROAD_SNAP_M } from './roadMeasure';
+import PaintStrip from '../producao/PaintStrip';
 
 const btn = 'rounded-lg px-3 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:px-3.5 pointer-coarse:py-2.5 pointer-coarse:text-sm';
 /** Botões principais: grandes, com ícone e texto. */
@@ -126,6 +127,7 @@ export default function TwoPointPanel() {
         </button>
       </div>
 
+      <PaintStrip qty={null} />
       <div className="space-y-2 px-3 py-2 text-slate-300">
         {phase === 'setup' && (
           <>

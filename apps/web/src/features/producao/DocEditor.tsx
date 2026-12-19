@@ -15,7 +15,7 @@ import { DocHistory, LinkedFolhas, Steps, SyncLine, when } from './DocParts';
 import { canDecide, canFix, cancelSubmit, deleteDoc, docLines, docNumber, docTitle, keepMine, lockReason, refreshLine, removeLine, requestSubmit, restoreDoc, saveData, updateLine, useServerVersion as takeServerVersion } from './docRepo';
 import LinesTable, { type LineActions } from './LinesTable';
 import MeasurePicker from './MeasurePicker';
-import { ACTION_LABEL, STATUS_LABEL, STEP_LABEL, fmt, fmtDay, lineName, possibleDuplicates, submitProblems, totals, type DocData } from './model';
+import { ACTION_LABEL, PAINT_KIND_LABEL, STATUS_LABEL, STEP_LABEL, fmt, fmtDay, lineName, paintKind, possibleDuplicates, submitProblems, totals, type DocData, type PaintKind } from './model';
 import { AskBox, Field, Note, PhotoThumb, Section, StatusBadge, btn, btnDanger, btnMain, useLive } from './ui';
 
 export type Save = (fn: (d: DocData) => DocData) => Promise<boolean>;
@@ -77,6 +77,8 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
   const problems = submitProblems(doc.kind, doc.data);
   const dup = possibleDuplicates(lines.own, lines.linked.flatMap((x) => x.lines)).length;
   const isDiary = doc.kind === 'diario';
+  const kindNow = paintKind(doc.data, lines.every);
+  const kindOfLines = paintKind({}, lines.every);
   const step = doc.workflow && doc.step !== null ? doc.workflow[doc.step] : null;
   const mayDecide = canDecide(doc, ctx.settings);
   const office = mine.some((f) => f === 'responsavel_obra' || f === 'direcao_producao');
@@ -198,26 +200,38 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
           <Field label="Chefe de equipa" value={doc.data.chefe} disabled={!editable} onSave={set('chefe')} list={ctx.settings?.people.map((p) => p.name)} />
           <Field className="col-span-2" label="Local" value={doc.data.local} disabled={!editable} onSave={set('local')} placeholder="Ex.: EN125, km 93 a km 95" />
           <Field label="Cliente" value={doc.data.cliente} disabled={!editable} onSave={set('cliente')} />
-          <Field label="Responsável" value={doc.data.responsavel} disabled={!editable} onSave={set('responsavel')} list={ctx.settings?.people.map((p) => p.name)} />
+          <Field label={isDiary ? 'Responsável pelo registo' : 'Responsável'} value={doc.data.responsavel} disabled={!editable} onSave={set('responsavel')} list={ctx.settings?.people.map((p) => p.name)} />
           <Field label="Centro de custo" value={doc.data.centroCusto} disabled={!editable} onSave={set('centroCusto')} />
           <Field label="Número próprio (opcional)" value={doc.data.number} disabled={!editable} onSave={set('number')} placeholder={docNumber({ ...doc, data: { ...doc.data, number: '' } })} />
         </div>
       </Section>
 
+      {isDiary && (
+        <div role="radiogroup" aria-label="Tipo de pintura" className="rounded-xl border border-slate-700 bg-slate-900 p-3">
+          <p className="mb-2 font-semibold">Tipo de pintura</p>
+          <div className="grid grid-cols-3 gap-2">
+            {(Object.keys(PAINT_KIND_LABEL) as PaintKind[]).map((k) => (
+              <button key={k} role="radio" aria-checked={kindNow === k} disabled={!editable} onClick={() => void save((d) => ({ ...d, tipoPintura: k }))} className={`rounded-lg border px-2 py-2 text-sm disabled:cursor-not-allowed pointer-coarse:min-h-11 ${kindNow === k ? 'border-sky-500 bg-sky-900 text-sky-50' : 'border-slate-600 text-slate-300'}`}>
+                {k === 'ambos' ? 'Ambos' : PAINT_KIND_LABEL[k]}
+              </button>
+            ))}
+          </div>
+          {kindOfLines && kindOfLines !== kindNow && <p className="mt-2 text-xs text-amber-300">Pelas medições do dia, a pintura foi: {PAINT_KIND_LABEL[kindOfLines]}.</p>}
+        </div>
+      )}
+
       {isDiary && <LinkedFolhas doc={doc} all={ctx.all} editable={editable} save={save} onOpen={onOpen} dup={dup} />}
 
       {editable && (
-        <Section title="Acrescentar medições" info="Spray · Manual" open={!isDiary && !doc.data.lines.length}>
+        <Section title={isDiary ? 'Produção não medida no mapa' : 'Acrescentar medições'} info={isDiary ? 'escrever quantidades' : 'Spray · Manual'} open={!isDiary && !doc.data.lines.length}>
           <MeasurePicker onAdd={(l) => save((d) => ({ ...d, lines: [...d.lines, l] }))} />
         </Section>
       )}
-      <Section title={isDiary ? 'Produção direta' : 'Medições'} info={`${own.lines} · ${fmt(own.total)} m²`} open>
-        {lines.own.length > 0 ? (
-          <LinesTable lines={lines.own} actions={lineActions} catalog={catalog} photos={perLine} />
-        ) : (
-          <p className="text-sm text-slate-400">{isDiary ? 'Sem produção registada diretamente no diário.' : 'Ainda não há medições.'}</p>
-        )}
-      </Section>
+      {(!isDiary || lines.own.length > 0) && (
+        <Section title={isDiary ? 'Produção escrita neste registo' : 'Medições'} info={`${own.lines} · ${fmt(own.total)} m²`} open>
+          {lines.own.length > 0 ? <LinesTable lines={lines.own} actions={lineActions} catalog={catalog} photos={perLine} /> : <p className="text-sm text-slate-400">Ainda não há medições.</p>}
+        </Section>
+      )}
 
       {isDiary && <DiarySections data={doc.data} editable={editable} save={save} />}
 

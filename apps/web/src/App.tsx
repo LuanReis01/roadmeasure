@@ -29,7 +29,9 @@ import { useNotifyStore } from './features/notify/notifyStore';
 import ProjectMenu from './features/sync/ProjectMenu';
 import { APP_VERSION } from './features/report/ReportPanel';
 import { useProdUi } from './features/producao/prodUi';
+import { usePaintFlow } from './features/producao/paintFlow';
 
+const PaintFlow = lazy(() => import('./features/producao/PaintScreens'));
 const ProductionScreen = lazy(() => import('./features/producao/ProductionScreen'));
 
 type Tab = 'camadas' | 'pk' | 'medicoes' | 'inventario' | 'fotos';
@@ -40,6 +42,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('camadas');
   const [shareOpen, setShareOpen] = useState(false);
   const prodOpen = useProdUi((s) => s.open);
+  const painting = usePaintFlow((s) => s.stage !== null && s.stage.at !== 'medir');
   const [installOpen, setInstallOpen] = useState(false);
   const selectedMeasure = useMeasureStore((s) => s.selectedId);
   const selectedRef = useRefUi((s) => s.selectedRefId);
@@ -114,7 +117,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.33.0 · inventário e produção</span>
+          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.34.0 · inventário e produção</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
@@ -177,12 +180,17 @@ export default function App() {
           <PhotoPickBanner />
           <ElementPickBanner />
           <NotificationToast />
+          {painting && (
+            <Suspense fallback={null}>
+              <PaintFlow />
+            </Suspense>
+          )}
         </main>
       </div>
 
       <StatusBar />
       {prodOpen && (
-        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 text-sm text-slate-300">A abrir a produção…</div>}>
+        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 text-sm text-slate-300">A abrir…</div>}>
           <ProductionScreen />
         </Suspense>
       )}

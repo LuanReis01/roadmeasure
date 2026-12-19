@@ -10,6 +10,8 @@ import { useMeasureStore } from './measureStore';
 import { canFinish, useDrawing } from './useDrawing';
 import { ROAD_SNAP_M } from './roadMeasure';
 import TwoPointPanel from './TwoPointPanel';
+import PaintStrip from '../producao/PaintStrip';
+import { quantities } from './db';
 
 const KIND_TITLE: Record<MeasureKind, string> = { linha: 'Linha', area: 'Área', pontos: 'Contar elementos', distancia: '2 pontos', percurso: 'Percurso', rotunda: 'Rotunda (ortofoto)', 'meia-rotunda': 'Meia rotunda (ortofoto)' };
 
@@ -131,6 +133,7 @@ export default function MeasureTool() {
           )}
           {draft.gpsAccuracy !== null && <span className="text-slate-400">GPS ± {Math.round(draft.gpsAccuracy)} m</span>}
         </div>
+        {!draft.editingId && <PaintStrip qty={ready || draft.kind === 'pontos' ? quantities({ kind: draft.kind, coords: draft.coords, multiplier: 1, width: null }).main.value : null} />}
         {ortho && (
           // compacto: no telemóvel o painel não pode tapar a rotunda
           <div className="border-b border-slate-700 px-3 py-1 text-[11px] leading-snug pointer-coarse:text-xs">

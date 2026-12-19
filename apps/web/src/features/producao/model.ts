@@ -56,7 +56,39 @@ export interface ProdLine {
   notes: string;
   at: string;
   by: string;
+  /** largura e traço/espaço, tal como estavam no catálogo (ausente em medições antigas) */
+  config?: string;
+  /** medida feita no mapa que deu esta quantidade; ausente = quantidade escrita à mão */
+  measurementId?: string;
 }
+
+/** Categorias da opção Medir, pela ordem em que aparecem. */
+export const CATEGORIES = {
+  linhas: 'Linhas longitudinais',
+  transversais: 'Marcas transversais',
+  simbolos: 'Símbolos',
+  setas: 'Setas',
+  inscricoes: 'Inscrições',
+  outras: 'Outras marcações',
+} as const;
+export type Category = keyof typeof CATEGORIES;
+
+/** Categoria de um elemento do catálogo, pelo grupo e pela designação da tabela da empresa. */
+export function categoryOf(c: Pick<CatalogItem, 'type' | 'unit' | 'group' | 'name'>): Category {
+  if (c.type === 'spray' || c.unit === 'ml' || /^linha contínua/i.test(c.name)) return 'linhas';
+  if (/^(paragem|cedência|passadeiras|ciclistas|bandas)/i.test(c.group) || /^marcas transversais/i.test(c.name)) return 'transversais';
+  if (/^setas/i.test(c.group)) return 'setas';
+  if (/^(símbolos|triângulos)/i.test(c.group)) return 'simbolos';
+  if (/inscriç|numeração|^stop/i.test(`${c.group} ${c.name}`) || /^stop/i.test(c.name)) return 'inscricoes';
+  return 'outras';
+}
+
+/** "0,10 m · traço/espaço 2/5"; vazio quando a tabela não separa estes dados da designação. */
+export const configOf = (c: Pick<CatalogItem, 'width' | 'ratio'>) =>
+  [c.width === null ? '' : `${c.width.toFixed(2).replace('.', ',')} m`, c.ratio && `traço/espaço ${c.ratio}`].filter(Boolean).join(' · ');
+
+/** Quantidade medida no mapa, ao centímetro: é a que se mostra e a que entra na conta. */
+export const roundQty = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * As linhas não precisam de imagem (decisão do utilizador, 2026-12-18): o que se mede em metros
@@ -75,7 +107,7 @@ export interface ProdPhoto {
 }
 
 export type DocKind = 'folha' | 'diario';
-export const KIND_LABEL: Record<DocKind, string> = { folha: 'Folha de medições', diario: 'Diário de produção' };
+export const KIND_LABEL: Record<DocKind, string> = { folha: 'Folha de Medição', diario: 'Registo Diário de Produção' };
 
 export type DocStatus = 'rascunho' | 'submetido' | 'em-validacao' | 'devolvido' | 'validado' | 'aprovado' | 'rejeitado' | 'cancelado';
 export const STATUS_LABEL: Record<DocStatus, string> = {
@@ -114,10 +146,10 @@ export const STEP_LABEL: Record<Step, string> = {
 };
 export const DEFAULT_WORKFLOW: Step[] = ['encarregado', 'responsavel_obra', 'direcao_producao'];
 
-export interface CrewRow { id: string; nome: string; funcao: string; entrada: string; saida: string; pausaMin: number }
-export type EquipKind = 'viatura' | 'pintura' | 'maquina';
-export const EQUIP_LABEL: Record<EquipKind, string> = { viatura: 'Viatura', pintura: 'Equipamento de pintura', maquina: 'Máquina / ferramenta' };
-export interface EquipRow { id: string; tipo: EquipKind; nome: string; horas: number | null; avaria: string }
+export interface CrewRow { id: string; nome: string; funcao: string; entrada: string; saida: string; pausaMin: number; obs?: string }
+export type EquipKind = 'viatura' | 'pintura' | 'maquina' | 'ferramenta';
+export const EQUIP_LABEL: Record<EquipKind, string> = { viatura: 'Viatura', pintura: 'Equipamento de pintura', maquina: 'Máquina', ferramenta: 'Ferramenta' };
+export interface EquipRow { id: string; tipo: EquipKind; nome: string; horas: number | null; avaria: string; obs?: string }
 export interface MaterialRow { id: string; tipo: string; cor: string; lote: string; qtd: number | null; unidade: string; obs: string }
 
 /** Secções de texto do diário: a interface, o PDF e o Excel leem daqui. */
@@ -139,6 +171,15 @@ export type TextSection = keyof typeof TEXT_SECTIONS;
 /** Respostas rápidas para a conformidade (o campo aceita qualquer texto). */
 export const CONFORMITY = ['Conforme', 'Não conforme', 'Por verificar'] as const;
 
+export type PaintKind = MarkType | 'ambos';
+export const PAINT_KIND_LABEL: Record<PaintKind, string> = { ...TYPE_LABEL, ambos: 'Spray e Manual' };
+/** Tipo de pintura do dia: o indicado ou, se não houver, o das medições. */
+export function paintKind(d: Pick<DocData, 'tipoPintura'>, lines: ProdLine[]): PaintKind | null {
+  if (d.tipoPintura) return d.tipoPintura;
+  const t = new Set(lines.map((l) => l.type));
+  return t.size === 2 ? 'ambos' : ([...t][0] ?? null);
+}
+
 /** Conteúdo editável de um registo: é isto que se envia e que fica em cada revisão. */
 export interface DocData {
   number: string;
@@ -151,6 +192,8 @@ export interface DocData {
   notes: string;
   lines: ProdLine[];
   photos: ProdPhoto[];
+  /** só no diário: o que se pintou; ausente = deduz-se das medições */
+  tipoPintura?: PaintKind;
   /** só no diário: folhas associadas */
   folhas: string[];
   equipa: CrewRow[];
@@ -299,7 +342,7 @@ export function searchCatalog(list: CatalogItem[], q: string): CatalogItem[] {
 }
 
 /** Fotografia do elemento no momento da medição: alterações futuras do catálogo não a mudam. */
-export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string }): ProdLine {
+export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string; measurementId?: string }): ProdLine {
   const variant = o.variant ?? '';
   // elemento com variantes e nenhuma escolhida: sem imagem (não se adivinha qual é)
   const img = c.images.find((i) => i.label === variant);
@@ -320,6 +363,8 @@ export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone
     notes: o.notes ?? '',
     at: o.at ?? new Date().toISOString(),
     by: o.by,
+    ...(configOf(c) ? { config: configOf(c) } : {}),
+    ...(o.measurementId ? { measurementId: o.measurementId } : {}),
   };
 }
 

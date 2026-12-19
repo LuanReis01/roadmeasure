@@ -8,6 +8,7 @@ import { useGpsStore, assessGps } from '../gps/gpsStore';
 import { SignalWarning } from '../gps/SignalWarning';
 import { GpsStoppedNotice } from '../gps/GpsStoppedNotice';
 import { trackStats, useTrackStore } from './trackStore';
+import PaintStrip from '../producao/PaintStrip';
 import { trackEdits } from './trackDb';
 import { downloadTrackLayers } from './trackExport';
 import ReferenceBlock from './ReferenceBlock';
@@ -138,6 +139,7 @@ function Recording() {
         )
       }
     >
+      <PaintStrip qty={s.distance} />
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2">
         <span className="font-mono text-lg text-white">{formatLength(s.distance)}</span>
         <span className="text-slate-300">{duration(s.seconds)}</span>
@@ -229,6 +231,7 @@ function Review() {
     <Shell title={`Revisão · ${track.name}`} right={<span className="text-slate-400">{TRACK_MODE_LABEL[track.mode]}</span>}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2">
         <span className="font-mono text-lg text-white">{formatLength(s.distance)}</span>
+        <PaintStrip qty={s.distance} inline />
         <span className="text-slate-400">soma de {Math.max(0, s.used - 1 - s.geom.breaks.length)} segmentos válidos</span>
         <span className="text-slate-400">{duration(s.seconds)}</span>
       </div>
