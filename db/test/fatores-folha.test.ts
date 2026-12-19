@@ -1,4 +1,4 @@
-/** Migração 0017 (fatores da folha de medições da empresa) sobre a 0015 e a 0016 reais, em PGlite. Dados FICTÍCIOS. */
+/** Migrações 0017 e 0018 (fatores da folha de medições da empresa) sobre a 0015 e a 0016 reais, em PGlite. Dados FICTÍCIOS. */
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CATALOG_SEED } from '../../apps/web/src/features/producao/catalogSeed';
@@ -33,7 +33,7 @@ beforeAll(async () => {
 
 describe('0017: fatores da folha de medições', () => {
   it('o catálogo calcula o mesmo que a folha, linha a linha', () => {
-    for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => x.id && x.id !== 'lbt-010-2-5')) {
+    for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => x.id && x.id !== 'lbt-010-2-5' && x.id !== 'man-bandas')) {
       const f = factorValue(r.f)!;
       expect(now(r.id).factor, r.id).toBeCloseTo(r.div ? 1 / f : f, 9);
     }
@@ -58,5 +58,17 @@ describe('0017: fatores da folha de medições', () => {
     expect(h.at(-1)!.factor).toBe(2.67);
     await applyMigration(db, FILE);
     expect((await pull()).map((c) => [c.id, c.version])).toEqual(after.map((c) => [c.id, c.version]));
+  });
+});
+
+describe('0018: bandas cromáticas a dobrar', () => {
+  it('muda só as bandas, uma vez, e guarda o histórico', async () => {
+    await applyMigration(db, '0018_bandas_a_dobrar.sql');
+    await applyMigration(db, '0018_bandas_a_dobrar.sql');
+    const last = await pull();
+    const b = last.find((c) => c.id === 'man-bandas')!;
+    expect(b).toMatchObject({ factor: 2, version: now('man-bandas').version + 1, name: 'Bandas cromáticas (contam a dobrar)', code: 'M20', unit: 'm²' });
+    expect(lineArea(newLine(b, { qty: 10, by: 'X' }))).toBe(20);
+    expect(last.filter((c) => c.version !== now(c.id).version)).toHaveLength(1);
   });
 });

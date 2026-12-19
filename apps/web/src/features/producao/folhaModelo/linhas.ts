@@ -1,4 +1,4 @@
-/** Linhas da folha de medições da empresa, pela ordem do modelo (gerado a partir do Excel; as fórmulas do fator são as de lá). */
+/** Linhas da folha de medições da empresa, pela ordem do modelo (gerado a partir do Excel; as fórmulas do fator são as de lá; nas bandas cromáticas o × 2 estava na fórmula da área). */
 export interface ModelRow {
   /** linha no modelo: dá os estilos e a altura */
   row: number;
@@ -71,7 +71,7 @@ export const MODEL_ROWS: ModelRow[] = [
   { row: 71, id: 'man-stop-barra', c: 'Barras Paragem - 0.60', f: '1', unit: 'm²' },
   { row: 72, id: 'man-passadeiras', c: 'Passadeiras', f: '1', unit: 'm²' },
   { row: 73, id: 'man-ciclistas', c: 'Sequência de Quadrados', f: '1', unit: 'm²' },
-  { row: 74, id: 'man-bandas', c: 'Bandas Cromáticas', f: '1', unit: 'm²' },
+  { row: 74, id: 'man-bandas', c: 'Bandas Cromáticas', f: '2', unit: 'm²' },
   { row: 75, id: 'man-outras-inscricoes', c: 'Outras Inscrições', f: '1', unit: 'm²' },
   { row: 76, id: 'man-raias-030', b: 'Raias Obliquas', c: 'Área Envolvente (0,30)', f: '4.5', unit: 'm²', div: true },
   { row: 77, id: 'man-raias-050', c: 'Área Envolvente (0,50)', f: '2.67', unit: 'm²', div: true },

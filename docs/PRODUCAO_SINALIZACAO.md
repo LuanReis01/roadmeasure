@@ -84,7 +84,7 @@ O utilizador entregou o Excel "FOLHA DE MEDIÇÕES" (2026-12-19). Os fatores vê
 
 A correção é a migração [`0017_fatores_folha.sql`](../db/migrations/0017_fatores_folha.sql) (31 elementos). Enquanto não for aplicada, o catálogo mantém os valores antigos. As medições já feitas não mudam; em rascunho, cada uma pode passar para a versão nova.
 
-Por confirmar: nas **bandas cromáticas** a folha mostra 1,000 mas a fórmula multiplica por 2. A aplicação conta 1.
+**Bandas cromáticas:** contam a dobrar (decisão do utilizador, 2026-12-19), como na fórmula da folha. Fator 2, pela migração [`0018_bandas_a_dobrar.sql`](../db/migrations/0018_bandas_a_dobrar.sql).
 
 ## 4. Folhas, diários e duplicações
 

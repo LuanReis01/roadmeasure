@@ -369,3 +369,5 @@ Feito e testado com GPS simulado. Falta V48, no carro. Detalhe: [PRODUCAO_SINALI
 ## 28. Registo — Folha de medições no modelo da empresa → v0.38.0 (2026-12-19)
 
 Feito. Falta aplicar a 0017 e fazer a V49. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
+
+v0.38.1: bandas cromáticas a dobrar. Falta aplicar também a 0018.

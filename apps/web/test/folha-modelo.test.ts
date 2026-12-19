@@ -44,6 +44,8 @@ describe('folha no modelo da empresa', () => {
     for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => x.id)) {
       const c = el(r.id);
       expect(c.unit, r.id).toBe(r.unit);
+      // a carga inicial tem 1; passa a 2 com a migração 0018
+      if (r.id === 'man-bandas') continue;
       expect(Math.abs(factorValue(r.f)! - c.factor!), r.id).toBeLessThan(0.0006);
     }
   });
@@ -85,6 +87,16 @@ describe('folha no modelo da empresa', () => {
     const p = a.at('LBC', '0.12 (fator por confirmar)');
     expect([a.out.has(`D${p}`), a.n(`G${p}`)]).toEqual([false, 0]);
     expect(a.n('D9')).toBeCloseTo(totals(ls).total, 5);
+  });
+
+  it('bandas cromáticas contam a dobrar; uma medição antiga mantém o fator que tinha', () => {
+    const area = (factor: number) => {
+      const a = cells(make([row(line(el('man-bandas', { version: factor, factor }), 10))]));
+      const r = a.at('Barras Transversais', 'Bandas Cromáticas');
+      return [a.n(`D${r}`), a.n(`G${r}`), a.n('D8')];
+    };
+    expect(area(2)).toEqual([2, 20, 20]);
+    expect(area(1)).toEqual([1, 10, 10]);
   });
 
   it('o ficheiro não leva nomes de pessoas do modelo', () => {
