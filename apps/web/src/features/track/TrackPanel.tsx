@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type { MapMouseEvent } from 'maplibre-gl';
 import { CONFIDENCE_LABEL, FLAG_LABEL, MOTION_LABEL, NO_FIX_S, trackConfidence, type ConfidenceLevel, type TrackConfidence, REJECT_LABEL, TRACK_MODE_LABEL, formatLength, isUsed, recordingState, rejectCounts, type RejectReason } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
@@ -13,6 +13,8 @@ import { trackEdits } from './trackDb';
 import { downloadTrackLayers } from './trackExport';
 import ReferenceBlock from './ReferenceBlock';
 import type { TrackEditAction, TrackEditRow } from '../measure/db';
+
+const RoadControl = lazy(() => import('../producao/RoadControl'));
 
 const btn = 'rounded px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40';
 
@@ -88,9 +90,9 @@ export default function TrackPanel() {
   return null;
 }
 
-function Shell({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+function Shell({ title, children, right, front }: { title: string; children: React.ReactNode; right?: React.ReactNode; front?: boolean }) {
   return (
-    <div className="absolute bottom-3 left-1/2 z-20 w-[min(34rem,calc(100%-1.5rem))] -translate-x-1/2 rounded border border-orange-500/70 bg-slate-900/95 text-xs shadow-xl md:bottom-auto md:top-3">
+    <div className={`absolute bottom-3 left-1/2 ${front ? 'z-[35]' : 'z-20'} max-h-[calc(100%-1.5rem)] overflow-y-auto w-[min(34rem,calc(100%-1.5rem))] -translate-x-1/2 rounded border border-orange-500/70 bg-slate-900/95 text-xs shadow-xl md:bottom-auto md:top-3`}>
       <div className="flex items-center gap-2 border-b border-slate-700 px-3 py-2">
         <span className="font-semibold text-orange-300">{title}</span>
         <span className="ml-auto">{right}</span>
@@ -123,6 +125,7 @@ function Recording() {
 
   return (
     <Shell
+      front={!!track.road}
       title={`${track.name} · ${TRACK_MODE_LABEL[track.mode]}`}
       right={
         !rec ? (
@@ -139,7 +142,13 @@ function Recording() {
         )
       }
     >
-      <PaintStrip qty={s.distance} />
+      {track.road ? (
+        <Suspense fallback={null}>
+          <RoadControl track={track} points={points} geom={s.geom} />
+        </Suspense>
+      ) : (
+        <PaintStrip qty={s.distance} />
+      )}
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2">
         <span className="font-mono text-lg text-white">{formatLength(s.distance)}</span>
         <span className="text-slate-300">{duration(s.seconds)}</span>
@@ -159,7 +168,7 @@ function Recording() {
           )}
           {fix && fix.accuracy > track.opts.maxAccuracy && <span className="text-amber-300"> · precisão acima do limite (± {track.opts.maxAccuracy} m): pontos rejeitados</span>}
         </p>
-        {rec && motion && (
+        {rec && motion && !track.road && (
           <p>
             Movimento (estimado pelas posições dos últimos ~30 s): <span className="text-slate-200">{MOTION_LABEL[motion]}</span>
             {motion === 'parado' && ' — a deriva do GPS parado não é acrescentada'}
@@ -181,14 +190,15 @@ function Recording() {
         )}
         {rec && !gpsOk && <GpsStoppedNotice />}
         {sig && !sig.usable && <SignalWarning q={sig} />}
-        {lastUsed && (
+        {lastUsed && !track.road && (
           <p>
             Último ponto: {lastUsed.lat.toFixed(6)}, {lastUsed.lon.toFixed(6)} · {new Date(lastUsed.t).toLocaleTimeString('pt-PT')}
           </p>
         )}
         <p className="text-[11px]">
-          {wakeLock ? 'Ecrã mantido ligado durante a gravação. ' : ''}
-          Mantenha a aplicação visível: com o ecrã bloqueado ou noutra aplicação, o navegador deixa de receber posições e esse intervalo fica como lacuna (não contada).
+          {track.road
+            ? 'Mantenha a aplicação visível durante o percurso.'
+            : `${wakeLock ? 'Ecrã mantido ligado durante a gravação. ' : ''}Mantenha a aplicação visível: com o ecrã bloqueado ou noutra aplicação, o navegador deixa de receber posições e esse intervalo fica como lacuna (não contada).`}
           {s.resumes > 0 && <span className="text-amber-300"> Interrupções por segundo plano: {s.resumes}.</span>}
         </p>
       </div>

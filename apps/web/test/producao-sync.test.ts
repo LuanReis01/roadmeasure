@@ -213,7 +213,7 @@ describe('Pinturas: medições feitas no mapa', () => {
     // a folha que o teste anterior deixou recusada não faz parte deste
     await measureDb.prodDocs.filter((x) => !!x.syncError).delete();
     const measurementId = randomUUID();
-    const { docId } = await addToSheet(proj, { ...(await line('lbc-010', 100)), measurementId });
+    const { docId } = await addToSheet(proj, { ...(await line('lbc-010', 100)), measurementId, position: 'eixo', partOf: 250 });
     const d = await createDoc(proj, 'diario');
     await saveData(d.id, (x) => ({ ...x, tipoPintura: 'spray', equipa: [{ id: 'e', nome: 'Rui', funcao: '', entrada: '', saida: '', pausaMin: 0, obs: 'nota' }], meios: [{ id: 'm', tipo: 'ferramenta', nome: 'Rolo', horas: 1, avaria: '', obs: '' }] }));
     const before = [await get(docId), await get(d.id)].map((x) => x.data);

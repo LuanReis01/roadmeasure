@@ -62,6 +62,8 @@ export interface ProdLine {
   measurementId?: string;
   /** só em linhas (ml): nas guias, `qty` JÁ é o dobro do comprimento medido; ausente = não indicado (conta uma vez) */
   position?: LinePosition;
+  /** esta medição é só parte da medida do mapa (um tipo de eixo num percurso): comprimento total dessa medida */
+  partOf?: number;
 }
 
 /** Onde a linha foi pintada. Decisão do utilizador (2026-12-19): as guias contam sempre a dobrar. */
@@ -360,7 +362,7 @@ export function searchCatalog(list: CatalogItem[], q: string): CatalogItem[] {
  * Fotografia do elemento no momento da medição: alterações futuras do catálogo não a mudam.
  * `o.qty` é a quantidade MEDIDA; nas guias fica guardado o dobro.
  */
-export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string; measurementId?: string; position?: LinePosition }): ProdLine {
+export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string; measurementId?: string; position?: LinePosition; partOf?: number }): ProdLine {
   const variant = o.variant ?? '';
   // elemento com variantes e nenhuma escolhida: sem imagem (não se adivinha qual é)
   const img = c.images.find((i) => i.label === variant);
@@ -384,6 +386,7 @@ export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone
     ...(configOf(c) ? { config: configOf(c) } : {}),
     ...(o.measurementId ? { measurementId: o.measurementId } : {}),
     ...(o.position ? { position: o.position } : {}),
+    ...(o.partOf ? { partOf: o.partOf } : {}),
   };
 }
 

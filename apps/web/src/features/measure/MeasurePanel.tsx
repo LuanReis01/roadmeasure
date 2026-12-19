@@ -124,6 +124,7 @@ function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Meas
     setNotes(m.notes);
   }, [m.id, m.name, m.width, m.multiplier, m.notes]);
 
+  const roadTrack = useLive(async () => (m.trackId && (await measureDb.tracks.get(m.trackId))?.road ? m.trackId : null), [m.trackId]);
   const q = quantities(m);
   const g = q.geo;
   const reviewBusy = useTrackStore((s) => !!s.session || s.reviewing);
@@ -146,6 +147,11 @@ function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Meas
         Nome
         <input value={name} onChange={(e) => setName(e.target.value)} className="mt-0.5 w-full rounded border border-slate-600 bg-slate-800 px-2 py-1 text-sm text-slate-100" />
       </label>
+      {roadTrack && !paint.length && (
+        <button className="w-full rounded bg-amber-700 px-2 py-2 font-semibold text-white hover:bg-amber-600 disabled:opacity-40" disabled={busy} onClick={() => usePaintFlow.getState().go({ at: 'estrada-resumo', trackId: roadTrack, measurementId: m.id })}>
+          Calcular as guias e o eixo deste percurso
+        </button>
+      )}
       {canHaveRole(m.kind) && <RolePicker value={roleOf(m)} disabled={busy} onChange={(r) => void onUpdate({ route: withRole(m.route, r) })} />}
       <div className="space-y-1 rounded border border-amber-800/70 bg-amber-950/30 p-2">
         {paint.map(({ line }) => (

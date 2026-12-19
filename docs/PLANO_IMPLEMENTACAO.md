@@ -361,3 +361,7 @@ Feito: escolha Eixo / Guias nas linhas, guias × 2. Falta V46. Detalhe: [PRODUCA
 ## 26. Registo — Eixo e guias em Linha e 2 pontos → v0.36.0 (2026-12-19)
 
 Feito. Falta V47. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).
+
+## 27. Registo — Tipo do eixo a mudar durante o percurso → v0.37.0 (2026-12-19)
+
+Feito e testado com GPS simulado. Falta V48, no carro. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).

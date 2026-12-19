@@ -18,6 +18,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { roleFactor, roleOf, type LineRole } from './lineRole';
 import type { CatalogItem } from '../producao/model';
+import type { RoadPlan } from '../producao/roadPlan';
 import type { PaintImage, ProdDoc, ProdLogRow, ProdSettings } from '../producao/types';
 import { CALC_VERSION, measure, type LonLat, type MeasureKind, type MeasureResult, type PkQuality, type TrackFilterOptions, type TrackMode, type TrackPoint } from '@roadmeasure/geo';
 
@@ -34,6 +35,8 @@ export type MeasureOrigin = 'desenho' | 'gps' | 'pk' | 'estrada';
 /** Só a posição (eixo, guias), numa medida sem outros metadados. Ver lineRole.ts. */
 export interface RoleMeta {
   posicao?: LineRole;
+  /** Eixo pintado (m), quando não é o comprimento todo (percursos com troços sem eixo). */
+  eixoM?: number;
 }
 
 export interface RouteMeta extends RoleMeta {
@@ -222,6 +225,8 @@ export interface BackupRow {
 export type TrackStatus = 'gravando' | 'pausado' | 'terminado' | 'descartado';
 
 export interface TrackRow {
+  /** Eixo + guias: tipo das guias e mudanças do eixo pelo caminho (só neste aparelho; o resultado são medições). */
+  road?: RoadPlan;
   id: string;
   name: string;
   mode: TrackMode;
@@ -511,9 +516,10 @@ export function quantities(m: QInput): { geo: MeasureResult; main: Quantity; ext
   const role = roleOf(m);
   const mult = m.multiplier > 0 ? m.multiplier : 1;
   // guias: lado direito e lado esquerdo da mesma estrada
-  const k = mult * roleFactor(role);
+  const eixoM = role && role !== 'guias' ? m.route?.eixoM : undefined;
+  const k = mult * (eixoM === undefined || !(geo.length > 0) ? roleFactor(role) : (role === 'ambos' ? 2 : 0) + Math.min(1, eixoM / geo.length));
   const nf = (v: number, d = 2) => v.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const times = `${mult !== 1 ? ` × ${mult}` : ''}${role === 'guias' ? ' × 2 guias' : role === 'ambos' ? ' × 3 (eixo + 2 guias)' : ''}`;
+  const times = `${mult !== 1 ? ` × ${mult}` : ''}${eixoM !== undefined ? ` · ${role === 'ambos' ? '2 guias + ' : ''}${nf(eixoM)} m de eixo` : role === 'guias' ? ' × 2 guias' : role === 'ambos' ? ' × 3 (eixo + 2 guias)' : ''}`;
   if (m.kind === 'linha') {
     const main: Quantity = { value: geo.length * k, unit: 'm', formula: `${nf(geo.length)} m${times}` };
     const extra = m.width && m.width > 0 ? { value: geo.length * m.width * k, unit: 'm²' as const, formula: `${nf(geo.length)} m × ${nf(m.width, 2)} m${times}` } : null;

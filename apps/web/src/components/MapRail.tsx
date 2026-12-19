@@ -53,7 +53,7 @@ export default function MapRail() {
   const drawing = useMeasureStore((s) => s.draft !== null);
   const followRoad = useMeasureStore((s) => s.followRoad);
   const trackBusy = useTrackStore((s) => !!s.session || s.reviewing);
-  const confirming = usePaintFlow((s) => s.stage?.at === 'confirmar');
+  const confirming = usePaintFlow((s) => s.stage?.at === 'confirmar' || s.stage?.at === 'estrada-resumo');
   const refOpen = useRefUi((s) => s.open);
   const [menu, setMenu] = useState(false);
   const [rotated, setRotated] = useState(false);
@@ -183,6 +183,19 @@ export default function MapRail() {
         >
           <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sinalização horizontal</div>
           <div className="grid grid-cols-2 gap-1.5 border-b border-slate-700 p-2">
+            <button
+              role="menuitem"
+              className="col-span-2 min-h-11 rounded-lg bg-amber-700 px-2 py-2 text-left text-white hover:bg-amber-600"
+              onClick={() => {
+                setMenu(false);
+                useMapStore.getState().setPicked(null);
+                useMeasureStore.getState().closeTwoPoint();
+                usePaintFlow.getState().go({ at: 'estrada' });
+              }}
+            >
+              <span className="block text-sm font-semibold">Eixo + guias em percurso</span>
+              <span className="block text-xs">No carro: muda o tipo do eixo pelo caminho</span>
+            </button>
             {(Object.keys(CATEGORIES) as Category[]).map((c) => (
               <button
                 key={c}

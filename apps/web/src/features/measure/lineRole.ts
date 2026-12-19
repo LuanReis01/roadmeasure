@@ -19,9 +19,9 @@ export function roleOf(m: { kind: MeasureKind; route?: Measurement['route'] }): 
 }
 export const roleFactor = (r: LineRole | null) => (r ? FACTOR[r] : 1);
 /** Junta (ou tira) a posição aos metadados que a medida já tem. */
-export function withRole(route: Measurement['route'], role: LineRole | null): Measurement['route'] {
-  const { posicao: _, ...rest } = (route ?? {}) as { posicao?: LineRole };
-  const next = { ...rest, ...(role ? { posicao: role } : {}) };
+export function withRole(route: Measurement['route'], role: LineRole | null, eixoM?: number): Measurement['route'] {
+  const { posicao: _, eixoM: __, ...rest } = (route ?? {}) as { posicao?: LineRole; eixoM?: number };
+  const next = { ...rest, ...(role ? { posicao: role } : {}), ...(role && eixoM !== undefined ? { eixoM } : {}) };
   return Object.keys(next).length ? (next as Measurement['route']) : null;
 }
 export const hasEixo = (r: LineRole | null) => r === 'eixo' || r === 'ambos';

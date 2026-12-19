@@ -22,6 +22,9 @@ export type Stage =
   | { at: 'medir'; choice: Choice; tool: PaintTool }
   /** `measurementId` null = quantidade escrita à mão */
   | { at: 'confirmar'; choice: Choice; measurementId: string | null; qty: number | null; tool: PaintTool | null }
+  /** eixo + guias num percurso: escolher os tipos, e o cálculo no fim */
+  | { at: 'estrada' }
+  | { at: 'estrada-resumo'; trackId: string; measurementId: string }
   | { at: 'feito'; choice: Choice; lineId: string; docId: string; tool: PaintTool | null };
 
 interface PaintFlow {

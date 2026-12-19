@@ -173,7 +173,10 @@ function Detail({ l, doc, project, item, canEdit, onQty, onOpen }: { l: ProdLine
           </div>
         ))}
       </dl>
-      {now !== null && now !== measuredOf(l) && (
+      {now !== null && l.partOf !== undefined && now !== l.partOf && (
+        <Note tone="warn">O percurso no mapa tem agora {fmt(now, 0)} m; quando esta medição foi feita tinha {fmt(l.partOf, 0)} m. Confirme o comprimento deste tipo de eixo.</Note>
+      )}
+      {now !== null && l.partOf === undefined && now !== measuredOf(l) && (
         <Note tone="warn">
           A medida no mapa é agora de {fmt(now, 0)} {l.unit}. Esta medição mantém {fmt(measuredOf(l), 0)} {l.unit}{l.position === 'guias' && ' em cada guia'}.{' '}
           {canEdit && <button className="underline" onClick={() => onQty(now * passes(l.position))}>Usar a medida do mapa</button>}

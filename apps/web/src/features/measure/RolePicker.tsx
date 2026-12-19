@@ -1,4 +1,6 @@
 /** Só medir, eixo, guias ou as duas coisas (Linha, 2 pontos e percursos). */
+import { usePaintFlow } from '../producao/paintFlow';
+import { useMeasureStore } from './measureStore';
 import { ROLE_LABEL, type LineRole } from './lineRole';
 
 const OPTIONS: [LineRole | null, string, string][] = [
@@ -7,6 +9,21 @@ const OPTIONS: [LineRole | null, string, string][] = [
   ['guias', `${ROLE_LABEL.guias} (× 2)`, 'Lado direito e lado esquerdo da mesma estrada'],
   ['ambos', ROLE_LABEL.ambos, 'Uma vez o eixo e duas vezes as guias'],
 ];
+
+/** Nas ferramentas: o tipo do eixo só pode mudar pelo caminho num percurso GPS. */
+export function RoadHint() {
+  const go = () => {
+    const d = useMeasureStore.getState().draft;
+    if (d?.coords.length && !confirm('Cancelar a medição em curso e passar para o percurso?')) return;
+    useMeasureStore.getState().cancel();
+    usePaintFlow.getState().go({ at: 'estrada' });
+  };
+  return (
+    <button type="button" onClick={go} className="w-full rounded-lg border border-amber-700 bg-amber-950/50 px-3 py-2 text-left text-xs text-amber-100 hover:bg-amber-900/60 pointer-coarse:min-h-11">
+      O traço do eixo muda pelo caminho? <b className="underline">Medir em percurso</b>
+    </button>
+  );
+}
 
 export default function RolePicker({ value, onChange, disabled }: { value: LineRole | null; onChange: (r: LineRole | null) => void; disabled?: boolean }) {
   return (

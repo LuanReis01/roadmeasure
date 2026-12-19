@@ -1304,3 +1304,9 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 
 - **Mudança.** Só medir, Eixo, Guias (× 2) ou Eixo + guias (× 3), distinguidos no mapa. Sem migração (`route.posicao`). Medidas anteriores não mudam.
 - **Verificação.** Testes automáticos e ecrãs em 375×812 e 768×1024. Por fazer: V47 em aparelho real.
+
+### 5.54 Registo — Tipo do eixo a mudar durante o percurso (2026-12-19, v0.37.0)
+
+- **Mudança.** Percurso "Eixo + guias": guias constantes, eixo por troços, cálculo no fim. Sem migração.
+- **Problema encontrado.** Parar o carro mais de 15 s abria uma lacuna mesmo com GPS a chegar, e o troço seguinte não era contado. Corrigido nas regras adaptativas versão 2, só para percursos novos.
+- **Verificação.** Testes automáticos e percurso simulado em 375×812 e 768×1024, com paragem longa, troço sem eixo e correção no resumo. Por fazer: V48 no carro.

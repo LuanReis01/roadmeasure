@@ -184,11 +184,13 @@ let queue: Promise<unknown> = Promise.resolve();
  * dia: duas pessoas a medir ao mesmo tempo não escrevem na mesma folha, e por isso não há conflitos.
  * A mesma medida do mapa não entra duas vezes com a mesma marcação e posição (eixo ou guias).
  */
-export function addToSheet(projectId: string, l: ProdLine): Promise<{ docId: string }> {
+export const addToSheet = (projectId: string, l: ProdLine) => addAllToSheet(projectId, [l]);
+/** Várias medições do mesmo trabalho: entram todas ou nenhuma. */
+export function addAllToSheet(projectId: string, lines: ProdLine[]): Promise<{ docId: string }> {
   const job = queue.then(async () => {
-    if (l.measurementId) {
-      const docs = await measureDb.prodDocs.where('projectId').equals(projectId).toArray();
-      if (linksByMeasurement(docs).get(l.measurementId)?.some((x) => x.line.elementId === l.elementId && x.line.variant === l.variant && x.line.position === l.position))
+    if (lines.some((l) => l.measurementId)) {
+      const links = linksByMeasurement(await measureDb.prodDocs.where('projectId').equals(projectId).toArray());
+      if (lines.some((l) => l.measurementId && links.get(l.measurementId)?.some((x) => x.line.elementId === l.elementId && x.line.variant === l.variant && x.line.position === l.position)))
         throw new Error('Esta medida já está em Pinturas com a mesma marcação.');
     }
     const known = localStorage.getItem(sheetKey(projectId));
@@ -197,7 +199,7 @@ export function addToSheet(projectId: string, l: ProdLine): Promise<{ docId: str
       doc = await createDoc(projectId, 'folha');
       localStorage.setItem(sheetKey(projectId), doc.id);
     }
-    await addLine(doc.id, l);
+    await saveData(doc.id, (d) => ({ ...d, lines: [...d.lines, ...lines] }));
     return { docId: doc.id };
   });
   queue = job.catch(() => undefined);

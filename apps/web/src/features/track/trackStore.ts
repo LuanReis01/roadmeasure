@@ -7,7 +7,8 @@ import { create } from 'zustand';
 import { buildTrackGeometry, geodesicDistance, measure, noFixPeriods, type LonLat, type MotionState, type RawFix, type TrackMode } from '@roadmeasure/geo';
 import { useGpsStore, type GpsFix } from '../gps/gpsStore';
 import { useMeasureStore } from '../measure/measureStore';
-import type { TrackPointRow, TrackRow } from '../measure/db';
+import { measureDb, type TrackPointRow, type TrackRow } from '../measure/db';
+import type { RoadPlan } from '../producao/roadPlan';
 import { trackPaint, usePaintFlow } from '../producao/paintFlow';
 import {
   TrackSession,
@@ -44,7 +45,9 @@ interface TrackState {
 
   checkUnfinished(): Promise<void>;
   restoreSelected(): Promise<void>;
-  start(mode: TrackMode): Promise<void>;
+  /** `road`: medir eixo + guias, com o tipo do eixo a mudar pelo caminho. */
+  start(mode: TrackMode, road?: RoadPlan): Promise<void>;
+  setRoad(fn: (p: RoadPlan) => RoadPlan): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   finish(): Promise<void>;
@@ -230,12 +233,12 @@ export const useTrackStore = create<TrackState>((set, get) => {
       set({ unfinished: await unfinishedTracks() });
     },
 
-    async start(mode) {
+    async start(mode, road) {
       if (get().session) return;
       const n = (await listTracks()).length + 1;
       let sess: TrackSession;
       try {
-        sess = await TrackSession.start(mode, `Percurso ${n}`);
+        sess = await TrackSession.start(mode, `Percurso ${n}`, road);
       } catch (e) {
         // ex.: projeto ativo só de leitura
         set({ error: (e as Error).message });
@@ -249,6 +252,16 @@ export const useTrackStore = create<TrackState>((set, get) => {
       useGpsStore.getState().setFollow(true);
       listen();
       await acquireWake(set);
+    },
+
+    async setRoad(fn) {
+      const s = get().session;
+      if (!s?.track.road) return;
+      const next = fn(s.track.road);
+      if (next === s.track.road) return;
+      const saved = s.setRoad(next);
+      set({ track: s.track });
+      await saved;
     },
 
     async pause() {
@@ -316,7 +329,13 @@ export const useTrackStore = create<TrackState>((set, get) => {
       }
       set({ reviewing: false, track: null, points: [], selectedSeq: null, mapAction: null, error: null });
       // só agora a distância é a definitiva: segue para a marcação escolhida, se havia uma
-      if (t) trackPaint.reviewed(t.id, useMeasureStore.getState().list.find((m) => m.trackId === t.id)?.id ?? null);
+      if (!t) return;
+      const m = useMeasureStore.getState().list.find((x) => x.trackId === t.id) ?? null;
+      if (t.road && m) {
+        // já calculado antes (revisão reaberta): não volta a pedir
+        const done = (await measureDb.prodDocs.toArray()).some((d) => !d.deletedAt && d.data.lines.some((l) => l.measurementId === m.id));
+        if (!done) usePaintFlow.getState().go({ at: 'estrada-resumo', trackId: t.id, measurementId: m.id });
+      } else trackPaint.reviewed(t.id, m?.id ?? null);
     },
 
     selectPoint(seq) {

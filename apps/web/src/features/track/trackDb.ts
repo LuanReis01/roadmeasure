@@ -18,9 +18,10 @@ import {
 import { deviceId, userName } from '../pk/identity';
 import { measureDb, type Measurement, type TrackEditAction, type TrackEditRow, type TrackPointRow, type TrackPointState, type TrackRow, type TrackStatus } from '../measure/db';
 import { createMeasurement, enqueue, updateMeasurement } from '../measure/measureRepo';
+import type { RoadPlan } from '../producao/roadPlan';
 import { activeProjectId, assertWritable } from '../measure/projects';
 
-export async function createTrack(mode: TrackMode, name: string): Promise<TrackRow> {
+export async function createTrack(mode: TrackMode, name: string, road?: RoadPlan): Promise<TrackRow> {
   const projectId = activeProjectId();
   await assertWritable(projectId);
   const now = new Date().toISOString();
@@ -40,6 +41,7 @@ export async function createTrack(mode: TrackMode, name: string): Promise<TrackR
     deviceId: deviceId(),
     createdBy: userName() || '—',
     rev: 1,
+    ...(road ? { road } : {}),
   };
   await measureDb.tracks.add(t);
   return t;
@@ -103,8 +105,8 @@ export class TrackSession {
     this.nextSeq = nextSeq;
   }
 
-  static async start(mode: TrackMode, name: string) {
-    const t = await createTrack(mode, name);
+  static async start(mode: TrackMode, name: string, road?: RoadPlan) {
+    const t = await createTrack(mode, name, road);
     return new TrackSession(t, new TrackFilter(t.opts), 0);
   }
 
@@ -201,6 +203,11 @@ export class TrackSession {
     if (this.track.status === 'gravando') await this.closePart();
     else await this.queue;
     return finishTrack(this.track.id);
+  }
+
+  async setRoad(road: RoadPlan) {
+    this.track = { ...this.track, road };
+    await measureDb.tracks.update(this.track.id, { road });
   }
 
   async discard() {

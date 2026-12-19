@@ -9,7 +9,7 @@ import { useGpsStore } from '../gps/gpsStore';
 import { useMeasureStore } from './measureStore';
 import { canFinish, useDrawing } from './useDrawing';
 import { ROAD_SNAP_M } from './roadMeasure';
-import RolePicker from './RolePicker';
+import RolePicker, { RoadHint } from './RolePicker';
 import { roleText } from './roleText';
 import { usePaintFlow } from '../producao/paintFlow';
 import { linksByMeasurement } from '../producao/docRepo';
@@ -144,6 +144,7 @@ export default function MeasureTool() {
         {draft.kind === 'linha' && !draft.editingId && !painting && (
           <div className="space-y-1.5 border-b border-slate-700 px-3 py-2">
             <RolePicker value={role} onChange={setRole} />
+            {role === 'ambos' && <RoadHint />}
             {role && ready && <p className="text-slate-300">{roleText(r.length, role)}</p>}
           </div>
         )}

@@ -1,4 +1,4 @@
-# Pinturas: sinalização horizontal (v0.36.0)
+# Pinturas: sinalização horizontal (v0.37.0)
 
 Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com duas entradas: **Medições** e **Registo Diário**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
 
@@ -55,6 +55,16 @@ Decisão do utilizador (2026-12-19): nas linhas escolhe-se **Eixo** ou **Guias**
 - Guarda-se em `route.posicao` (jsonb que o servidor já aceita): **sem migração**. Ver `features/measure/lineRole.ts`.
 - Mapa: guias = uma linha branca de cada lado; eixo = linha amarela tracejada ao meio; só medir = linha amarela simples. É uma representação, não um desenho à escala nem do tipo de linha (decisão do utilizador, 2026-12-19).
 - Ao dar uma marcação de pintura, a posição passa para a marcação e a quantidade parte do comprimento medido: nunca dobra duas vezes.
+
+### Eixo + guias em percurso, com o tipo do eixo a mudar (v0.37.0)
+
+**Medir → Eixo + guias em percurso.** Escolhem-se as guias (iguais em todo o percurso) e o eixo do início. Durante a gravação, **Mudar o tipo do eixo** abre um troço novo nesse sítio, sem parar a medição.
+
+- Cada mudança guarda a hora e a posição GPS (`TrackRow.road`, só no aparelho) e sobrevive ao fecho da aplicação. Regras puras em `roadPlan.ts`.
+- No fim: guias = comprimento total × 2 × fator; eixo = soma dos troços de cada tipo × fator desse tipo. A soma dos troços é sempre o comprimento do percurso. Pausas e lacunas não contam.
+- No resumo pode corrigir-se o início ou o tipo de cada troço, dividir ou juntar. Também há "Sem eixo".
+- Entram em Pinturas uma medição de guias e uma por tipo de eixo, todas ou nenhuma. `partOf` guarda o comprimento total do percurso; `route.eixoM` guarda o eixo pintado quando não é o comprimento todo. Sem migração.
+- Motor GPS, regras adaptativas versão 2: um carro parado com posições a chegar deixa de abrir uma lacuna. Antes, parar mais de 15 s perdia o troço até ao ponto seguinte. Percursos já gravados mantêm as decisões.
 
 ## 3. Cálculo
 
@@ -163,6 +173,7 @@ Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destr
 
 ## 12. Limitações
 
+- A mudança do tipo do eixo a meio do percurso foi testada só com GPS simulado; falta no carro (V48). Um aparelho que deixe de enviar posições quando está parado continua a abrir uma lacuna; o resumo avisa quantos metros ficaram por contar.
 - **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41, V45).
 - O percurso GPS com marcação foi testado só em simulação; falta no terreno (V43).
 - As horas de cada trabalhador são calculadas (entrada, saída e pausa); não se escrevem à mão.
