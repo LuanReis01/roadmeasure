@@ -168,7 +168,7 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0016%';` → **24** (menos, se algum código já tiver sido mudado à mão).
 3. Na aplicação, sincronizar e abrir **Pinturas** → **Mais opções** → **Catálogo**: "Bandas cromáticas" mostra **M20**.
 
-### 0.16 Aplicar a migração 0017 no Supabase (fatores da folha de medições)
+### 0.16 Aplicar a migração 0017 no Supabase (fatores da folha de medições) — **aplicada** (confirmado pelo utilizador em 2026-12-19)
 Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0017_fatores_folha.sql`](../db/migrations/0017_fatores_folha.sql) → **Run**. → "Success".

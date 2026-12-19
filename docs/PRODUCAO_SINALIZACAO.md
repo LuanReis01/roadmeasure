@@ -82,7 +82,7 @@ O utilizador entregou o Excel "FOLHA DE MEDIÇÕES" (2026-12-19). Os fatores vê
 - **Tracejadas:** valor sem arredondar (0,0714286 em vez de 0,071).
 - **Triângulo de 3,22 m²:** é o de H = 6,00 m.
 
-A correção é a migração [`0017_fatores_folha.sql`](../db/migrations/0017_fatores_folha.sql) (31 elementos). Enquanto não for aplicada, o catálogo mantém os valores antigos. As medições já feitas não mudam; em rascunho, cada uma pode passar para a versão nova.
+A correção é a migração [`0017_fatores_folha.sql`](../db/migrations/0017_fatores_folha.sql) (31 elementos). Aplicada pelo utilizador em 2026-12-19; cada aparelho recebe os valores novos ao sincronizar. As medições já feitas não mudam; em rascunho, cada uma pode passar para a versão nova.
 
 **Bandas cromáticas:** contam a dobrar (decisão do utilizador, 2026-12-19), como na fórmula da folha. Fator 2, pela migração [`0018_bandas_a_dobrar.sql`](../db/migrations/0018_bandas_a_dobrar.sql).
 

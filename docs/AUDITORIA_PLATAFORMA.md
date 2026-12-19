@@ -1314,5 +1314,5 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 ### 5.55 Registo — Folha de medições no modelo da empresa (2026-12-19, v0.38.0)
 
 - **Mudança.** Excel no modelo da empresa, com fórmulas e partes diárias.
-- **Problema encontrado.** Raias oblíquas (área envolvente) e Yellow Box multiplicavam pelo valor que a folha usa para dividir. Corrigido na migração 0017, por aplicar.
+- **Problema encontrado.** Raias oblíquas (área envolvente) e Yellow Box multiplicavam pelo valor que a folha usa para dividir. Corrigido na migração 0017, aplicada pelo utilizador (2026-12-19).
 - **Verificação.** Testes automáticos, migração em base real em memória e ficheiro aberto e recalculado no Microsoft Excel. Por fazer: V49.
