@@ -337,8 +337,19 @@ Detalhe: [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.49 e [INTEGRACOES](
 | 2.1 Catálogo | Publicado. Desenhos à escala incluídos (v0.33.0). Faltam os códigos das tracejadas |
 | 2.2 Folha de medições | Publicada |
 | 2.3 Diário de produção | Publicado |
-| 2.4 Validação e revisões | Publicada. Só funciona depois da 0015; falta a prova com contas reais |
+| 2.4 Validação e revisões | Publicada. 0015 e 0016 aplicadas; falta a prova com contas reais |
 | 2.5 Painel | Publicado |
 | 2.6 PDF e Excel | Publicados |
 
 Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md) e [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.50.
+
+## 24. Registo — Medições integradas em Pinturas → v0.34.0 (2026-12-19)
+
+| Etapa | Estado |
+|---|---|
+| Escolher a marcação em Medir, confirmar e adicionar | Feito. Falta V42 e V43 |
+| Pinturas → Medições e Folha de Medição | Feito |
+| Pinturas → Registo Diário | Feito. Falta V44 |
+| Sincronização dos campos novos | Testada com as migrações reais. Falta V45 |
+
+Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md) e [AUDITORIA_PLATAFORMA](AUDITORIA_PLATAFORMA.md) §5.51.

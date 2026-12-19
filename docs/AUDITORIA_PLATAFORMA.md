@@ -1287,3 +1287,10 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Erros corrigidos durante os testes.** O catálogo não aparecia na primeira abertura; associar uma folha gravava uma ligação vazia; num telemóvel deitado, os botões do mapa passavam por cima da barra de baixo.
 - **Excel.** Aberto no Microsoft Excel: fórmulas recalculadas, imagens presentes, uma página de largura.
 - **Por fazer.** Aplicar a 0015, códigos em falta (os desenhos entraram na v0.33.0), e prova com contas reais (V38 a V41).
+
+### 5.51 Registo — Medir liga-se a Pinturas (2026-12-19, v0.34.0)
+
+- **Auditoria.** Medir e a produção não comunicavam: media-se no mapa e escrevia-se a quantidade à mão numa folha. O botão de pintura abria quatro separadores.
+- **Mudança.** Escolhe-se a marcação antes de medir, confirma-se a área e a medição entra em Pinturas. Pinturas tem duas entradas: Medições e Registo Diário. O resto ficou em "Mais opções"; nada foi retirado.
+- **Reutilizado.** Ferramentas de medição, catálogo, folhas, diários, sincronização, PDF e Excel. Sem migração nova.
+- **Verificação.** Testes automáticos e os três tamanhos de ecrã. Por fazer: V42 a V45 em aparelhos reais. Detalhe: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).

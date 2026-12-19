@@ -152,7 +152,7 @@ Não é destrutiva, pode ser aplicada mais de uma vez e não depende da 0012 nem
 
 Sem a 0014, os conjuntos continuam só no aparelho e a aplicação explica porquê ao tentar partilhar.
 
-### 0.14 Aplicar a migração 0015 no Supabase (produção, v0.32.0) — **por aplicar**
+### 0.14 Aplicar a migração 0015 no Supabase (produção, v0.32.0) — **aplicada** (confirmado pelo utilizador em 2026-12-19)
 Não é destrutiva e pode ser aplicada mais de uma vez.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0015_producao.sql`](../db/migrations/0015_producao.sql) → **Run**. → "Success".
@@ -161,12 +161,12 @@ Não é destrutiva e pode ser aplicada mais de uma vez.
 
 Sem a 0015, folhas e diários ficam guardados no aparelho e seguem quando ela existir.
 
-### 0.15 Aplicar a migração 0016 no Supabase (códigos do RST) — **por aplicar**
+### 0.15 Aplicar a migração 0016 no Supabase (códigos do RST) — **aplicada** (confirmado pelo utilizador em 2026-12-19)
 Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0016_codigos_rst.sql`](../db/migrations/0016_codigos_rst.sql) → **Run**. → "Success".
 2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0016%';` → **24** (menos, se algum código já tiver sido mudado à mão).
-3. Na aplicação, sincronizar e abrir **Pintura** → **Catálogo**: "Bandas cromáticas" mostra **M20**.
+3. Na aplicação, sincronizar e abrir **Pinturas** → **Mais opções** → **Catálogo**: "Bandas cromáticas" mostra **M20**.
 
 ---
 
@@ -327,10 +327,14 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V35** Importar um ficheiro real de uma concessionária (v0.27.0; computador ou tablet) | **Camadas → Importar eixos e PK** → escolher o ficheiro → **Ver no mapa** → voltar → preencher a origem → **Importar**. | Os eixos caem em cima da estrada na imagem. Os PK batem certo com o projeto em 3 pontos conhecidos. |
 | **V36** Sem rede e entre aparelhos (v0.27.0; contas A e B; depois da 0013, §0.12) | 1) A em modo de avião: confirmar um PK. 2) A com rede: **Sincronizar**. 3) B: **Sincronizar**. | B vê o mesmo PK recalibrado e o registo em **Calibrações de PK**, sem repetidos. |
 | **V37** Partilhar um conjunto de PK (v0.28.0; contas A e B; depois da 0014, §0.13) | Usar um ficheiro **sem dados reservados**. 1) A: **Camadas** → abrir o conjunto → **Partilhar com um projeto** → escolher um projeto onde B está. 2) B: **Sincronizar**. 3) A: **Deixar de partilhar**. 4) B: **Sincronizar**. | 2) B vê os eixos e os PK, com o nome de quem partilhou. 4) O conjunto desaparece em B, com aviso. Em A continua tudo igual. |
-| **V38** Folha e diário sem rede (v0.32.0) | 1) **Pintura** → **Nova folha**: 2 linhas Spray e 1 Manual. 2) Modo de avião; **Novo diário** → associar a folha, preencher a equipa, juntar uma fotografia. 3) Ligar a rede. | Áreas = fator × quantidade. O total do diário inclui a folha uma só vez. Passa de "por enviar" a "sincronizado" e ganha número. |
-| **V39** Validação com duas contas (depois da 0015, §0.14) | 1) Dono: **Empreitada** → dar funções. 2) Uma conta submete. 3) A outra devolve com motivo. 4) Corrigir, submeter e aprovar em todos os passos. | Só quem tem a função vê os botões. O motivo aparece a quem corrige. Depois de aprovado, não se altera sem abrir revisão. |
-| **V40** Imagem no catálogo (depois da 0015) | Gestor: **Catálogo** → elemento que não seja linha (ex.: seta) → carregar um desenho → **Gravar**. Fazer uma medição nova. | A imagem aparece na escolha, na folha, no PDF e no Excel. As medições antigas ficam como estavam. |
+| **V38** Folha e diário sem rede (v0.32.0) | 1) **Pinturas** → **Mais opções** → **Folhas e validação** → **Nova folha**: 2 linhas Spray e 1 Manual. 2) Modo de avião; **Pinturas** → **Registo Diário** → **Novo registo diário** → confirmar que a folha está associada, preencher os trabalhadores, juntar uma fotografia. 3) Ligar a rede. | Áreas = fator × quantidade. O total do diário inclui a folha uma só vez. Passa de "por enviar" a "sincronizado" e ganha número. |
+| **V39** Validação com duas contas (depois da 0015, §0.14) | 1) Dono: **Pinturas** → **Mais opções** → **Empreitada** → dar funções. 2) Uma conta submete. 3) A outra devolve com motivo. 4) Corrigir, submeter e aprovar em todos os passos. | Só quem tem a função vê os botões. O motivo aparece a quem corrige. Depois de aprovado, não se altera sem abrir revisão. |
+| **V40** Imagem no catálogo (depois da 0015) | Gestor: **Pinturas** → **Mais opções** → **Catálogo** → elemento que não seja linha (ex.: seta) → carregar um desenho → **Gravar**. Fazer uma medição nova. | A imagem aparece na escolha, na folha, no PDF e no Excel. As medições antigas ficam como estavam. |
 | **V41** PDF e Excel da produção | Num diário com folha e fotografia: **Exportar PDF** e **Exportar Excel**. No Excel, mudar uma quantidade. | O PDF tem todas as secções. No Excel, a área e os totais recalculam. |
+| **V42** Medir e adicionar a Pinturas (v0.34.0) | 1) **Medir** → **Linhas longitudinais** → LBC → 0,10 m → **Linha no mapa**; marcar cerca de 100 m; **Concluir** → **Adicionar às medições**. 2) **Medir** → **Símbolos** → deficiência → quantidade 3 → **Continuar** → **Adicionar às medições**. 3) **Pinturas** → **Medições**. | 1) Área = metros × 0,100. 2) 1,152 m². 3) As duas aparecem, uma em Spray e outra em Manual, com o total certo. **Ver no mapa** abre a linha. |
+| **V43** Percurso com marcação (no terreno, **sem mexer no telemóvel a conduzir**) | **Medir** → linha → **Percurso a pé** ou **de carro**. Terminar e rever o percurso. | Depois da revisão aparece a confirmação com os metros e a área. |
+| **V44** Registo diário completo | **Pinturas** → **Registo Diário** → **Novo registo diário**. Preencher trabalhadores, viatura, material e fotografia. **Exportar PDF** e **Excel**. | As medições do dia já estão em "Produção do dia", uma só vez. Os ficheiros chamam-se "Registo Diário de Produção". |
+| **V45** Pinturas em dois aparelhos | A mede sem rede, liga a rede e sincroniza. B sincroniza e abre **Pinturas** → **Medições**. | B vê a mesma medição, sem repetidos, e **Ver no mapa** funciona. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

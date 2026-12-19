@@ -1,8 +1,8 @@
-# Produção de sinalização horizontal (v0.32.0)
+# Pinturas: sinalização horizontal (v0.34.0)
 
-Catálogo de marcações, folhas de medições, diários de produção, validação e painel. Abre-se no botão **Pintura**, à direita do mapa.
+Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com duas entradas: **Medições** e **Registo Diário**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
 
-> Estado (2026-12-18): funciona no aparelho, com e sem rede. Enviar, submeter e validar precisam da **migração 0015** na base central (GUIA_TESTES §0.14). As linhas não levam imagem (decisão do utilizador). As outras 29 marcações têm desenho à escala, que vem com a aplicação (§7).
+> Estado (2026-12-19): funciona no aparelho, com e sem rede. O utilizador confirmou as migrações **0015 e 0016** aplicadas; falta a prova com contas reais (V39, V45). As linhas não levam imagem (decisão do utilizador). As outras 29 marcações têm desenho à escala, que vem com a aplicação (§7).
 
 ## 1. O que se reutilizou
 
@@ -22,6 +22,21 @@ Código em `apps/web/src/features/producao/`, carregado só quando se abre o ecr
 | `prodStats.ts`, `Dashboard.tsx` | Painel |
 | `ProductionScreen.tsx`, `DocEditor.tsx`, `DocParts.tsx`, `DiarySections.tsx`, `MeasurePicker.tsx`, `LinesTable.tsx`, `CatalogTab.tsx`, `SettingsTab.tsx`, `ui.tsx` | Ecrãs |
 
+| `paintFlow.ts`, `paintTools.ts`, `PaintScreens.tsx`, `PaintStrip.tsx` | Escolher a marcação em Medir, medir, confirmar e adicionar |
+| `Measures.tsx`, `sheetExport.ts` | Pinturas → Medições e a Folha de Medição exportada |
+
+### Do mapa às Pinturas (v0.34.0)
+
+1. **Medir** → categoria (linhas longitudinais, marcas transversais, símbolos, setas, inscrições, outras marcações). Nas linhas: tipo, largura e traço/espaço.
+2. Medir com as ferramentas que já existiam (linha, 2 pontos, percurso, rotunda, meia rotunda, contar) ou escrever a quantidade.
+3. Confirmar: quantidade × fator = área. **Adicionar às medições**.
+
+Uma medição de pintura é uma linha de uma folha (`ProdLine`), com `measurementId` (a medida no mapa) e `config` (largura e traço/espaço). Vai para a folha do dia, criada sozinha **por aparelho e empreitada**, para duas pessoas não escreverem na mesma. Não há tabelas, catálogo nem cálculo novos, e **não foi precisa migração**: o servidor guarda estes campos no mesmo registo.
+
+- A mesma medida com a mesma marcação não entra duas vezes. Com outra marcação, é outro trabalho e entra.
+- Se a medida for alterada no mapa, a medição de pintura **mantém** a quantidade; o detalhe avisa e deixa usar o valor novo. Se for apagada, a medição fica, com aviso.
+- Se a folha do dia já foi submetida, a medição seguinte abre outra.
+
 ## 3. Cálculo
 
 **Área efetiva = fator do catálogo × quantidade.** Nada é calculado a partir da largura, do traço/espaço ou da geometria: esses campos são só informativos.
@@ -33,7 +48,8 @@ Código em `apps/web/src/features/producao/`, carregado só quando se abre o ecr
 ## 4. Folhas, diários e duplicações
 
 - Uma medição pertence a **um só** registo e tem um identificador único na base de dados.
-- **Modo A:** medir diretamente no diário. **Modo B:** fazer uma folha e associá-la a um ou mais diários. Associar é uma ligação; não copia medições.
+- Um registo diário novo fica logo ligado às medições desse dia que ainda não estejam noutro diário. Se aparecerem depois, o diário mostra **Associar as medições deste dia**.
+- **Modo A:** escrever quantidades no diário (produção não medida no mapa). **Modo B:** associar folhas a um ou mais diários. Associar é uma ligação; não copia medições.
 - No painel, cada medição conta uma vez, na data do registo onde foi escrita.
 - Se a produção direta tiver medições iguais às da folha associada, o diário avisa. Não apaga nada.
 - Os números oficiais (FM-0001, DP-0001) são dados pela base central. Pode indicar-se um número próprio.
@@ -107,6 +123,8 @@ Tudo grava primeiro no aparelho. O registo mostra sempre se está por enviar. Re
 
 ## 9. Exportações
 
+- **Folha de Medição** (Pinturas → Medições): PDF e Excel com as medições mostradas, depois dos filtros, mesmo de várias folhas. Não cria registos. Diz quantas estão aprovadas.
+- **Registo Diário de Produção:** PDF e Excel do diário, com o tipo de pintura e as observações de trabalhadores e meios.
 - **PDF:** identificação, medições com imagem, subtotais e totais, equipa, meios, materiais, qualidade, segurança, fotografias e validações. Diz em cima se não está aprovado.
 - **Excel:** folhas Identificação ou Diário, Medições, Resumo e Validações. Área e somas são fórmulas; as imagens estão incorporadas.
 - **Painel:** Excel com todas as medições filtradas.
@@ -121,10 +139,14 @@ Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destr
 - 9 testes de sincronização (sem rede, resposta perdida, conflito, sem a 0015).
 - 11 do catálogo e cálculo, 7 das exportações, 5 do painel.
 - Ecrãs vistos em 375×812, 812×375, 768×1024 e computador. Um Excel gerado foi aberto no Microsoft Excel: fórmulas recalculadas e imagens presentes.
+- 14 do percurso Medir → Pinturas (categorias, exemplos de cálculo, folha do dia, percurso GPS, diário, exportações) e 1 de sincronização dos campos novos com as migrações reais.
+- v0.34.0 vista em 375×812, 768×1024 e computador, com medidas de ensaio em localhost (já apagadas).
 
 ## 12. Limitações
 
-- **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41).
+- **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41, V45).
+- O percurso GPS com marcação foi testado só em simulação; falta no terreno (V43).
+- As horas de cada trabalhador são calculadas (entrada, saída e pausa); não se escrevem à mão.
 - Faltam os códigos RST das linhas tracejadas, que não foram inventados, e confirmar os quatro pictogramas indicados no §7.
 - As validações exigem rede.
 - Os avisos (sino e push) não incluem ainda a produção: quem valida vê "à espera da sua validação" ao abrir o ecrã.
