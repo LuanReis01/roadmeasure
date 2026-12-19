@@ -17,6 +17,8 @@
  *   coerentes entre si, considera-se uma deslocação real: são aceites e o segmento até elas
  *   fica marcado como lacuna (não contabilizado por omissão).
  * - perda de sinal: mais de `gapTime` sem posições aceites → o segmento seguinte é uma lacuna.
+ *   Nas regras adaptativas versão 2 conta o tempo sem RECEBER posições junto do último ponto: um
+ *   carro parado com posições a chegar não perde o sinal.
  * - retoma: a 1.ª posição depois de a aplicação voltar do segundo plano (`resumed`) abre sempre
  *   uma lacuna — não se sabe por onde se andou entretanto.
  * Pausas: o segmento entre o fim de uma parte e o início da seguinte nunca é contabilizado.
@@ -47,12 +49,13 @@ export interface TrackFilterOptions {
    * Versão das regras adaptativas (E3). Ausente = filtro original (percursos gravados antes da E3
    * mantêm exatamente as mesmas decisões). 1 = deteção de paragem por janela de posições (sem
    * depender da velocidade do aparelho) e preservação de curvas pelo rumo declarado.
+   * 2 = igual, mas uma paragem com posições a chegar não abre lacuna.
    */
   adaptive?: number;
 }
 
 /** Versão atual das regras adaptativas, gravada nos percursos novos. */
-export const ADAPTIVE_VERSION = 1;
+export const ADAPTIVE_VERSION = 2;
 
 /** Valores por omissão (propostos; a ajustar com o teste de campo). */
 export const TRACK_PRESETS: Record<TrackMode, TrackFilterOptions> = {
@@ -292,6 +295,9 @@ export class TrackFilter {
     return [{ index: tr.i, decision: withFlags(ok(), tr.flags) }];
   }
 
+  /** Hora da última posição válida recebida junto do último ponto aceite (versão 2). */
+  private seenT: number | null = null;
+
   /** Última posição rejeitada por "próximo" (candidata a fechar a parte). */
   private trailing: { i: number; f: RawFix; flags: FixFlag[] } | null = null;
 
@@ -314,7 +320,11 @@ export class TrackFilter {
       return out(ok());
     }
     const dt = (f.t - last.f.t) / 1000;
-    if (dt <= 0 || (f.lon === last.f.lon && f.lat === last.f.lat)) return out(no('duplicado'));
+    if (dt <= 0 || (f.lon === last.f.lon && f.lat === last.f.lat)) {
+      // a mesma posição com velocidade ~0 declarada: parado (sem velocidade pode ser um aparelho preso na última posição)
+      if (dt > 0 && f.speed !== null && f.speed < 0.3) this.seenT = f.t;
+      return out(no('duplicado'));
+    }
     const d = geodesicDistance([last.f.lon, last.f.lat], [f.lon, f.lat]);
     if (d / dt > o.maxSpeed) return this.jump(i, f, flags);
     // velocidade declarada incoerente com o deslocamento (intervalos curtos, descontada a incerteza
@@ -327,7 +337,13 @@ export class TrackFilter {
         speed = null;
       }
     }
-    if (dt > o.gapTime || this.resumedPending) {
+    // versão 2: parado com posições a chegar (carro parado na berma, semáforo) não é perda de sinal;
+    // conta o tempo sem receber posições, não o tempo desde o último ponto aceite
+    const v2 = (o.adaptive ?? 0) >= 2;
+    const quiet = v2 ? (f.t - Math.max(this.seenT ?? last.f.t, last.f.t)) / 1000 : dt;
+    const lost = quiet > o.gapTime || (v2 && dt > o.gapTime && d / Math.max(quiet, 0.001) > o.maxSpeed);
+    this.seenT = f.t;
+    if (lost || this.resumedPending) {
       // perda de sinal ou regresso do segundo plano: aceita-se a nova posição, mas o segmento
       // não conta por omissão (não se sabe por onde se andou entretanto)
       this.accept(i, f, false);
