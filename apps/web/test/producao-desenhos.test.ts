@@ -22,6 +22,7 @@ describe('desenhos das marcações', () => {
 
   it('elemento novo, variante por escolher ou nome estranho: sem desenho (não se adivinha)', () => {
     expect(markArt('man-simbolos')).toBeNull();
+    expect(markArt('man-passadeiras-env')!.source).toContain('área a contornar');
     expect(markArt('outro')).toBeNull();
     expect(markArt('constructor')).toBeNull();
   });

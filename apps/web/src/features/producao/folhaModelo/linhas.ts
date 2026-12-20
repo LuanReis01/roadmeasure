@@ -72,6 +72,8 @@ export const MODEL_ROWS: ModelRow[] = [
   { row: 70, id: 'man-transversais', b: 'Barras Transversais', c: 'Marcas Transversais e outras marcas Manual ', f: '1', unit: 'm²' },
   { row: 71, id: 'man-stop-barra', c: 'Barras Paragem - 0.60', f: '1', unit: 'm²' },
   { row: 72, id: 'man-passadeiras', c: 'Passadeiras', f: '1', unit: 'm²' },
+  // não vem do modelo (migração 0020); fica junto da outra passadeira
+  { row: 72, id: 'man-passadeiras-env', c: 'Passadeiras - Área Envolvente', f: '2', unit: 'm²', div: true, onUse: true },
   { row: 73, id: 'man-ciclistas', c: 'Sequência de Quadrados', f: '1', unit: 'm²' },
   { row: 74, id: 'man-bandas', c: 'Bandas Cromáticas', f: '2', unit: 'm²' },
   { row: 75, id: 'man-outras-inscricoes', c: 'Outras Inscrições', f: '1', unit: 'm²' },

@@ -1321,4 +1321,5 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 
 - **Verificação.** Os 78 fatores preenchidos no Excel da empresa foram comparados, célula a célula, com o modelo da aplicação: iguais. As bandas contam × 2, como na fórmula da área.
 - **Problemas encontrados.** Cinco tipos juntavam várias larguras num só fator; as outras inscrições contavam 1 m² por inscrição; o STOP de 4,00 m tinha o valor do triângulo de 6,00 m. Corrigidos na migração 0019 (por aplicar).
-- **Por confirmar com a empresa.** Yellow Box ÷ 2,67 e passadeiras contornadas no mapa.
+- **Por confirmar com a empresa.** Yellow Box ÷ 2,67.
+- **Passadeiras contornadas no mapa.** Contavam também os intervalos. Resolvido na v0.39.3 com um elemento próprio, ÷ 2 (migração 0020, por aplicar).

@@ -133,6 +133,7 @@ const ART: Record<string, () => Draw> = {
   'man-transversais': () => ({ w: 6, h: 3.5, source: `Exemplo: M11b, lomba redutora (quadrados de 0,50 m), ${XXXVIII}`, body: [0, 2.5].map((y) => repeat(12, (i) => rect(i * 0.5, y + (i % 2) * 0.5, 0.5, 0.5))).join('') }),
   'man-stop-barra': () => ({ w: 4, h: 2.5, source: `M8, barra de 0,50 m, ${L}`, body: rect(0.3, 0, 3.4, 0.5) + rect(0, 0, 0.12, 2.5) + rect(3.88, 0, 0.12, 2.5) }),
   'man-passadeiras': () => ({ w: 6.5, h: 4, source: `M11, barras de 0,50 m afastadas 0,50 m, ${XXXVIII} e quadro XLIII`, body: repeat(7, (i) => rect(i, 0, 0.5, 4)) }),
+  'man-passadeiras-env': () => ({ w: 6.9, h: 4.4, source: `M11, barras de 0,50 m afastadas 0,50 m, ${XXXVIII} e quadro XLIII; o tracejado é a área a contornar`, body: repeat(7, (i) => rect(0.2 + i, 0.2, 0.5, 4)) + `<rect x="0.05" y="0.05" width="6.8" height="4.3" fill="none" stroke="${YELLOW}" stroke-width="0.1" stroke-dasharray="0.3 0.2"/>` }),
   'man-ciclistas': () => ({ w: 6, h: 2.6, source: `M10, quadrados de 0,40 m afastados 0,40 m, ${XXXVIII} e quadro XLIII`, body: [0, 2.2].map((y) => repeat(8, (i) => rect(i * 0.8, y, 0.4, 0.4))).join('') }),
   'man-bandas': () => ({ w: 4, h: 7.3, source: `Bandas cromáticas (M20 no RST em vigor), pares de 0,50 m com 0,30 m, ${L}`, body: [0.3, 2.9, 5.5].map((y) => rect(0.35, y, 3.3, 0.5) + rect(0.35, y + 0.8, 3.3, 0.5)).join('') + rect(0, 0, 0.15, 7.3) + rect(3.85, 0, 0.15, 7.3) }),
   'man-outras-inscricoes': () => words(['A', 'B', 'C', ' ', '1', '2', '3'], `Exemplo do alfabeto e algarismos de 1,60 m, ${L}`),

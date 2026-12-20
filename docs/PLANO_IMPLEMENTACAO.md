@@ -377,3 +377,5 @@ v0.39.0: Linha, 2 pontos e Área entram sozinhas na folha de medições. Feito; 
 v0.39.1: a ferramenta Linha também segue a estrada. Feito; falta a V51 no telemóvel.
 
 v0.39.2: fatores por largura e traço/espaço nos tipos que a folha da empresa não tem. Falta o utilizador aplicar a 0019 e fazer a V52.
+
+v0.39.3: passadeira pela área envolvente (÷ 2). Falta o utilizador aplicar a 0020 e fazer a V53.

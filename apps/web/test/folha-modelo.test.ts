@@ -43,8 +43,8 @@ describe('folha no modelo da empresa', () => {
     expect(new Set(ids).size).toBe(ids.length);
     const seed = new Set(CATALOG_SEED.map((c) => c.id));
     expect(ids.filter((i) => seed.has(i)).sort()).toEqual([...seed].sort());
-    // os que a migração 0019 acrescenta são comparados com a base em db/test/fatores-folha.test.ts
-    expect(ids.filter((i) => !seed.has(i))).toHaveLength(28);
+    // os que as migrações 0019 e 0020 acrescentam são comparados com a base em db/test/fatores-folha.test.ts
+    expect(ids.filter((i) => !seed.has(i))).toHaveLength(29);
     for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => seed.has(x.id))) {
       const c = el(r.id);
       expect(c.unit, r.id).toBe(r.unit);
@@ -113,6 +113,16 @@ describe('folha no modelo da empresa', () => {
     expect([a.out.get(`B${r}`)!.v, a.out.get(`D${r}`)!.f, a.out.has(`B${r + 1}`), a.at('LBM', '0.15  contínua + 4/10')]).toEqual(['LBM', '0.12+0.12*5/7', false, r + 1]);
     expect(a.n(`G${r}`)).toBeCloseTo(20.571429, 5);
     expect(a.n('D9')).toBeCloseTo(totals(ls).total, 5);
+  });
+
+  it('passadeira pela área envolvente: ÷ 2, ao lado da realmente pintada', () => {
+    const env = el('man-passadeiras', { id: 'man-passadeiras-env', factor: 0.5, name: 'Passadeiras — Área envolvente' });
+    const ls = [line(el('man-passadeiras'), 10), line(env, 26)];
+    const a = cells(make(ls.map((l) => row(l))));
+    const r = a.at('Barras Transversais', 'Passadeiras');
+    expect([a.at('Barras Transversais', 'Passadeiras - Área Envolvente'), a.n(`G${r}`), a.n(`D${r + 1}`), a.n(`G${r + 1}`), a.out.get(`G${r + 1}`)!.f]).toEqual([r + 1, 10, 2, 13, `E${r + 1}/D${r + 1}`]);
+    expect(a.n('D8')).toBe(totals(ls).manual);
+    expect(cells(make([row(ls[0])])).at(null, 'Passadeiras - Área Envolvente')).toBe(0);
   });
 
   it('o ficheiro não leva nomes de pessoas do modelo', () => {
