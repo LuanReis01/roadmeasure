@@ -41,19 +41,20 @@ Depois: **Actions → Cópia de segurança → Run workflow**. A execução deve
    gpg --decrypt roadmeasure-copia-….tar.gz.gpg > copia.tar.gz
    tar -xzf copia.tar.gz -C copia
    ```
-2. Projeto Supabase novo → SQL Editor → aplicar `db/migrations/0001…0005` por ordem (como em `docs/SUPABASE_INSTALACAO.md`).
+2. Projeto Supabase novo → SQL Editor → aplicar todas as migrações de `db/migrations`, por ordem (como em `docs/SUPABASE_INSTALACAO.md`).
 3. Recriar os utilizadores **com os mesmos ids**: Auth → convidar ou criar pelo painel (ou API de administração com `id`), usando `utilizadores.csv`.
 4. Repor os dados (cliente PostgreSQL 17):
    ```bash
    db/backup/repor.sh "<ligação Session pooler do projeto novo>" copia --sem-utilizadores
    ```
-   O script termina com "Restauro verificado: contagens iguais" ou falha a indicar a tabela com diferenças.
+   O script esvazia primeiro o que as migrações preencheram (catálogo de pinturas) e recusa-se a correr se a base já tiver projetos.
+   Termina com "Restauro verificado: contagens iguais" ou falha a indicar a tabela com diferenças.
 5. Atualizar `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (variáveis do GitHub) e publicar de novo.
 
 Os dados de cada dispositivo continuam também guardados localmente (IndexedDB) até serem enviados: o que estiver por enviar não se perde se a base central falhar.
 
-## Estado (2026-12-12)
+## Estado (2026-12-20)
 
-- Ensaio de cópia e restauro: automático no CI, com o resultado registado em `PLANO_IMPLEMENTACAO.md`.
+- Ensaio de cópia e restauro: automático no CI. **Falhou de 18 a 20/12/2026**: desde a migração 0015 as próprias migrações preenchem o catálogo de pinturas, e a reposição encontrava registos repetidos. Corrigido a 20/12/2026 (`db/backup/esvaziar.sql`).
 - Pedido diário: testado a partir deste computador (`auth/v1/health` → 200; consulta anónima à base → 401, o esperado sem sessão).
 - **Cópia real: por ativar.** Faltam os 2 segredos. Não foi testada contra a base real.

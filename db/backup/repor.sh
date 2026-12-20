@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Repõe uma cópia (feita por copiar.sh) numa base com o esquema já criado e VAZIA de dados rm:
+# Repõe uma cópia (feita por copiar.sh) numa base com o esquema já criado e SEM projetos (esvaziar.sql recusa se os houver):
 #   - ensaio/CI: PostgreSQL + PostGIS com db/test/supabase-shim.sql e db/migrations aplicados;
 #   - recuperação real: projeto Supabase novo com db/migrations aplicadas (ver docs/COPIAS_SEGURANCA.md).
 # Os gatilhos ficam desligados durante a carga (os dados já trazem perfis, histórico e membros).
@@ -12,6 +12,9 @@ DST="$1"
 DIR="$2"
 WITH_USERS=1
 [ "${3:-}" = "--sem-utilizadores" ] && WITH_USERS=0
+
+# o que as migrações e a criação de utilizadores já lá puseram vem também na cópia
+psql "$DST" -v ON_ERROR_STOP=1 -q -f db/backup/esvaziar.sql
 
 if [ "$WITH_USERS" = 1 ]; then
   psql "$DST" -v ON_ERROR_STOP=1 -q <<SQL
