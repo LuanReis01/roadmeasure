@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CATALOG_SEED } from '../../apps/web/src/features/producao/catalogSeed';
-import { newLine, type CatalogItem } from '../../apps/web/src/features/producao/model';
+import { newLine, type Bars, type CatalogItem } from '../../apps/web/src/features/producao/model';
 import { applyMigration, asAdmin, asUser, createDb, createUser } from './pg';
 
 const FILE = '0016_codigos_rst.sql';
@@ -19,10 +19,10 @@ async function call<T>(sql: string, params: unknown[] = []): Promise<T> {
 const pull = async (since = 0) => (await call<{ items: CatalogItem[] }>('rm.paint_catalog_pull($1)', [since])).items;
 const seed = (id: string) => CATALOG_SEED.find((c) => c.id === id)!;
 const now = (id: string) => after.find((c) => c.id === id)!;
-const saveLine = (c: CatalogItem) =>
+const saveLine = (c: CatalogItem, bars?: Bars) =>
   call<{ status: string }>('rm.prod_save($1::jsonb, $2, $3, $4)', [JSON.stringify({
     id: randomUUID(), projectId: proj, kind: 'folha', deletedAt: null,
-    data: { number: '', date: '2026-12-19', cliente: '', local: '', centroCusto: '', chefe: 'X', responsavel: '', notes: '', lines: [newLine(c, { qty: 2, by: 'X' })], photos: [], folhas: [], equipa: [], meios: [], materiais: [], textos: {} },
+    data: { number: '', date: '2026-12-19', cliente: '', local: '', centroCusto: '', chefe: 'X', responsavel: '', notes: '', lines: [newLine(c, { qty: 2, by: 'X', bars })], photos: [], folhas: [], equipa: [], meios: [], materiais: [], textos: {} },
   }), null, randomUUID(), '']);
 
 beforeAll(async () => {
@@ -81,6 +81,14 @@ describe('0016: códigos do RST', () => {
   it('aceita medições da versão antiga (aparelhos por sincronizar) e da nova', async () => {
     expect((await saveLine(seed('lbtd'))).status).toBeTruthy();
     expect((await saveLine(now('lbtd'))).status).toBeTruthy();
+  });
+
+  it('passadeira por quantidade × comprimento: a base central guarda a conta e os m²', async () => {
+    const { status } = await saveLine(now('man-passadeiras'), { n: 6, length: 4, width: 0.5 });
+    expect(status).toBeTruthy();
+    await asAdmin(db);
+    const q = await db.query<{ qty: string; bars: Bars }>(`select l.qty, x -> 'bars' as bars from rm.prod_lines l join rm.prod_docs d on d.id = l.doc_id, jsonb_array_elements(d.data -> 'lines') x where l.element_id = 'man-passadeiras'`);
+    expect(q.rows.map((r) => [Number(r.qty), r.bars])).toEqual([[12, { n: 6, length: 4, width: 0.5 }]]);
   });
 
   it('sem a 0015, explica o que falta e não altera nada', async () => {

@@ -136,14 +136,15 @@ Os cinco elementos antigos ficam inativos; as medições feitas com eles não mu
 - **Yellow Box ÷ 2,67:** a malha oficial (0,15 m, quadrícula de 2,00 m) dá cerca de ÷ 6,9. O 2,67 é igual ao das raias de 0,50 m.
 - **Quadrados e cedência × 1:** certo para a área realmente pintada. Contornar a marca inteira no mapa conta também os intervalos.
 
-### Passadeiras: contar as barras (v0.39.4, migração 0020)
+### Passadeiras e barras de paragem (v0.40.0, sem migração)
 
-Decisão do utilizador (2026-12-20):
+Decisão do utilizador (2026-12-20): **quantidade × comprimento × largura**, com a largura já preenchida a 0,50 m. Exemplo: 6 marcas de 4 m = 6 × 4,00 × 0,50 = 12 m².
 
-- **Por barras:** cada barra tem 0,50 × 3,00 m = 1,50 m². A área é o número de barras × 1,50. As barras marcam-se no mapa, uma a uma, ou escreve-se a quantidade.
-- **Área realmente pintada:** × 1, como na folha da empresa, para barras com outras medidas.
-
-Não há opção de área envolvente: o resultado mudava conforme a passadeira começa e acaba numa barra ou num intervalo. Na folha Excel fica na linha a seguir a "Passadeiras" e só aparece quando tem medições.
+- São duas marcações separadas, as da folha da empresa ("Passadeiras" e "Barras Paragem"), com grupo, subtotal e linha próprios.
+- Não se contornam no mapa. A ferramenta Área deixou de as propor; uma medida que já esteja no mapa ainda pode receber essa marcação, com aviso.
+- A medição guarda `bars` (quantidade, comprimento e largura) e `qty` em m². O fator é 1, por isso o servidor aceita-a sem alterações. Corrigir um dos três valores refaz a área.
+- A conta aparece na lista, no detalhe, no histórico, no PDF e no Excel detalhado (coluna Configuração). Na folha da empresa vão os m².
+- O elemento "Passadeira por barras de 0,50 × 3,00 m" (migração 0020, v0.39.4) deixou de ser preciso. Se a 0020 tiver sido aplicada, a aplicação não o mostra para medir.
 
 ## 4. Folhas, diários e duplicações
 

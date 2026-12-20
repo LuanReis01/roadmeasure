@@ -2,12 +2,12 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ensureCatalog, listCatalog } from './catalogRepo';
-import { fmtFactor, lineName } from './model';
+import { choosable, fmtFactor, hasBars, lineName } from './model';
 import type { Choice } from './paintFlow';
 import { btn, useLive } from './ui';
 
 export default function AreaPicker({ value, onPick, onClose }: { value: Choice | null | undefined; onPick: (c: Choice | null) => void; onClose: () => void }) {
-  const list = useLive(async () => (await listCatalog()).filter((c) => c.active && c.unit === 'm²'), []);
+  const list = useLive(async () => (await listCatalog()).filter((c) => choosable(c) && c.unit === 'm²' && !hasBars(c)), []);
   useEffect(() => void ensureCatalog(), []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), onClose());
@@ -24,6 +24,7 @@ export default function AreaPicker({ value, onPick, onClose }: { value: Choice |
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-3xl space-y-2 p-3">
           <button aria-pressed={value === null} className={row(value === null)} onClick={() => onPick(null)}>Só medir (não vai para a folha)</button>
+          <p className="text-xs text-slate-400">Passadeiras e barras de paragem não se contornam: use Medir → Marcas transversais e indique a quantidade e o comprimento.</p>
           {list?.flatMap((c) => {
             const vs = c.images.map((i) => i.label).filter(Boolean);
             return (vs.length ? vs : ['']).map((variant) => {

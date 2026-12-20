@@ -58,10 +58,10 @@ describe('medidas do mapa na folha, sem passos a mais', () => {
   });
 
   it('área: entra em m² com a marcação escolhida', async () => {
-    mark().setArea({ item: item('man-passadeiras'), variant: '' });
+    mark().setArea({ item: item('man-yellow-box'), variant: '' });
     const m = await draw('area');
     const [l] = await lines();
-    expect(l).toMatchObject({ elementId: 'man-passadeiras', unit: 'm²', measurementId: m.id });
+    expect(l).toMatchObject({ elementId: 'man-yellow-box', unit: 'm²', measurementId: m.id });
     expect(l.qty).toBeCloseTo(quantities(m).main.value, 2);
   });
 
@@ -105,11 +105,11 @@ describe('medidas do mapa na folha, sem passos a mais', () => {
   it('usa o fator atual do catálogo e lembra os últimos tipos, menos os desativados', async () => {
     mark().setLine('eixo', item('lbc-010'));
     mark().setLine('guias', item('lbc-015'));
-    mark().setArea({ item: item('man-passadeiras'), variant: '' });
+    mark().setArea({ item: item('man-yellow-box'), variant: '' });
     useToolMark.setState({ eixo: undefined, guias: undefined, area: undefined });
     await measureDb.paintCatalog.bulkPut([{ ...item('lbc-010'), version: 2, factor: 0.5 }, { ...item('lbc-015'), active: false }]);
     await mark().load();
-    expect([mark().eixo?.id, mark().guias?.id, mark().area?.item.id]).toEqual(['lbc-010', undefined, 'man-passadeiras']);
+    expect([mark().eixo?.id, mark().guias?.id, mark().area?.item.id]).toEqual(['lbc-010', undefined, 'man-yellow-box']);
     await draw('linha', 'eixo');
     expect((await lines())[0]).toMatchObject({ factor: 0.5, catalogVersion: 2 });
   });

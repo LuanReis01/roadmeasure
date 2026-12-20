@@ -2,7 +2,8 @@
 import { useMemo, useState } from 'react';
 import { userName } from '../pk/identity';
 import { listCatalog } from './catalogRepo';
-import { TYPE_LABEL, fixedPosition, fmt, fmtFactor, hasPosition, lineArea, needsImage, newLine, parseQty, passes, qtyText, searchCatalog, type CatalogItem, type LinePosition, type MarkType, type ProdLine } from './model';
+import BarsForm from './BarsForm';
+import { TYPE_LABEL, barsQty, choosable, fixedPosition, fmt, fmtFactor, hasBars, hasPosition, lineArea, needsImage, newLine, parseQty, passes, qtyText, searchCatalog, type Bars, type CatalogItem, type LinePosition, type MarkType, type ProdLine } from './model';
 import { MarkImage, Note, PositionPicker, btnMain, input, useLive } from './ui';
 
 export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promise<boolean> }) {
@@ -14,17 +15,17 @@ export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promi
   const [openId, setOpenId] = useState<string | null>(null);
   const [done, setDone] = useState('');
   const all = useLive(listCatalog, []);
-  const ofType = useMemo(() => (all ?? []).filter((c) => c.active && c.type === type), [all, type]);
+  const ofType = useMemo(() => (all ?? []).filter((c) => choosable(c) && c.type === type), [all, type]);
   const groups = useMemo(() => [...new Set(ofType.map((c) => c.group))], [ofType]);
   const list = useMemo(() => searchCatalog(group ? ofType.filter((c) => c.group === group) : ofType, q), [ofType, group, q]);
 
   /** undefined = não se aplica; null = falta escolher */
   const positionOf = (c: CatalogItem) => (hasPosition(c) ? (fixedPosition(c) ?? chosen ?? null) : undefined);
 
-  const add = async (c: CatalogItem, qty: number, variant = '') => {
+  const add = async (c: CatalogItem, qty: number, variant = '', bars?: Bars) => {
     const position = positionOf(c);
     if (position === null) return false;
-    const l = newLine(c, { qty, variant, position, zone: zone.trim(), by: userName() || '—' });
+    const l = newLine(c, { qty, variant, position, zone: zone.trim(), by: userName() || '—', bars });
     if (!(await onAdd(l))) return false;
     setDone(`Acrescentado: ${c.name} — ${qtyText(l)}${lineArea(l) === null ? '' : ` = ${fmt(lineArea(l))} m²`}`);
     return true;
@@ -71,7 +72,7 @@ export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promi
   );
 }
 
-type Add = (c: CatalogItem, qty: number, variant?: string) => Promise<boolean>;
+type Add = (c: CatalogItem, qty: number, variant?: string, bars?: Bars) => Promise<boolean>;
 
 type Pos = LinePosition | null | undefined;
 function SprayRow({ c, position, onAdd }: { c: CatalogItem; position: Pos; onAdd: Add }) {
@@ -100,6 +101,7 @@ function SprayRow({ c, position, onAdd }: { c: CatalogItem; position: Pos; onAdd
 function ManualCard({ c, position, open, onOpen, onAdd }: { c: CatalogItem; position: Pos; open: boolean; onOpen: () => void; onAdd: Add }) {
   const [t, setT] = useState('');
   const [variant, setVariant] = useState('');
+  const [added, setAdded] = useState(0);
   const variants = c.images.filter((i) => i.label);
   const hash = (variants.length ? c.images.find((i) => i.label === variant) : c.images[0])?.hash ?? null;
   const qty = parseQty(t);
@@ -122,7 +124,8 @@ function ManualCard({ c, position, open, onOpen, onAdd }: { c: CatalogItem; posi
           <span className="block text-xs text-slate-400">fator {fmtFactor(c.factor)} · {c.unit}</span>
         </span>
       </button>
-      {open && (
+      {open && hasBars(c) && <div className="mt-3"><BarsForm key={added} label="Acrescentar" onSubmit={async (b) => (await onAdd(c, barsQty(b), '', b)) && setAdded(added + 1)} /></div>}
+      {open && !hasBars(c) && (
         <form className="mt-3 space-y-2" onSubmit={(e) => (e.preventDefault(), void go())}>
           {variants.length > 0 && (
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="radiogroup" aria-label="Símbolo">

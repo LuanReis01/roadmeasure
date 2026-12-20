@@ -165,7 +165,7 @@ function Detail({ l, doc, project, item, canEdit, onQty, onOpen }: { l: ProdLine
     ['Designação', lineName(l)],
     ['Configuração', config || '—'],
     ...(hasPosition(l) ? ([['Posição', l.position ? POSITION_LABEL[l.position] : 'não indicada (conta uma vez)']] as [string, string][]) : []),
-    ['Quantidade', l.position === 'guias' ? `${qtyText(l)} = ${fmt(l.qty, 0)} ${l.unit}` : qtyText(l)],
+    ['Quantidade', l.position === 'guias' ? `${qtyText(l)} = ${fmt(l.qty, 0)} ${l.unit}` : l.bars ? `${qtyText(l)} = ${fmt(l.qty)} ${l.unit}` : qtyText(l)],
     ['Fator aplicado', fmtFactor(l.factor)],
     ['Área pintada', l.factor === null ? 'fator pendente' : `${fmt(lineArea(l))} m²`],
     ['Registada por', l.by],

@@ -64,7 +64,26 @@ export interface ProdLine {
   position?: LinePosition;
   /** esta medição é só parte da medida do mapa (um tipo de eixo num percurso): comprimento total dessa medida */
   partOf?: number;
+  /** passadeiras e barras de paragem: quantas, comprimento e largura (m); `qty` é o produto, em m² */
+  bars?: Bars;
 }
+
+export interface Bars {
+  n: number;
+  length: number;
+  width: number;
+}
+/** Largura habitual das passadeiras e das barras de paragem (decisão do utilizador, 2026-12-20). */
+export const BAR_WIDTH = 0.5;
+/** Medem-se por quantidade × comprimento × largura, sem contornar no mapa. */
+export const hasBars = (c: Pick<CatalogItem, 'unit' | 'group'>) => c.unit === 'm²' && /^(passadeiras|paragem)$/i.test(c.group.trim());
+export const barsQty = (b: Bars) => clean(b.n * b.length * b.width);
+/** "6 × 4,00 m × 0,50 m" */
+export const barsText = (b: Bars) => `${fmt(b.n, 0)} × ${fmt(b.length)} m × ${fmt(b.width)} m`;
+/** Ficou sem uso antes de ser medida (migração 0020): as passadeiras medem-se por quantidade × comprimento. */
+const RETIRED = new Set(['man-passadeiras-barra']);
+/** Pode escolher-se para medir. */
+export const choosable = (c: Pick<CatalogItem, 'id' | 'active'>) => c.active && !RETIRED.has(c.id);
 
 /** Onde a linha foi pintada. Decisão do utilizador (2026-12-19): as guias contam sempre a dobrar. */
 export type LinePosition = 'eixo' | 'guias';
@@ -76,8 +95,11 @@ export const hasPosition = (c: Pick<CatalogItem, 'unit'>) => c.unit === 'ml';
 export const fixedPosition = (c: Pick<CatalogItem, 'unit' | 'name'>): LinePosition | undefined => (hasPosition(c) && /^guia\b/i.test(c.name.trim()) ? 'guias' : undefined);
 /** Comprimento medido, antes de contar as duas guias. */
 export const measuredOf = (l: Pick<ProdLine, 'qty' | 'position'>) => clean(l.qty / passes(l.position));
-/** "2 × 500 ml" nas guias; "500 ml" no resto. */
-export const qtyText = (l: Pick<ProdLine, 'qty' | 'position' | 'unit'>) => `${l.position === 'guias' ? '2 × ' : ''}${fmt(measuredOf(l), 0)} ${l.unit}`;
+/** "2 × 500 ml" nas guias; "6 × 4,00 m × 0,50 m" nas passadeiras; "500 ml" no resto. */
+export const qtyText = (l: Pick<ProdLine, 'qty' | 'position' | 'unit' | 'bars'>) =>
+  l.bars ? barsText(l.bars) : `${l.position === 'guias' ? '2 × ' : ''}${fmt(measuredOf(l), 0)} ${l.unit}`;
+/** A conta por extenso, com o fator; nas passadeiras o fator é 1 e não se mostra. */
+export const calcText = (l: Pick<ProdLine, 'qty' | 'position' | 'unit' | 'bars' | 'factor'>) => (l.bars && l.factor === 1 ? qtyText(l) : `${qtyText(l)} × ${fmtFactor(l.factor)}`);
 
 /** Categorias da opção Medir, pela ordem em que aparecem. */
 export const CATEGORIES = {
@@ -362,7 +384,7 @@ export function searchCatalog(list: CatalogItem[], q: string): CatalogItem[] {
  * Fotografia do elemento no momento da medição: alterações futuras do catálogo não a mudam.
  * `o.qty` é a quantidade MEDIDA; nas guias fica guardado o dobro.
  */
-export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string; measurementId?: string; position?: LinePosition; partOf?: number }): ProdLine {
+export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone?: string; notes?: string; by: string; at?: string; measurementId?: string; position?: LinePosition; partOf?: number; bars?: Bars }): ProdLine {
   const variant = o.variant ?? '';
   // elemento com variantes e nenhuma escolhida: sem imagem (não se adivinha qual é)
   const img = c.images.find((i) => i.label === variant);
@@ -378,7 +400,7 @@ export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone
     factor: c.factor,
     unit: c.unit,
     imageHash: img?.hash ?? null,
-    qty: clean(o.qty * passes(o.position)),
+    qty: o.bars ? barsQty(o.bars) : clean(o.qty * passes(o.position)),
     zone: o.zone ?? '',
     notes: o.notes ?? '',
     at: o.at ?? new Date().toISOString(),
@@ -387,6 +409,7 @@ export function newLine(c: CatalogItem, o: { qty: number; variant?: string; zone
     ...(o.measurementId ? { measurementId: o.measurementId } : {}),
     ...(o.position ? { position: o.position } : {}),
     ...(o.partOf ? { partOf: o.partOf } : {}),
+    ...(o.bars ? { bars: o.bars } : {}),
   };
 }
 

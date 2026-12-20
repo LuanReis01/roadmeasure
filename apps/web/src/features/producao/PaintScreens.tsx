@@ -11,7 +11,8 @@ import { userName } from '../pk/identity';
 import { useSyncStore } from '../sync/syncStore';
 import { ensureCatalog, listCatalog } from './catalogRepo';
 import { addToSheet, removeLines } from './docRepo';
-import { CATEGORIES, POSITION_LABEL, categoryOf, configOf, fixedPosition, fmt, fmtFactor, hasPosition, lineArea, lineName, needsImage, newLine, parseQty, passes, qtyText, roundQty, searchCatalog, type CatalogItem, type Category, type LinePosition, type MarkUnit } from './model';
+import BarsForm from './BarsForm';
+import { BAR_WIDTH, CATEGORIES, barsQty, POSITION_LABEL, calcText, categoryOf, choosable, configOf, fixedPosition, fmt, fmtFactor, hasBars, hasPosition, lineArea, lineName, needsImage, newLine, parseQty, passes, qtyText, roundQty, searchCatalog, type CatalogItem, type Category, type LinePosition, type MarkUnit } from './model';
 import { usePaintFlow, type Choice, type Stage } from './paintFlow';
 import { TOOLS, measuredQty, placeText, runTool } from './paintTools';
 import LineChooser from './LineChooser';
@@ -45,7 +46,7 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
   const existing = useLive(async () => (stage.measurementId ? (await measureDb.measurements.get(stage.measurementId)) ?? null : null), [stage.measurementId]);
   const unit = existing ? measuredQty(existing).unit : null;
   const all = useLive(listCatalog, []);
-  const usable = useMemo(() => (all ?? []).filter((c) => c.active && (!unit || c.unit === unit)), [all, unit]);
+  const usable = useMemo(() => (all ?? []).filter((c) => choosable(c) && (!unit || c.unit === unit)), [all, unit]);
   const list = useMemo(() => (q.trim() ? searchCatalog(usable, q) : usable.filter((c) => categoryOf(c) === category)), [usable, q, category]);
 
   useEffect(() => {
@@ -121,6 +122,7 @@ function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPositi
   const qty = parseQty(t);
   const whole = c.unit !== 'un' || qty === null || Number.isInteger(qty);
   const missing = hasPosition(c) && !choice.position;
+  const bars = hasBars(c) && !measurementId;
   const label: Record<MarkUnit, string> = { ml: 'Comprimento já medido (m)', 'm²': 'Área já medida (m²)', un: 'Quantidade (un)' };
   const typed = (
     <form className="flex items-end gap-2" onSubmit={(e) => {
@@ -142,7 +144,7 @@ function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPositi
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-tight">{lineName({ name: c.name, variant: choice.variant })}</p>
             <p className="text-xs text-slate-400">{[c.code ? `RST ${c.code}` : 'sem código RST', configOf(c)].filter(Boolean).join(' · ')}</p>
-            <p className="text-xs text-slate-300">Fator <b>{fmtFactor(c.factor)}</b> m² por {c.unit}</p>
+            <p className="text-xs text-slate-300">{bars ? <>Largura habitual <b>{fmt(BAR_WIDTH)} m</b></> : <>Fator <b>{fmtFactor(c.factor)}</b> m² por {c.unit}</>}</p>
           </div>
         </div>
         {c.factor === null && <Note tone="warn">Pendente de configuração: o fator ainda não está confirmado. Pode medir, mas a área só se calcula depois.</Note>}
@@ -152,8 +154,11 @@ function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPositi
             <PositionPicker item={c} value={choice.position} onChange={onPosition} />
           </div>
         )}
+        {measurementId && c.unit === 'm²' && c.factor === 1 && <p className="text-xs text-amber-200">O fator é 1: só está certo se contornou apenas a superfície pintada, sem os intervalos.</p>}
         {measurementId ? (
           <button className={`${btnMain} w-full`} disabled={missing} onClick={() => go({ at: 'confirmar', choice, measurementId, qty: null, tool: null })}>Usar esta marcação</button>
+        ) : bars ? (
+          <BarsForm label="Continuar" onSubmit={(b) => go({ at: 'confirmar', choice, measurementId: null, qty: barsQty(b), tool: null, bars: b })} />
         ) : (
           <>
             {c.unit === 'un' && typed}
@@ -205,7 +210,7 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
   const qty = measured ? roundQty(measured.value) : (stage.qty ?? 0);
   const ok = qty > 0 && (!measured || measured.unit === c.unit);
   const missing = hasPosition(c) && !position;
-  const total = { qty: qty * passes(position), position, unit: c.unit };
+  const total = { qty: qty * passes(position), position, unit: c.unit, factor: c.factor, bars: stage.bars };
   const project = projects.find((p) => p.id === (m?.projectId ?? activeProject));
   const ro = readOnlyReason(project);
 
@@ -213,7 +218,7 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
     setBusy(true);
     setErr('');
     try {
-      const l = newLine(c, { qty, variant, position, zone: (zone ?? suggested).trim(), notes: notes.trim(), by: userName() || '—', ...(m ? { measurementId: m.id } : {}) });
+      const l = newLine(c, { qty, variant, position, zone: (zone ?? suggested).trim(), notes: notes.trim(), by: userName() || '—', bars: stage.bars, ...(m ? { measurementId: m.id } : {}) });
       const { docId } = await addToSheet(m?.projectId ?? activeProject, l);
       if (m && position) {
         // o mapa mostra a mesma posição; com eixo e guias na mesma medida, mostra as duas
@@ -242,7 +247,7 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
         </div>
       </div>
       <div className="rounded-lg bg-slate-800 p-2.5 text-center" role="status">
-        <p className="text-xs text-slate-300">{qtyText(total)} × {fmtFactor(c.factor)}</p>
+        <p className="text-xs text-slate-300">{calcText(total)}</p>
         <p className="text-2xl font-semibold text-sky-300">{c.factor === null ? 'fator pendente' : `${fmt(lineArea({ factor: c.factor, qty: total.qty }))} m²`}</p>
         <p className="text-[11px] text-slate-400">área efetivamente pintada</p>
       </div>

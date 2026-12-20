@@ -3,7 +3,7 @@
  * na folha do dia quando se conclui. O tipo escolhido fica lembrado neste aparelho para a seguinte.
  */
 import { create } from 'zustand';
-import type { CatalogItem, LinePosition } from './model';
+import { hasBars, type CatalogItem, type LinePosition } from './model';
 import type { Choice } from './paintFlow';
 
 const KEY = 'roadmeasure.pinturas.ferramenta';
@@ -44,7 +44,9 @@ export const useToolMark = create<ToolMark>((set, get) => ({
     const all = await listCatalog();
     const last = read();
     const of = (id: string | undefined, unit: string) => all.find((c) => c.id === id && c.active && c.unit === unit);
-    const area = of(last.area, 'm²');
+    const was = of(last.area, 'm²');
+    // passadeiras e barras de paragem já não se contornam
+    const area = was && !hasBars(was) ? was : undefined;
     set({
       eixo: of(get().eixo?.id ?? last.eixo, 'ml'),
       guias: of(get().guias?.id ?? last.guias, 'ml'),

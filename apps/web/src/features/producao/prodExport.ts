@@ -171,7 +171,7 @@ export function buildProdPdf(i: ExportInput): Uint8Array {
         for (const l of g.lines) {
           const name = wrap(lineName(l), COLS[2] - 6, 8.5);
           const conf = (l.config || '—').split(' · ').filter(Boolean).map((t) => t.replace('traço/espaço ', 't/e '));
-          const extra = [l.position && (l.position === 'guias' ? `Guias: ${qtyText(l)}` : POSITION_LABEL[l.position]), i.sheet?.extra.get(l.id), l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
+          const extra = [l.position && (l.position === 'guias' ? `Guias: ${qtyText(l)}` : POSITION_LABEL[l.position]), l.bars && qtyText(l), i.sheet?.extra.get(l.id), l.zone && `Local: ${l.zone}`, l.notes].filter(Boolean).flatMap((t) => wrap(t as string, COLS[2] - 6, 7.5));
           const key = lineImageKey(l);
           const pic = needsImage(l) || (key && i.images.get(key)?.jpeg);
           const h = Math.max(pic ? 36 : 20, name.length * 10.5 + extra.length * 9 + 8);
@@ -348,7 +348,7 @@ export function measureSheets(rows: XlsxRow[], images: Map<string, ExportImage>)
       l.factor === null ? str('por confirmar', S.mid) : num(l.factor, S.num6),
       num(l.qty, S.num6), str(l.unit, S.mid),
       area === null ? null : { t: 'f', f: `F${r}*G${r}`, v: area, s: S.num3 },
-      str(l.zone, S.mid), str(l.notes, S.mid), num(l.catalogVersion, S.int0), str(docTitle(d), S.mid), str(fmtDay(d.data.date), S.mid), str(STATUS_LABEL[d.status], S.mid), str(d.data.chefe, S.mid), str(project, S.mid), str(l.config ?? '', S.mid), str(l.position ? POSITION_LABEL[l.position] : '', S.mid), num(measuredOf(l), S.num6),
+      str(l.zone, S.mid), str(l.notes, S.mid), num(l.catalogVersion, S.int0), str(docTitle(d), S.mid), str(fmtDay(d.data.date), S.mid), str(STATUS_LABEL[d.status], S.mid), str(d.data.chefe, S.mid), str(project, S.mid), str(l.bars ? qtyText(l) : (l.config ?? ''), S.mid), str(l.position ? POSITION_LABEL[l.position] : '', S.mid), num(measuredOf(l), S.num6),
     ];
   });
   const last = Math.max(2, rows.length + 1);

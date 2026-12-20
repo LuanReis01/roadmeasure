@@ -378,4 +378,4 @@ v0.39.1: a ferramenta Linha também segue a estrada. Feito; falta a V51 no telem
 
 v0.39.2: fatores por largura e traço/espaço nos tipos que a folha da empresa não tem. Falta o utilizador aplicar a 0019 e fazer a V52.
 
-v0.39.4: passadeira contada por barras de 0,50 × 3,00 m (substitui a área envolvente da v0.39.3, que não chegou a ser usada). Falta o utilizador aplicar a 0020 e fazer a V53.
+v0.40.0: passadeiras e barras de paragem por quantidade × comprimento × 0,50 m, sem migração (substitui as opções das v0.39.3 e v0.39.4; a 0020 deixou de ser precisa). Falta a V53 no telemóvel.

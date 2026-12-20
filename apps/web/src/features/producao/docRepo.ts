@@ -7,7 +7,7 @@ import { measureDb } from '../measure/db';
 import { assertWritable } from '../measure/projects';
 import { userName } from '../pk/identity';
 import { roleOf, withRole } from '../measure/lineRole';
-import { KIND_LABEL, STATUS_LABEL, POSITION_LABEL, configOf, isLocked, isVoid, lineName, passes, measuredOf, qtyText, submitProblems, uniqueLines, type CatalogItem, type DocData, type DocKind, type LinePosition, type ProdFunc, type ProdLine } from './model';
+import { KIND_LABEL, STATUS_LABEL, POSITION_LABEL, barsQty, configOf, isLocked, isVoid, lineName, passes, measuredOf, qtyText, submitProblems, uniqueLines, type CatalogItem, type DocData, type DocKind, type LinePosition, type ProdFunc, type ProdLine } from './model';
 import type { ProdDoc, ProdLogRow, ProdSettings } from './types';
 
 const who = () => userName() || '—';
@@ -125,7 +125,7 @@ export function diffData(a: DocData, b: DocData): string[] {
   for (const l of b.lines) {
     const o = was.get(l.id);
     if (!o) out.push(`Medição acrescentada: ${lineName(l)} — ${posText(l)}${qtyText(l)}`);
-    else if (o.qty !== l.qty || o.position !== l.position) out.push(`${lineName(l)}: ${posText(o)}${qtyText(o)} → ${posText(l)}${qtyText(l)}`);
+    else if (o.qty !== l.qty || o.position !== l.position || JSON.stringify(o.bars) !== JSON.stringify(l.bars)) out.push(`${lineName(l)}: ${posText(o)}${qtyText(o)} → ${posText(l)}${qtyText(l)}`);
     else if (o.catalogVersion !== l.catalogVersion) out.push(`${lineName(l)}: catálogo v${o.catalogVersion} → v${l.catalogVersion}`);
     else if (o.zone !== l.zone || o.notes !== l.notes || o.variant !== l.variant) out.push(`${lineName(l)}: localização ou notas`);
   }
@@ -206,8 +206,14 @@ export function addAllToSheet(projectId: string, lines: ProdLine[]): Promise<{ d
   return job;
 }
 
-export const updateLine = (id: string, lineId: string, p: Partial<Pick<ProdLine, 'qty' | 'zone' | 'notes'>>, reason?: string) =>
-  saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? { ...l, ...p } : l)) }), reason);
+export type LinePatch = Partial<Pick<ProdLine, 'qty' | 'zone' | 'notes' | 'bars'>>;
+/** `bars` manda na quantidade; uma quantidade escrita por cima deixa de ter barras. */
+function patchLine({ bars, ...l }: ProdLine, p: LinePatch): ProdLine {
+  if (p.bars) return { ...l, ...p, qty: barsQty(p.bars) };
+  return { ...l, ...(bars && p.qty === undefined ? { bars } : {}), ...p };
+}
+export const updateLine = (id: string, lineId: string, p: LinePatch, reason?: string) =>
+  saveData(id, (d) => ({ ...d, lines: d.lines.map((l) => (l.id === lineId ? patchLine(l, p) : l)) }), reason);
 export const removeLines = (id: string, lineIds: string[], reason?: string) =>
   saveData(id, (d) => ({ ...d, lines: d.lines.filter((l) => !lineIds.includes(l.id)), photos: d.photos.map((p) => (p.lineId && lineIds.includes(p.lineId) ? { ...p, lineId: null } : p)) }), reason);
 export const removeLine = (id: string, lineId: string, reason?: string) => removeLines(id, [lineId], reason);

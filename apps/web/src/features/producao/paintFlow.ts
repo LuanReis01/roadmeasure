@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand';
 import type { MeasureKind, TrackMode } from '@roadmeasure/geo';
-import type { CatalogItem, Category, LinePosition } from './model';
+import type { Bars, CatalogItem, Category, LinePosition } from './model';
 
 export type PaintTool = Exclude<MeasureKind, 'percurso'> | `track-${TrackMode}`;
 export interface Choice {
@@ -21,7 +21,7 @@ export type Stage =
   | { at: 'escolher'; category: Category | null; choice?: Choice; measurementId?: string }
   | { at: 'medir'; choice: Choice; tool: PaintTool }
   /** `measurementId` null = quantidade escrita à mão */
-  | { at: 'confirmar'; choice: Choice; measurementId: string | null; qty: number | null; tool: PaintTool | null }
+  | { at: 'confirmar'; choice: Choice; measurementId: string | null; qty: number | null; tool: PaintTool | null; bars?: Bars }
   /** eixo + guias num percurso: escolher os tipos, e o cálculo no fim */
   | { at: 'estrada' }
   | { at: 'estrada-resumo'; trackId: string; measurementId: string }
