@@ -7,7 +7,7 @@ const Chip = ({ on, onClick, children, wide }: { on: boolean; onClick: () => voi
 );
 /** Sem a largura e o traço/espaço, que se escolhem a seguir. */
 const typeName = (name: string) => name.replace(/ \d.*$/, '');
-const typesOf = (c: CatalogItem) => (c.type === 'spray' ? c.group.split('/') : [c.name]);
+const typesOf = (c: CatalogItem) => (c.type === 'spray' ? c.group.split('/') : [c.width === null ? c.name : typeName(c.name)]);
 const w = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
 
 /** Linhas: tipo → largura → traço/espaço. O que só tem uma opção fica logo escolhido. */

@@ -1316,3 +1316,9 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Mudança.** Excel no modelo da empresa, com fórmulas e partes diárias.
 - **Problema encontrado.** Raias oblíquas (área envolvente) e Yellow Box multiplicavam pelo valor que a folha usa para dividir. Corrigido na migração 0017, aplicada pelo utilizador (2026-12-19).
 - **Verificação.** Testes automáticos, migração em base real em memória e ficheiro aberto e recalculado no Microsoft Excel. Por fazer: V49.
+
+### 5.56 Registo — Revisão dos fatores das marcas (2026-12-20, v0.39.2)
+
+- **Verificação.** Os 78 fatores preenchidos no Excel da empresa foram comparados, célula a célula, com o modelo da aplicação: iguais. As bandas contam × 2, como na fórmula da área.
+- **Problemas encontrados.** Cinco tipos juntavam várias larguras num só fator; as outras inscrições contavam 1 m² por inscrição; o STOP de 4,00 m tinha o valor do triângulo de 6,00 m. Corrigidos na migração 0019 (por aplicar).
+- **Por confirmar com a empresa.** Yellow Box ÷ 2,67 e passadeiras contornadas no mapa.

@@ -89,7 +89,7 @@ A ferramenta Linha tem **À mão** (retas entre os pontos, como antes) e **Pela 
 
 ## 3. Cálculo
 
-**Área efetiva = fator do catálogo × quantidade.** Nada é calculado a partir da largura, do traço/espaço ou da geometria: esses campos são só informativos.
+**Área efetiva = fator do catálogo × quantidade.** A aplicação não calcula fatores a partir da largura, do traço/espaço ou da geometria: usa o valor do catálogo.
 
 - Cada medição guarda uma cópia do elemento (código, fator, unidade, versão e imagem). Mudar o catálogo não muda medições feitas.
 - Um elemento sem fator confirmado pode ser registado, mas não entra nas somas e impede a submissão. O servidor também o recusa.
@@ -106,6 +106,35 @@ O utilizador entregou o Excel "FOLHA DE MEDIÇÕES" (2026-12-19). Os fatores vê
 A correção é a migração [`0017_fatores_folha.sql`](../db/migrations/0017_fatores_folha.sql) (31 elementos). Aplicada pelo utilizador em 2026-12-19; cada aparelho recebe os valores novos ao sincronizar. As medições já feitas não mudam; em rascunho, cada uma pode passar para a versão nova.
 
 **Bandas cromáticas:** contam a dobrar (decisão do utilizador, 2026-12-19), como na fórmula da folha. Fator 2, pela migração [`0018_bandas_a_dobrar.sql`](../db/migrations/0018_bandas_a_dobrar.sql).
+
+### Tipos que a folha não tem (v0.39.2, migração 0019)
+
+Pedido do utilizador (2026-12-20): usar a lógica da folha para calcular os tipos que lá não estão. A aplicação continua a não calcular fatores: os valores ficam no catálogo. Regras tiradas das fórmulas da folha:
+
+- **Linha:** largura × traço ÷ (traço + espaço). Linhas paralelas somam-se.
+- **Inscrição:** área de cada letra. STOP 1,32 = 4 × 0,33; BUS = STOP × 0,75 = 3 × 0,33.
+- **Área envolvente:** divide-se. **Área realmente pintada:** × 1.
+
+O traço/espaço vem do quadro 2.1 do InIR (*Marcas Rodoviárias — Características Dimensionais*). A LBTd de 0,15 m não está nesse quadro: vem da tabela da empresa, com a relação 5/2 da de 0,12 m.
+
+| Marcação | Antes (um só fator) | Agora |
+|---|---|---|
+| LBM (contínua + tracejada) | 0,15 | 0,129 a 0,257, por largura e traço/espaço |
+| LBTd (dupla tracejada) | 0,12 | 0,143 / 0,171 / 0,214 |
+| LBTa (abrandamento, aceleração) | 0,15 | 0,086 / 0,107 / 0,129 |
+| BUS contínua | 0,20 | 0,20 / 0,25 / 0,30 |
+| BUS tracejada | 0,20 | 0,086 / 0,107 / 0,129 |
+| Linhas de guia (M19) | 0,15 | contínua 0,10 / 0,12 / 0,15; tracejada 1,5/2 0,043 / 0,051 / 0,064 |
+| Tracejada 0,50 m, 50/50 cm (cedência) | não havia | 0,25 |
+| Outras inscrições 1,60 m | 1 por inscrição | 0,33 por letra |
+| STOP de 4,00 m | 3,22 (o valor do triângulo de 6,00 m) | 3,67 (área das letras do RST, quadro L) |
+
+Os cinco elementos antigos ficam inativos; as medições feitas com eles não mudam. Na folha Excel, estes tipos só aparecem quando têm medições.
+
+**Por confirmar com a empresa (não alterado):**
+
+- **Yellow Box ÷ 2,67:** a malha oficial (0,15 m, quadrícula de 2,00 m) dá cerca de ÷ 6,9. O 2,67 é igual ao das raias de 0,50 m.
+- **Passadeiras, quadrados e cedência × 1:** certo para a área realmente pintada. Contornar a passadeira inteira no mapa conta também os intervalos (barras de 0,50 m afastadas 0,50 m: cerca do dobro).
 
 ## 4. Folhas, diários e duplicações
 

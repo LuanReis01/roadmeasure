@@ -181,6 +181,13 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 1. **SQL Editor** → novo separador → colar [`db/migrations/0018_bandas_a_dobrar.sql`](../db/migrations/0018_bandas_a_dobrar.sql) → **Run**. → "Success".
 2. Na aplicação, sincronizar. Em **Catálogo**, "Bandas cromáticas (contam a dobrar)" mostra o fator **2,000**.
 
+### 0.18 Aplicar a migração 0019 no Supabase (fatores por tipo de linha) — **por aplicar**
+Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0019_fatores_por_tipo.sql`](../db/migrations/0019_fatores_por_tipo.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0019%';` → **35** (menos, se algum fator já tiver sido mudado à mão).
+3. Na aplicação, sincronizar.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -354,6 +361,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V49** Folha da empresa (v0.38.0) | Depois da 0017 (0.16). 1) **Pinturas** → **Medições** → **Folha da empresa (Excel)**. 2) Abrir no Excel e comparar com a aplicação. 3) Medir 90 m² de raias, área envolvente 0,30, e exportar de novo. | 1) Descarrega um ficheiro .xlsx. 2) Mesmo desenho da folha da empresa e os mesmos totais Spray, Manual e Geral. 3) 20 m² de área pintada. |
 | **V50** Entrada automática na folha (v0.39.0; no telemóvel) | 1) **Medir** → **Linha** → **Eixo + guias**, escolher os dois tipos, marcar 2 pontos, **Concluir**. 2) **Medir** → **2 pontos** → **Guias**. 3) **Medir** → **Área**, escolher a marcação, contornar, **Concluir**. 4) **Pinturas** → **Medições**. | 1) a 3) Aparece "Já está na folha de medições", com a área. 4) Estão lá todas, com as guias × 2, sem ter adicionado nada à mão. |
 | **V51** Linha pela estrada (v0.39.1; no telemóvel) | 1) **Medir** → **Linha** → **Pela estrada**. 2) Tocar em 3 pontos de uma estrada nacional com curvas. 3) **Concluir**. 4) Repetir com um ponto numa rua municipal. | 2) O traçado segue as curvas. 3) O comprimento é o do traçado. 4) Esse troço fica reto e há aviso. |
+| **V52** Fatores por tipo (v0.39.2) | Depois da 0019 (0.18). 1) **Medir** → **Linhas longitudinais** → **LBM** → 0,12 m → 5/2 → **Eixo** → escrever 100 → **Continuar**. 2) **Medir** → **Inscrições** → Outras inscrições, por letra → 8. | 1) Fator 0,206 e 20,57 m². 2) 2,64 m². |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

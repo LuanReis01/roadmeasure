@@ -12,6 +12,8 @@ export interface ModelRow {
   unit: string;
   /** o modelo divide a quantidade (área envolvente) por este valor, em vez de multiplicar */
   div?: boolean;
+  /** só aparece na folha quando tem medições, para a folha não crescer */
+  onUse?: boolean;
 }
 
 export const MODEL_ROWS: ModelRow[] = [
@@ -82,7 +84,7 @@ export const MODEL_ROWS: ModelRow[] = [
   { row: 82, id: 'man-triangulo-322', c: 'H = 6.00m', f: '3.22', unit: 'un' },
   { row: 83, id: 'man-stop-160', b: 'Inscrições STOP', c: 'H = 1.60m', f: '1.32', unit: 'un' },
   { row: 84, id: 'man-bus', b: 'Inscrições BUS', c: 'H = 1.60m', f: '1.32*0.75', unit: 'un' },
-  { row: 85, id: 'man-inscricao-160', b: 'Outras Inscrições ', c: 'H = 1.60m', f: '1', unit: 'un' },
+  { row: 85, id: 'man-inscricao-160', b: 'Outras Inscrições ', c: 'H = 1.60m (por letra)', f: '0.33', unit: 'un' },
   { row: 86, id: '', b: 'Outras Inscrições ', c: 'H = 1.60m', f: '', unit: 'un' },
   { row: 87, id: 'man-deficiencia', b: 'Simbolo Pessoas Portadoras de Deficiencia', c: '', f: '0.32*1.2', unit: 'un' },
   { row: 88, id: 'man-simbolos', b: 'Simbolo Gravidas / Idosos / Crianças de Colo / Carros Elétricos', c: '', f: '1.12', unit: 'un' },
@@ -100,11 +102,40 @@ export const MODEL_ROWS: ModelRow[] = [
 
 /** Marcações do catálogo que o modelo não tinha: acrescentadas no fim de cada parte, com o mesmo desenho. */
 export const ADDED_ROWS: ModelRow[] = [
-  { row: 54, id: 'lbm', b: 'LBM', c: '0.10 / 0.12 / 0.15  mista', f: '0.15', unit: 'ml' },
-  { row: 54, id: 'lbtd', b: 'LBTd', c: '0.12 / 0.15  dupla, sentido reversível', f: '0.12', unit: 'ml' },
-  { row: 54, id: 'lbta', b: 'LBTa', c: '0.20 / 0.25 / 0.30', f: '0.15', unit: 'ml' },
-  { row: 54, id: 'bus', b: 'BUS', c: '0.20 / 0.25 / 0.30', f: '0.2', unit: 'ml' },
+  { row: 54, id: 'lbm', b: 'LBM', c: '0.10 / 0.12 / 0.15  mista', f: '0.15', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbtd', b: 'LBTd', c: '0.12 / 0.15  dupla, sentido reversível', f: '0.12', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbta', b: 'LBTa', c: '0.20 / 0.25 / 0.30', f: '0.15', unit: 'ml', onUse: true },
+  { row: 54, id: 'bus', b: 'BUS', c: '0.20 / 0.25 / 0.30', f: '0.2', unit: 'ml', onUse: true },
   { row: 83, id: 'man-cedencia', b: 'Cedência', c: 'Linha de cedência 0,50/0,50', f: '1', unit: 'm²' },
-  { row: 83, id: 'man-guia-m18', b: 'Linhas de guia', c: '0.10 a 0.15', f: '0.15', unit: 'ml' },
-  { row: 83, id: 'man-stop-400', b: 'Inscrições STOP', c: 'H = 4.00m', f: '3.22', unit: 'un' },
+  { row: 83, id: 'man-guia-m18', b: 'Linhas de guia', c: '0.10 a 0.15', f: '0.15', unit: 'ml', onUse: true },
+  { row: 83, id: 'man-stop-400', b: 'Inscrições STOP', c: 'H = 4.00m', f: '3.67', unit: 'un' },
+  // por largura e traço/espaço, com as fórmulas da folha (migração 0019); os cinco primeiros acima ficam só para medições antigas
+  { row: 54, id: 'lbt-050-50-50cm', b: 'LBT', c: '0.50  50/50', f: '0.5*50/100', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-010-2-5', b: 'LBM', c: '0.10  contínua + 2/5', f: '0.1+0.1*2/7', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-010-3-4', b: 'LBM', c: '0.10  contínua + 3/4', f: '0.1+0.1*3/7', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-010-2.5-1', b: 'LBM', c: '0.10  contínua + 2.5/1', f: '0.1+0.1*2.5/3.5', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-010-1-1', b: 'LBM', c: '0.10  contínua + 1/1', f: '0.1+0.1*1/2', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-012-4-10', b: 'LBM', c: '0.12  contínua + 4/10', f: '0.12+0.12*4/14', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-012-5-2', b: 'LBM', c: '0.12  contínua + 5/2', f: '0.12+0.12*5/7', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-012-1.5-2', b: 'LBM', c: '0.12  contínua + 1.5/2', f: '0.12+0.12*1.5/3.5', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-015-4-10', b: 'LBM', c: '0.15  contínua + 4/10', f: '0.15+0.15*4/14', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbm-015-10-4', b: 'LBM', c: '0.15  contínua + 10/4', f: '0.15+0.15*10/14', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbtd-010-2.5-1', b: 'LBTd', c: '0.10  2 x 2.5/1', f: '2*0.1*2.5/3.5', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbtd-012-5-2', b: 'LBTd', c: '0.12  2 x 5/2', f: '2*0.12*5/7', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbtd-015-5-2', b: 'LBTd', c: '0.15  2 x 5/2', f: '2*0.15*5/7', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbta-020-1.5-2', b: 'LBTa', c: '0.20  1.5/2', f: '0.2*1.5/3.5', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbta-025-1.5-2', b: 'LBTa', c: '0.25  1.5/2', f: '0.25*1.5/3.5', unit: 'ml', onUse: true },
+  { row: 54, id: 'lbta-030-3-4', b: 'LBTa', c: '0.30  3/4', f: '0.3*3/7', unit: 'ml', onUse: true },
+  { row: 54, id: 'bus-020', b: 'BUS', c: '0.20  contínua', f: '0.2', unit: 'ml', onUse: true },
+  { row: 54, id: 'bus-025', b: 'BUS', c: '0.25  contínua', f: '0.25', unit: 'ml', onUse: true },
+  { row: 54, id: 'bus-030', b: 'BUS', c: '0.30  contínua', f: '0.3', unit: 'ml', onUse: true },
+  { row: 54, id: 'bus-020-1.5-2', b: 'BUS', c: '0.20  1.5/2', f: '0.2*1.5/3.5', unit: 'ml', onUse: true },
+  { row: 54, id: 'bus-025-1.5-2', b: 'BUS', c: '0.25  1.5/2', f: '0.25*1.5/3.5', unit: 'ml', onUse: true },
+  { row: 54, id: 'bus-030-3-4', b: 'BUS', c: '0.30  3/4', f: '0.3*3/7', unit: 'ml', onUse: true },
+  { row: 83, id: 'man-guia-010', b: 'Linhas de guia', c: '0.10  contínua', f: '0.1', unit: 'ml', onUse: true },
+  { row: 83, id: 'man-guia-012', b: 'Linhas de guia', c: '0.12  contínua', f: '0.12', unit: 'ml', onUse: true },
+  { row: 83, id: 'man-guia-015', b: 'Linhas de guia', c: '0.15  contínua', f: '0.15', unit: 'ml', onUse: true },
+  { row: 83, id: 'man-guia-010-1.5-2', b: 'Linhas de guia', c: '0.10  1.5/2', f: '0.1*1.5/3.5', unit: 'ml', onUse: true },
+  { row: 83, id: 'man-guia-012-1.5-2', b: 'Linhas de guia', c: '0.12  1.5/2', f: '0.12*1.5/3.5', unit: 'ml', onUse: true },
+  { row: 83, id: 'man-guia-015-1.5-2', b: 'Linhas de guia', c: '0.15  1.5/2', f: '0.15*1.5/3.5', unit: 'ml', onUse: true },
 ];

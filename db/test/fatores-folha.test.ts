@@ -1,4 +1,4 @@
-/** Migrações 0017 e 0018 (fatores da folha de medições da empresa) sobre a 0015 e a 0016 reais, em PGlite. Dados FICTÍCIOS. */
+/** Migrações 0017, 0018 e 0019 (fatores da folha de medições da empresa) sobre a 0015 e a 0016 reais, em PGlite. Dados FICTÍCIOS. */
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CATALOG_SEED } from '../../apps/web/src/features/producao/catalogSeed';
@@ -33,7 +33,7 @@ beforeAll(async () => {
 
 describe('0017: fatores da folha de medições', () => {
   it('o catálogo calcula o mesmo que a folha, linha a linha', () => {
-    for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => x.id && x.id !== 'lbt-010-2-5' && x.id !== 'man-bandas')) {
+    for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => x.id && !['lbt-010-2-5', 'man-bandas', 'man-inscricao-160', 'man-stop-400'].includes(x.id) && before.some((b) => b.id === x.id))) {
       const f = factorValue(r.f)!;
       expect(now(r.id).factor, r.id).toBeCloseTo(r.div ? 1 / f : f, 9);
     }
@@ -70,5 +70,53 @@ describe('0018: bandas cromáticas a dobrar', () => {
     expect(b).toMatchObject({ factor: 2, version: now('man-bandas').version + 1, name: 'Bandas cromáticas (contam a dobrar)', code: 'M20', unit: 'm²' });
     expect(lineArea(newLine(b, { qty: 10, by: 'X' }))).toBe(20);
     expect(last.filter((c) => c.version !== now(c.id).version)).toHaveLength(1);
+  });
+});
+
+describe('0019: tipos que a folha não tem', () => {
+  const OLD = ['bus', 'lbm', 'lbta', 'lbtd', 'man-guia-m18'];
+  let prev: CatalogItem[] = [];
+  let last: CatalogItem[] = [];
+  const at = (id: string) => last.find((c) => c.id === id)!;
+  beforeAll(async () => {
+    prev = await pull();
+    await applyMigration(db, '0019_fatores_por_tipo.sql');
+    last = await pull();
+  });
+
+  it('todo o catálogo calcula o mesmo que a folha', () => {
+    const rows = [...MODEL_ROWS, ...ADDED_ROWS].filter((r) => r.id);
+    expect(last.map((c) => c.id).sort()).toEqual(rows.map((r) => r.id).sort());
+    for (const r of rows.filter((x) => x.id !== 'lbt-010-2-5')) {
+      const f = factorValue(r.f)!;
+      expect(at(r.id).factor, r.id).toBeCloseTo(r.div ? 1 / f : f, 9);
+      expect(at(r.id).unit, r.id).toBe(r.unit);
+    }
+  });
+
+  it('cada fator novo é largura × traço ÷ (traço + espaço), mais a linha contínua na mista e a dobrar na dupla', () => {
+    const novos = last.filter((c) => !prev.some((p) => p.id === c.id));
+    expect(novos).toHaveLength(28);
+    for (const c of novos) {
+      const [t, e] = c.ratio ? c.ratio.replace(' cm', '').split('/').map((v) => Number(v.replace(',', '.'))) : [1, 0];
+      const dash = (c.width! * t) / (t + e);
+      expect(c.factor, c.id).toBeCloseTo(c.group === 'LBM' ? c.width! + dash : c.group === 'LBTd' ? 2 * dash : dash, 9);
+      expect(c, c.id).toMatchObject({ active: true, version: 1, unit: 'ml' });
+      expect(c.name).toContain(c.width!.toFixed(2).replace('.', ','));
+    }
+  });
+
+  it('inscrições por letra, STOP de 4,00 m e os elementos antigos inativos', () => {
+    expect(lineArea(newLine(at('man-inscricao-160'), { qty: 4, by: 'X' }))).toBeCloseTo(at('man-stop-160').factor!, 9);
+    expect(lineArea(newLine(at('man-inscricao-160'), { qty: 3, by: 'X' }))).toBeCloseTo(at('man-bus').factor!, 9);
+    expect(at('man-stop-400').factor).toBe(3.67);
+    expect(last.filter((c) => !c.active).map((c) => c.id).sort()).toEqual(OLD);
+    const changed = last.filter((c) => prev.some((p) => p.id === c.id && p.version !== c.version)).map((c) => c.id).sort();
+    expect(changed).toEqual([...OLD, 'man-inscricao-160', 'man-stop-400'].sort());
+  });
+
+  it('repetir não faz nada', async () => {
+    await applyMigration(db, '0019_fatores_por_tipo.sql');
+    expect((await pull()).map((c) => [c.id, c.version])).toEqual(last.map((c) => [c.id, c.version]));
   });
 });

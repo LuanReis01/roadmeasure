@@ -28,9 +28,10 @@ const GRID = grid as unknown as Record<string, number[]>;
 const FIRST_DAY = 8; // coluna I
 const MIN_DAYS = 12;
 const round = (v: number) => Math.round(v * 1e6) / 1e6;
-/** Valor de "0.1*2.5/3.5" (só números, × e ÷, da esquerda para a direita). */
-export const factorValue = (f: string) =>
-  f ? f.split(/(?=[*/])/).reduce((a, p) => (p[0] === '*' ? a * Number(p.slice(1)) : p[0] === '/' ? a / Number(p.slice(1)) : Number(p)), 0) : null;
+/** Valor de "0.1+0.1*2.5/3.5" (só números, +, × e ÷). */
+export const factorValue = (f: string): number | null => (f ? f.split('+').reduce((s, p) => s + product(p), 0) : null);
+const product = (f: string) =>
+  f.split(/(?=[*/])/).reduce((a, p) => (p[0] === '*' ? a * Number(p.slice(1)) : p[0] === '/' ? a / Number(p.slice(1)) : Number(p)), 0);
 
 const MODEL_ID = new Map([...MODEL_ROWS, ...ADDED_ROWS].filter((r) => r.id).map((r) => [r.id, r]));
 
@@ -77,9 +78,16 @@ function sectionRows(type: 'spray' | 'manual', lines: ProdLine[]): OutRow[] {
   };
   const out = known.flatMap((m) => {
     const ls = of.get(m);
+    if (!ls && m.onUse) return [];
     // o modelo deixa em branco o fator das inscrições que se escrevem à mão
     return ls ? split(m, ls) : [{ m, factor: factorValue(m.f), formula: m.f, div: m.div, lines: [] }];
   });
+  // o nome do bloco aparece só na primeira das suas linhas presentes
+  let block: string | undefined;
+  for (const r of out) {
+    if (r.m.onUse && r.m.b === block) r.m = { ...r.m, b: undefined };
+    block = r.m.b ?? block;
+  }
   for (const ls of extra.values()) {
     const l = ls[0];
     const guias = l.position === 'guias' && !fixedPosition(l);

@@ -375,3 +375,5 @@ v0.38.1: bandas cromáticas a dobrar. 0017 e 0018 aplicadas pelo utilizador (202
 v0.39.0: Linha, 2 pontos e Área entram sozinhas na folha de medições. Feito; falta a V50 no telemóvel.
 
 v0.39.1: a ferramenta Linha também segue a estrada. Feito; falta a V51 no telemóvel.
+
+v0.39.2: fatores por largura e traço/espaço nos tipos que a folha da empresa não tem. Falta o utilizador aplicar a 0019 e fazer a V52.

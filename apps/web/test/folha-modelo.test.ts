@@ -40,12 +40,16 @@ const dash = el('lbt-010-2.5-1', { version: 2, factor: 0.0714285714 });
 describe('folha no modelo da empresa', () => {
   it('cada elemento do catálogo tem uma linha, e uma só', () => {
     const ids = [...MODEL_ROWS, ...ADDED_ROWS].map((r) => r.id).filter(Boolean);
-    expect(ids.slice().sort()).toEqual(CATALOG_SEED.map((c) => c.id).sort());
-    for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => x.id)) {
+    expect(new Set(ids).size).toBe(ids.length);
+    const seed = new Set(CATALOG_SEED.map((c) => c.id));
+    expect(ids.filter((i) => seed.has(i)).sort()).toEqual([...seed].sort());
+    // os que a migração 0019 acrescenta são comparados com a base em db/test/fatores-folha.test.ts
+    expect(ids.filter((i) => !seed.has(i))).toHaveLength(28);
+    for (const r of [...MODEL_ROWS, ...ADDED_ROWS].filter((x) => seed.has(x.id))) {
       const c = el(r.id);
       expect(c.unit, r.id).toBe(r.unit);
-      // a carga inicial tem 1; passa a 2 com a migração 0018
-      if (r.id === 'man-bandas') continue;
+      // a carga inicial tem outro fator; mudam com as migrações 0018 e 0019
+      if (['man-bandas', 'man-inscricao-160', 'man-stop-400'].includes(r.id)) continue;
       expect(Math.abs(factorValue(r.f)! - c.factor!), r.id).toBeLessThan(0.0006);
     }
   });
@@ -97,6 +101,18 @@ describe('folha no modelo da empresa', () => {
     };
     expect(area(2)).toEqual([2, 20, 20]);
     expect(area(1)).toEqual([1, 10, 10]);
+  });
+
+  it('tipos por largura: só aparecem quando usados, com a fórmula e o nome do bloco uma vez', () => {
+    const novo = (id: string, factor: number) => el('lbm', { id, factor, group: 'LBM', name: id });
+    const none = cells(make([row(line(el('lbc-010'), 1))]));
+    expect(none.at('LBM', '0.12  contínua + 5/2')).toBe(0);
+    const ls = [line(novo('lbm-012-5-2', 0.2057142857), 100, 'eixo'), line(novo('lbm-015-4-10', 0.1928571429), 100, 'eixo')];
+    const a = cells(make(ls.map((l) => row(l))));
+    const r = a.at('LBM', '0.12  contínua + 5/2');
+    expect([a.out.get(`B${r}`)!.v, a.out.get(`D${r}`)!.f, a.out.has(`B${r + 1}`), a.at('LBM', '0.15  contínua + 4/10')]).toEqual(['LBM', '0.12+0.12*5/7', false, r + 1]);
+    expect(a.n(`G${r}`)).toBeCloseTo(20.571429, 5);
+    expect(a.n('D9')).toBeCloseTo(totals(ls).total, 5);
   });
 
   it('o ficheiro não leva nomes de pessoas do modelo', () => {
