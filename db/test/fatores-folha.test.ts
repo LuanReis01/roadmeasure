@@ -85,7 +85,7 @@ describe('0019: tipos que a folha não tem', () => {
   });
 
   it('todo o catálogo calcula o mesmo que a folha', () => {
-    const rows = [...MODEL_ROWS, ...ADDED_ROWS].filter((r) => r.id && r.id !== 'man-passadeiras-env');
+    const rows = [...MODEL_ROWS, ...ADDED_ROWS].filter((r) => r.id && r.id !== 'man-passadeiras-barra');
     expect(last.map((c) => c.id).sort()).toEqual(rows.map((r) => r.id).sort());
     for (const r of rows.filter((x) => x.id !== 'lbt-010-2-5')) {
       const f = factorValue(r.f)!;
@@ -121,21 +121,21 @@ describe('0019: tipos que a folha não tem', () => {
   });
 });
 
-describe('0020: passadeira pela área envolvente', () => {
+describe('0020: passadeira contada por barras', () => {
   it('acrescenta a nova, esclarece a outra e não mexe em mais nada; repetir não faz nada', async () => {
     const prev = await pull();
-    await applyMigration(db, '0020_passadeira_envolvente.sql');
+    await applyMigration(db, '0020_passadeira_barras.sql');
     const last = await pull();
-    const env = last.find((c) => c.id === 'man-passadeiras-env')!;
-    expect(env).toMatchObject({ version: 1, factor: 0.5, unit: 'm²', type: 'manual', group: 'Passadeiras', code: 'M11', active: true });
-    expect(lineArea(newLine(env, { qty: 26, by: 'X' }))).toBe(13);
-    const row = MODEL_ROWS.find((r) => r.id === env.id)!;
-    expect([row.div, 1 / factorValue(row.f)!]).toEqual([true, env.factor]);
+    const barra = last.find((c) => c.id === 'man-passadeiras-barra')!;
+    expect(barra).toMatchObject({ version: 1, factor: 1.5, unit: 'un', type: 'manual', group: 'Passadeiras', code: 'M11', active: true });
+    expect(lineArea(newLine(barra, { qty: 7, by: 'X' }))).toBe(10.5);
+    const row = MODEL_ROWS.find((r) => r.id === barra.id)!;
+    expect([row.div, row.unit, factorValue(row.f)]).toEqual([undefined, 'un', barra.factor]);
     const real = last.find((c) => c.id === 'man-passadeiras')!;
     const old = prev.find((c) => c.id === 'man-passadeiras')!;
     expect(real).toMatchObject({ factor: 1, version: old.version + 1, name: 'Passadeiras (passagem para peões) — Área realmente pintada' });
-    expect(last.filter((c) => c.version !== prev.find((p) => p.id === c.id)?.version).map((c) => c.id).sort()).toEqual(['man-passadeiras', 'man-passadeiras-env']);
-    await applyMigration(db, '0020_passadeira_envolvente.sql');
+    expect(last.filter((c) => c.version !== prev.find((p) => p.id === c.id)?.version).map((c) => c.id).sort()).toEqual(['man-passadeiras', 'man-passadeiras-barra']);
+    await applyMigration(db, '0020_passadeira_barras.sql');
     expect((await pull()).map((c) => [c.id, c.version])).toEqual(last.map((c) => [c.id, c.version]));
   });
 });

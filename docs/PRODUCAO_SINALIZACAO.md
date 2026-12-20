@@ -136,14 +136,14 @@ Os cinco elementos antigos ficam inativos; as medições feitas com eles não mu
 - **Yellow Box ÷ 2,67:** a malha oficial (0,15 m, quadrícula de 2,00 m) dá cerca de ÷ 6,9. O 2,67 é igual ao das raias de 0,50 m.
 - **Quadrados e cedência × 1:** certo para a área realmente pintada. Contornar a marca inteira no mapa conta também os intervalos.
 
-### Passadeiras: duas formas de medir (v0.39.3, migração 0020)
+### Passadeiras: contar as barras (v0.39.4, migração 0020)
 
 Decisão do utilizador (2026-12-20):
 
-- **Área envolvente:** contorna-se a passadeira inteira e a área é dividida por 2 (barras de 0,50 m afastadas 0,50 m).
-- **Área realmente pintada:** soma só das barras, × 1, como na folha da empresa.
+- **Por barras:** cada barra tem 0,50 × 3,00 m = 1,50 m². A área é o número de barras × 1,50. As barras marcam-se no mapa, uma a uma, ou escreve-se a quantidade.
+- **Área realmente pintada:** × 1, como na folha da empresa, para barras com outras medidas.
 
-O ÷ 2 é a relação barra/intervalo. Contornando da primeira à última barra há um intervalo a menos do que barras, por isso dá um pouco menos do que a soma das barras: com 7 barras, 3,25 m em vez de 3,50 m de barras (7%). Na folha Excel fica na linha a seguir a "Passadeiras" e só aparece quando tem medições.
+Não há opção de área envolvente: o resultado mudava conforme a passadeira começa e acaba numa barra ou num intervalo. Na folha Excel fica na linha a seguir a "Passadeiras" e só aparece quando tem medições.
 
 ## 4. Folhas, diários e duplicações
 

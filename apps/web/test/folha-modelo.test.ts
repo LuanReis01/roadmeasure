@@ -115,14 +115,14 @@ describe('folha no modelo da empresa', () => {
     expect(a.n('D9')).toBeCloseTo(totals(ls).total, 5);
   });
 
-  it('passadeira pela área envolvente: ÷ 2, ao lado da realmente pintada', () => {
-    const env = el('man-passadeiras', { id: 'man-passadeiras-env', factor: 0.5, name: 'Passadeiras — Área envolvente' });
-    const ls = [line(el('man-passadeiras'), 10), line(env, 26)];
+  it('passadeira por barras: 1,50 m² cada, ao lado da área realmente pintada', () => {
+    const barra = el('man-passadeiras', { id: 'man-passadeiras-barra', factor: 1.5, unit: 'un', name: 'Passadeira por barras' });
+    const ls = [line(el('man-passadeiras'), 10), line(barra, 7)];
     const a = cells(make(ls.map((l) => row(l))));
     const r = a.at('Barras Transversais', 'Passadeiras');
-    expect([a.at('Barras Transversais', 'Passadeiras - Área Envolvente'), a.n(`G${r}`), a.n(`D${r + 1}`), a.n(`G${r + 1}`), a.out.get(`G${r + 1}`)!.f]).toEqual([r + 1, 10, 2, 13, `E${r + 1}/D${r + 1}`]);
+    expect([a.at('Barras Transversais', 'Passadeiras - barras 0.50 x 3.00m'), a.n(`G${r}`), a.out.get(`D${r + 1}`)!.f, a.n(`E${r + 1}`), a.n(`G${r + 1}`)]).toEqual([r + 1, 10, '0.5*3', 7, 10.5]);
     expect(a.n('D8')).toBe(totals(ls).manual);
-    expect(cells(make([row(ls[0])])).at(null, 'Passadeiras - Área Envolvente')).toBe(0);
+    expect(cells(make([row(ls[0])])).at(null, 'Passadeiras - barras 0.50 x 3.00m')).toBe(0);
   });
 
   it('o ficheiro não leva nomes de pessoas do modelo', () => {

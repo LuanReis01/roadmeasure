@@ -73,7 +73,7 @@ export const MODEL_ROWS: ModelRow[] = [
   { row: 71, id: 'man-stop-barra', c: 'Barras Paragem - 0.60', f: '1', unit: 'm²' },
   { row: 72, id: 'man-passadeiras', c: 'Passadeiras', f: '1', unit: 'm²' },
   // não vem do modelo (migração 0020); fica junto da outra passadeira
-  { row: 72, id: 'man-passadeiras-env', c: 'Passadeiras - Área Envolvente', f: '2', unit: 'm²', div: true, onUse: true },
+  { row: 72, id: 'man-passadeiras-barra', c: 'Passadeiras - barras 0.50 x 3.00m', f: '0.5*3', unit: 'un', onUse: true },
   { row: 73, id: 'man-ciclistas', c: 'Sequência de Quadrados', f: '1', unit: 'm²' },
   { row: 74, id: 'man-bandas', c: 'Bandas Cromáticas', f: '2', unit: 'm²' },
   { row: 75, id: 'man-outras-inscricoes', c: 'Outras Inscrições', f: '1', unit: 'm²' },

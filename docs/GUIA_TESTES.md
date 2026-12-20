@@ -188,11 +188,11 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 2. Verificar: `select count(*) from rm.paint_catalog_versions where reason like '%0019%';` → **35** (menos, se algum fator já tiver sido mudado à mão).
 3. Na aplicação, sincronizar.
 
-### 0.19 Aplicar a migração 0020 no Supabase (passadeira pela área envolvente) — **por aplicar**
+### 0.19 Aplicar a migração 0020 no Supabase (passadeira por barras) — **por aplicar**
 Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 
-1. **SQL Editor** → novo separador → colar [`db/migrations/0020_passadeira_envolvente.sql`](../db/migrations/0020_passadeira_envolvente.sql) → **Run**. → "Success".
-2. Na aplicação, sincronizar. Em **Catálogo** há duas passadeiras: "Área envolvente" (fator 0,500) e "Área realmente pintada" (1,000).
+1. **SQL Editor** → novo separador → colar [`db/migrations/0020_passadeira_barras.sql`](../db/migrations/0020_passadeira_barras.sql) → **Run**. → "Success".
+2. Na aplicação, sincronizar. Em **Catálogo** há "Passadeira por barras de 0,50 × 3,00 m" (fator 1,500).
 
 ---
 
@@ -368,7 +368,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V50** Entrada automática na folha (v0.39.0; no telemóvel) | 1) **Medir** → **Linha** → **Eixo + guias**, escolher os dois tipos, marcar 2 pontos, **Concluir**. 2) **Medir** → **2 pontos** → **Guias**. 3) **Medir** → **Área**, escolher a marcação, contornar, **Concluir**. 4) **Pinturas** → **Medições**. | 1) a 3) Aparece "Já está na folha de medições", com a área. 4) Estão lá todas, com as guias × 2, sem ter adicionado nada à mão. |
 | **V51** Linha pela estrada (v0.39.1; no telemóvel) | 1) **Medir** → **Linha** → **Pela estrada**. 2) Tocar em 3 pontos de uma estrada nacional com curvas. 3) **Concluir**. 4) Repetir com um ponto numa rua municipal. | 2) O traçado segue as curvas. 3) O comprimento é o do traçado. 4) Esse troço fica reto e há aviso. |
 | **V52** Fatores por tipo (v0.39.2) | Depois da 0019 (0.18). 1) **Medir** → **Linhas longitudinais** → **LBM** → 0,12 m → 5/2 → **Eixo** → escrever 100 → **Continuar**. 2) **Medir** → **Inscrições** → Outras inscrições, por letra → 8. | 1) Fator 0,206 e 20,57 m². 2) 2,64 m². |
-| **V53** Passadeira contornada (v0.39.3; no telemóvel) | Depois da 0020 (0.19). 1) **Medir** → **Área** → **Passadeiras — Área envolvente**. 2) Contornar uma passadeira inteira → **Concluir**. 3) **Pinturas** → **Medições**. | 2) Entra na folha com metade da área contornada. 3) Está lá uma só vez. |
+| **V53** Passadeira por barras (v0.39.4; no telemóvel) | Depois da 0020 (0.19). 1) **Medir** → **Marcas transversais** → **Passadeira por barras**. 2) Escrever 7 → **Continuar**. 3) Repetir com **Marcar no mapa, um a um**: tocar em cada barra → **Concluir**. 4) **Pinturas** → **Medições**. | 2) 10,5 m². 3) Número de barras × 1,50 m². 4) Estão lá as duas, uma vez cada. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 
