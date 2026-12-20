@@ -376,6 +376,6 @@ v0.39.0: Linha, 2 pontos e Área entram sozinhas na folha de medições. Feito; 
 
 v0.39.1: a ferramenta Linha também segue a estrada. Feito; falta a V51 no telemóvel.
 
-v0.39.2: fatores por largura e traço/espaço nos tipos que a folha da empresa não tem. Falta o utilizador aplicar a 0019 e fazer a V52.
+v0.39.2: fatores por largura e traço/espaço nos tipos que a folha da empresa não tem. 0019 aplicada pelo utilizador (2026-12-20). Falta a V52.
 
 v0.40.0: passadeiras e barras de paragem por quantidade × comprimento × 0,50 m, sem migração (substitui as opções das v0.39.3 e v0.39.4; a 0020 deixou de ser precisa). Falta a V53 no telemóvel.
