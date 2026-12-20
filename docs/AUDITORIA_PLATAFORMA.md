@@ -1323,3 +1323,11 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Problemas encontrados.** Cinco tipos juntavam várias larguras num só fator; as outras inscrições contavam 1 m² por inscrição; o STOP de 4,00 m tinha o valor do triângulo de 6,00 m. Corrigidos na migração 0019 (aplicada pelo utilizador em 2026-12-20).
 - **Por confirmar com a empresa.** Yellow Box ÷ 2,67.
 - **Passadeiras contornadas no mapa.** Contavam também os intervalos. Resolvido na v0.40.0: medem-se por quantidade × comprimento × 0,50 m, sem contornar.
+
+### 5.57 Registo — Fotografia aérea sem linhas por cima (2026-12-20, v0.40.1)
+
+- **Pedido.** O utilizador mostrou, no telemóvel, as camadas sobrepostas ao ortofotomapa e pediu só a imagem mais atual.
+- **Causa.** No modo Híbrido desenhavam-se sobre a fotografia as ruas do OpenStreetMap (faixa larga) e a rede nacional da IP. São de fontes diferentes, não coincidem com o alcatrão e tapavam a pintura. A mesma estrada levava duas etiquetas.
+- **Mudança.** Sobre a fotografia ficam só os nomes, agora brancos com contorno. As linhas da rede nacional servem para orientação até ao zoom 15 e saem até ao 16. A estrada escolhida fica marcada ao de leve. O modo Mapa não mudou. Código em `map/overPhoto.ts`.
+- **Imagens.** Ficou só a DGT 2025. Quem tinha 2021 ou 2023 guardada passa para 2025. As áreas sem rede dessas imagens continuam na lista, com aviso, para se poderem apagar. Rotundas medidas em 2021 mantêm essa indicação.
+- **Verificação.** Testes automáticos e o serviço real em 375×812 e 768×1024 (IC2 com ER1-7 e Cernache). Por fazer: V54 em aparelho real.

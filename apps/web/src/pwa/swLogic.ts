@@ -19,7 +19,7 @@
 export type Route = 'app' | 'data' | 'tiles-mapa' | 'tiles-imagem' | 'network';
 
 export const MAP_HOSTS = ['tiles.openfreemap.org'];
-export const IMAGERY_HOSTS = ['cartografia.dgterritorio.gov.pt', 'ortos.dgterritorio.gov.pt'];
+export const IMAGERY_HOSTS = ['cartografia.dgterritorio.gov.pt'];
 
 /** Mosaico do mapa: versão publicada e posição z/x/y. Null para o índice, estilo, letras e símbolos. */
 export function mapTile(url: string): { version: string; key: string } | null {

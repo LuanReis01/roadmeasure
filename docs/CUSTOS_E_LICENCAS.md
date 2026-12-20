@@ -52,8 +52,8 @@ Data: 2026-12-12. Limites dos planos gratuitos: ver [PLANO_CLOUD_GRATUITA.md](PL
 |---|---|
 | RRN (IP) | Atribuição “Infraestruturas de Portugal, S.A.” (CC-BY 4.0) |
 | OpenStreetMap (via OpenFreeMap/Nominatim) | Atribuição “© colaboradores do OpenStreetMap”; se for distribuída uma base derivada de dados OSM, aplica-se a ODbL (partilha nos mesmos termos) |
-| DGT — Ortos2021 | Atribuição DGT; o serviço não declara restrições. Licença formal **a confirmar com a DGT** antes de uso comercial (é a imagem usada para medir rotundas) |
-| DGT — OrtoSat2023 | Licença Airbus/DGT: só entidades públicas, **sem ganho direto ou indireto** (art. 1.2 a). Só consulta; não usar para medir em trabalho comercial |
+| DGT — Ortos2021 (retirada na v0.40.1) | Atribuição DGT; o serviço não declara restrições. Licença formal **a confirmar com a DGT** antes de uso comercial |
+| DGT — OrtoSat2023 (retirada na v0.40.1) | Licença Airbus/DGT: só entidades públicas, **sem ganho direto ou indireto** (art. 1.2 a). Só consulta; não usar para medir em trabalho comercial |
 | PK observados | Dados da equipa; consultados no IPKm pelo utilizador — **não** são PK oficiais |
 
 ## 4. Comercialização futura (não agora)

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Map as MlMap } from 'maplibre-gl';
-import type { BaseMode, ImageryId } from '../map/basemaps';
+import { IMAGERY, MEASURE_IMAGERY, type BaseMode, type ImageryId } from '../map/basemaps';
 
 /** Ponto escolhido no mapa para identificação de estrada/PK. */
 export interface Picked {
@@ -25,13 +25,12 @@ interface Prefs {
   imagery: ImageryId;
   showRrn: boolean;
 }
-/** Muda quando há uma imagem mais recente: quem tinha outra guardada passa uma vez para a nova e pode voltar a escolher. */
-const IMAGERY_EDITION = 2025;
 
+/** Quem tinha guardada uma imagem que já não existe passa para a atual. */
 function loadPrefs(): Partial<Prefs> {
   try {
-    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs> & { edition?: number };
-    return p.edition === IMAGERY_EDITION ? p : { ...p, imagery: undefined };
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
+    return IMAGERY.some((i) => i.id === p.imagery) ? p : { ...p, imagery: undefined };
   } catch {
     return {};
   }
@@ -65,7 +64,7 @@ const prefs = loadPrefs();
 
 function persist(p: Prefs) {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ ...p, edition: IMAGERY_EDITION }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
   } catch {
     /* armazenamento indisponível: preferências não persistem, sem impacto funcional */
   }
@@ -78,7 +77,7 @@ export const useMapStore = create<MapState>((set, get) => {
   };
   return {
     baseMode: prefs.baseMode ?? 'hybrid',
-    imagery: prefs.imagery ?? 'dgt-ortos2025',
+    imagery: prefs.imagery ?? MEASURE_IMAGERY,
     showRrn: prefs.showRrn ?? true,
     map: null,
     styleReady: false,

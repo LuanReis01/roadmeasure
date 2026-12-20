@@ -7,10 +7,12 @@ import type { RasterSourceSpecification } from 'maplibre-gl';
 
 export const OPENFREEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
-export type ImageryId = 'dgt-ortos2025' | 'dgt-ortosat2023' | 'dgt-ortos2021';
+export type ImageryId = 'dgt-ortos2025';
+/** Imagens que a aplicação já não mostra (decisão do utilizador, 2026-12-20: só a mais atual). */
+export type RetiredImageryId = 'dgt-ortos2021' | 'dgt-ortosat2023';
 
 /**
- * Zoom em que entram os Ortos2021 e Ortos2025. Até 12 o serviço responde em branco (limite de 1:50 000);
+ * Zoom em que entram os Ortos2025. Até 12 o serviço responde em branco (limite de 1:50 000);
  * no 13 demora 4 a 10 s por mosaico, no 14 cerca de 1 a 2 s (medido a 18/12/2026).
  */
 export const ORTHO_TILE_MIN_ZOOM = 14;
@@ -26,11 +28,7 @@ export interface ImageryDef {
   minZoom: number;
   /** Resolução no terreno (m por píxel da imagem). */
   gsd: number;
-  /**
-   * Pode ser usada para medir em trabalho comercial (ferramentas Rotunda / Meia rotunda).
-   * OrtoSat2023: licença Airbus/DGT limitada a entidades públicas, sem ganho direto ou indireto
-   * (art. 1.2 a) — fica só como imagem de consulta.
-   */
+  /** Pode ser usada para medir em trabalho comercial (ferramentas Rotunda / Meia rotunda). */
   measurable: boolean;
   /** Condições de utilização (resumo, ver docs/INTEGRACOES.md). */
   terms: string;
@@ -67,37 +65,16 @@ export const IMAGERY: ImageryDef[] = [
       'Fonte: <a href="https://www.dgterritorio.gov.pt/" target="_blank" rel="noopener">Direção-Geral do Território (DGT)</a>, ortofotos 2025, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>',
     ),
   },
-  {
-    id: 'dgt-ortos2021',
-    label: 'Ortofotomapa DGT 2021',
-    description: 'Ortofotos oficiais de 2021, 25 cm. Para comparar com 2025; a DGT tem falhas a sul de Santarém.',
-    year: 2021,
-    gsd: 0.25,
-    minZoom: ORTHO_TILE_MIN_ZOOM,
-    measurable: true,
-    terms: 'DGT, serviço WMS aberto: sem restrições de acesso nem taxas declaradas; atribuição © DGT.',
-    source: dgtWms(
-      'https://cartografia.dgterritorio.gov.pt/wms/ortos2021',
-      'Ortos2021-RGB',
-      '<a href="https://www.dgterritorio.gov.pt/" target="_blank" rel="noopener">© DGT — Ortos2021</a>',
-    ),
-  },
-  {
-    id: 'dgt-ortosat2023',
-    label: 'Satélite DGT 2023',
-    description: 'Imagem de satélite de muito alta resolução, cor verdadeira (Continente). Só consulta: a licença não permite uso comercial.',
-    year: 2023,
-    gsd: 0.3,
-    minZoom: 9,
-    measurable: false,
-    terms: 'Licença Airbus DS / DGT: uso por entidades públicas, sem ganho direto ou indireto (art. 1.2 a).',
-    source: dgtWms(
-      'https://ortos.dgterritorio.gov.pt/wms/ortosat2023',
-      'ortoSat2023-CorVerdadeira',
-      '<a href="https://www.dgterritorio.gov.pt/" target="_blank" rel="noopener">© DGT — OrtoSat2023</a>',
-    ),
-  },
 ];
+
+/**
+ * Endereços das imagens retiradas: só para reconhecer e apagar as áreas sem rede que foram guardadas com
+ * elas (features/offline/areas.ts). Não entram no mapa.
+ */
+export const RETIRED_IMAGERY: Record<RetiredImageryId, { label: string; tiles: string }> = {
+  'dgt-ortos2021': { label: 'Ortofotomapa DGT 2021', tiles: dgtWms('https://cartografia.dgterritorio.gov.pt/wms/ortos2021', 'Ortos2021-RGB', '').tiles![0] },
+  'dgt-ortosat2023': { label: 'Satélite DGT 2023', tiles: dgtWms('https://ortos.dgterritorio.gov.pt/wms/ortosat2023', 'ortoSat2023-CorVerdadeira', '').tiles![0] },
+};
 
 /** Imagem usada para medir rotundas: a cobertura aérea mais recente com licença compatível. */
 export const MEASURE_IMAGERY: ImageryId = 'dgt-ortos2025';
@@ -112,14 +89,8 @@ export const BASE_MODES: { id: BaseMode; label: string }[] = [
 
 /**
  * Camadas do estilo OpenFreeMap "liberty" que se mantêm visíveis sobre a imagem no modo híbrido:
- * estradas (linhas), nomes/escudos de estradas e localidades.
+ * só nomes e placas. As linhas das estradas tapavam a pintura (ver overPhoto.ts).
  */
 export function isHybridOverlayLayer(id: string, type: string): boolean {
-  if (type === 'symbol') {
-    return /^(highway-|road_shield|label_|airport|water_name)/.test(id);
-  }
-  if (type === 'line') {
-    return /^(road_|bridge_|tunnel_)(motorway|trunk|primary|secondary|link)/.test(id) && !id.includes('casing');
-  }
-  return false;
+  return type === 'symbol' && /^(highway-|road_shield|label_|airport|water_name)/.test(id);
 }

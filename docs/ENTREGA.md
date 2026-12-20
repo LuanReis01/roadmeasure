@@ -10,7 +10,7 @@
 
 | Área | Funcionalidades |
 |---|---|
-| **Mapa** | Ortofotos DGT 2021 (25 cm) e satélite DGT 2023; mapa vetorial; Rede Rodoviária Nacional da IP; pesquisa de estrada, PK, localidade ou coordenadas; barra flutuante à direita (Medir, GPS, PK, zoom, norte). |
+| **Mapa** | Ortofotos DGT 2025 (25 cm); mapa vetorial; Rede Rodoviária Nacional da IP; pesquisa de estrada, PK, localidade ou coordenadas; barra flutuante à direita (Medir, GPS, PK, zoom, norte). |
 | **Medições** | Linha, **2 pontos pela estrada** (segue curvas e rotundas; em linha reta se não houver caminho, com aviso), área, contagem de pontos; desfazer, refazer e apagar; encaixe no eixo; largura e multiplicador; medição entre PK. Cálculo geodésico (WGS84). |
 | **Percurso GPS** | A pé e de carro; pausa e retoma; filtros de precisão, saltos e duplicados; revisão e recuperação de percursos interrompidos. |
 | **PK** | Referências registadas no terreno (botão **PK**, posição GPS); PK **calculado** a cada 100 m entre referências, **nunca extrapolado**; marcos do **OpenStreetMap** como fonte **não oficial** (≈ 1 665 km, sobretudo autoestradas). **Basta registar um PK** para a ferramenta recalcular os troços à volta. Importação de dados autorizados (CSV, GeoJSON, KML, Shapefile) como "Oficial" ou "Não oficial". |

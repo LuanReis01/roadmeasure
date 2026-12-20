@@ -8,7 +8,7 @@ import { formatPk, parsePkValue, type LonLat } from '@roadmeasure/geo';
 import { IMAGERY } from '../../map/basemaps';
 import { useMapStore } from '../../store/mapStore';
 import { usePkStore } from '../pk/pkStore';
-import { OFFLINE_LIMITS, avgTileBytes, isStale, totalBytes, useOfflineAreas, type OfflineArea } from './areas';
+import { OFFLINE_LIMITS, avgTileBytes, isStale, retiredImagery, totalBytes, useOfflineAreas, type OfflineArea } from './areas';
 import { checkArea, type AreaGeometry, type BBox } from './tiles';
 import { loadSurveyGeometry, type SurveyGeom } from './surveyArea';
 import { activeProjectId, listProjects } from '../measure/projects';
@@ -145,9 +145,10 @@ export default function OfflineAreasPanel() {
                     <span className={a.status === 'completa' ? 'text-emerald-400' : 'text-amber-300'}>{statusText(a)}</span>
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    {IMAGERY.find((d) => d.id === a.imagery)?.label} · {a.tiles} mosaicos · {mb(a.bytes)} · {new Date(a.updatedAt).toLocaleDateString('pt-PT')}
+                    {(IMAGERY.find((d) => d.id === a.imagery) ?? retiredImagery(a))?.label} · {a.tiles} mosaicos · {mb(a.bytes)} · {new Date(a.updatedAt).toLocaleDateString('pt-PT')}
                     {a.failed > 0 && <span className="text-amber-300"> · {a.failed} falharam</span>}
-                    {isStale(a) && <span className="text-amber-300"> · com mais de um ano: confirmar se há imagem mais recente</span>}
+                    {retiredImagery(a) && <span className="text-amber-300"> · imagem antiga, que já não aparece no mapa: apague esta área e guarde-a de novo</span>}
+                    {!retiredImagery(a) && isStale(a) && <span className="text-amber-300"> · com mais de um ano: confirmar se há imagem mais recente</span>}
                   </div>
                   {s.progress?.areaId === a.id ? (
                     <div className="mt-1 flex items-center gap-2">
@@ -161,14 +162,16 @@ export default function OfflineAreasPanel() {
                     </div>
                   ) : (
                     <div className="mt-1 flex flex-wrap gap-1.5">
-                      {a.status !== 'completa' && (
+                      {a.status !== 'completa' && !retiredImagery(a) && (
                         <button disabled={busy} className="rounded bg-sky-700 px-1.5 py-0.5 text-white hover:bg-sky-600 disabled:opacity-40" onClick={() => void s.download(a.id)}>
                           Retomar
                         </button>
                       )}
-                      <button disabled={busy} className="rounded border border-slate-600 px-1.5 py-0.5 text-slate-300 hover:bg-slate-700 disabled:opacity-40" onClick={() => void s.verify(a.id)}>
-                        Verificar
-                      </button>
+                      {!retiredImagery(a) && (
+                        <button disabled={busy} className="rounded border border-slate-600 px-1.5 py-0.5 text-slate-300 hover:bg-slate-700 disabled:opacity-40" onClick={() => void s.verify(a.id)}>
+                          Verificar
+                        </button>
+                      )}
                       <button
                         className="rounded border border-slate-600 px-1.5 py-0.5 text-slate-300 hover:bg-slate-700"
                         onClick={() => confirm(`Apagar a área "${a.name}" (${mb(a.bytes)})? Só a imagem guardada é apagada; medições, percursos, PK e fotografias não são afetados.`) && void s.remove(a.id)}

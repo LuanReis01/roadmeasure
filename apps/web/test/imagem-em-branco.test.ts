@@ -65,8 +65,8 @@ describe('deteção', () => {
 });
 
 it('não deixa concluir uma rotunda sobre imagem em branco', () => {
-  expect(orthoBlocker('satellite', 'dgt-ortos2021', 19, null, [LISBOA], true)).toMatch(/imagem em branco/);
-  expect(orthoBlocker('satellite', 'dgt-ortos2021', 19, null, [LISBOA], false)).toBeNull();
+  expect(orthoBlocker('satellite', 'dgt-ortos2025', 19, null, [LISBOA], true)).toMatch(/imagem em branco/);
+  expect(orthoBlocker('satellite', 'dgt-ortos2025', 19, null, [LISBOA], false)).toBeNull();
 });
 
 it('service worker: não guarda imagens em branco e ignora as que já estavam guardadas', async () => {

@@ -12,7 +12,8 @@ import OfflineAreasPanel from '../offline/OfflineAreasPanel';
 const STATUS: Record<string, string> = { idle: '', loading: 'a carregar…', ready: '', error: 'erro ao carregar' };
 
 export default function LayersPanel() {
-  const { baseMode, imagery, showRrn, rrnStatus, setBaseMode, setImagery, setShowRrn } = useMapStore();
+  const { baseMode, imagery, showRrn, rrnStatus, setBaseMode, setShowRrn } = useMapStore();
+  const photo = IMAGERY.find((i) => i.id === imagery)!;
 
   return (
     <section className="space-y-4">
@@ -36,18 +37,10 @@ export default function LayersPanel() {
       {baseMode !== 'map' && (
         <div>
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Imagem</h3>
-          <div className="space-y-1">
-            {IMAGERY.map((i) => (
-              <label key={i.id} className="flex cursor-pointer gap-2 rounded px-2 py-1.5 hover:bg-slate-800">
-                <input type="radio" name="imagery" checked={imagery === i.id} onChange={() => setImagery(i.id)} className="mt-0.5 accent-sky-500" />
-                <span>
-                  <span className="block text-sm text-slate-100">{i.label}</span>
-                  <span className="block text-xs text-slate-400">{i.description}</span>
-                </span>
-              </label>
-            ))}
+          <div className="px-2">
+            <p className="text-sm text-slate-100">{photo.label}</p>
+            <p className="text-xs text-slate-400">{photo.description}</p>
           </div>
-          <p className="mt-1 px-2 text-[11px] text-slate-500">Cobertura: Portugal Continental.</p>
         </div>
       )}
 
@@ -60,6 +53,7 @@ export default function LayersPanel() {
               Rede Rodoviária Nacional <span className="text-xs text-slate-400">{STATUS[rrnStatus]}</span>
             </span>
             <span className="block text-xs text-slate-400">Dados oficiais IP (CC-BY). Clique no mapa para identificar estrada e PK.</span>
+            {baseMode !== 'map' && <span className="block text-xs text-slate-400">Ao aproximar, as linhas saem de cima da fotografia e ficam só os nomes.</span>}
           </span>
         </label>
         {showRrn && (

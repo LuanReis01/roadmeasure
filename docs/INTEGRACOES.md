@@ -4,9 +4,9 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 
 | # | Integração | Estado | Última verificação |
 |---|---|---|---|
-| 0 | DGT — WMS Ortos2025 | ✅ Ativa — **imagem principal** (CC BY 4.0) | 18/12/2026 |
-| 1 | DGT — WMS Ortos2021 | ✅ Ativa (comparação) | 11/12/2026 |
-| 2 | DGT — WMS OrtoSat2023 | ✅ Ativa — **só consulta** (licença sem uso comercial, ver §2) | 17/12/2026 |
+| 0 | DGT — WMS Ortos2025 | ✅ Ativa — **única imagem** (CC BY 4.0) | 18/12/2026 |
+| 1 | DGT — WMS Ortos2021 | ⛔ Retirada na v0.40.1 (decisão do utilizador: só a mais atual) | 20/12/2026 |
+| 2 | DGT — WMS OrtoSat2023 | ⛔ Retirada na v0.40.1 (decisão do utilizador: só a mais atual) | 20/12/2026 |
 | 3 | OpenFreeMap (estilo `liberty`) | ✅ Ativa | 11/12/2026 |
 | 4 | Nominatim (OSM) | ✅ Ativa | 11/12/2026 |
 | 5 | IP — Rede Rodoviária Nacional (dados.gov.pt) | ✅ Ativa (dados estáticos) | 11/12/2026 |
@@ -27,7 +27,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 - **Cobertura verificada a 18/12/2026:** 21 locais de Viana do Castelo a Faro, todos com imagem. Há pequenas zonas desfocadas na própria origem.
 - **Escala:** em branco abaixo do zoom 13 (limite de 1:50 000) e lento no 13. A aplicação mostra o mapa até ao zoom 14.
 
-## 1. DGT — Ortofotomapas 2021 (WMS)
+## 1. DGT — Ortofotomapas 2021 (WMS) — retirada na v0.40.1
 
 - **Endpoint:** `https://cartografia.dgterritorio.gov.pt/wms/ortos2021`
 - **Camada:** `Ortos2021-RGB` · CRS usado: `EPSG:3857` · formato `image/jpeg` · mosaicos 512 px
@@ -39,7 +39,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 - **Medições sobre a imagem:** usada pelas ferramentas Rotunda e Meia rotunda da v0.24.0 à v0.29.0; desde a v0.30.0 usam a de 2025. A licença formal do produto (por exemplo, CC BY 4.0) não aparece no serviço; o GetCapabilities declara apenas "sem restrições" e "sem taxas". **A confirmar por escrito com a DGT** antes de uso comercial.
 - **Incidente (17/12/2026, ≈ 12:54 de Lisboa):** os certificados TLS de `cartografia.dgterritorio.gov.pt` e `ortos.dgterritorio.gov.pt` expiraram (válidos até 17/12/2026 12:54:30 GMT). O navegador recusa os mosaicos e a imagem não carrega. A aplicação deteta-o (≥ 3 mosaicos recusados em 20 s), mostra um aviso ("o serviço da DGT não está a responder") e impede concluir rotundas sem imagem. **Atualização (18/12/2026):** Certificado renovado a 17/12/2026. A 18/12/2026 a camada de 2021 devolve **imagem em branco** de Santarém e Portalegre para sul (testados 19 locais: 9 bons a norte, 10 em branco); a de 2023 funciona. O servidor responde 200; desde a v0.26.1 a aplicação reconhece a imagem em branco e avisa. A correção depende da DGT.
 
-## 2. DGT — OrtoSat 2023 (WMS)
+## 2. DGT — OrtoSat 2023 (WMS) — retirada na v0.40.1
 
 - **Endpoint:** `https://ortos.dgterritorio.gov.pt/wms/ortosat2023`
 - **Camada:** `ortoSat2023-CorVerdadeira` (também existe `ortoSat2023-FalsaCor`)
@@ -50,7 +50,7 @@ Registo de todas as fontes externas usadas pela aplicação. Uma integração s�
 ## 3. OpenFreeMap
 
 - **Estilo:** `https://tiles.openfreemap.org/styles/liberty` (vetorial, esquema OpenMapTiles)
-- **Uso:** modo "Mapa"; no modo "Híbrido" mantêm-se só as camadas de estradas e nomes sobre a imagem; nos modos Satélite/Híbrido serve de fundo até ao zoom 9.
+- **Uso:** modo "Mapa"; no modo "Híbrido" ficam só os nomes e as placas das estradas sobre a imagem (desde a v0.40.1, sem as linhas); nos modos Satélite/Híbrido serve de fundo até ao zoom 14.
 - **Condições:** gratuito, sem chave, sem limites declarados. Dados © OpenStreetMap (ODbL) — atribuição obrigatória (apresentada automaticamente).
 - **Risco:** serviço comunitário sem SLA. Mitigação: auto-alojamento (ficheiros PMTiles/Planetiler) se a app entrar em produção.
 

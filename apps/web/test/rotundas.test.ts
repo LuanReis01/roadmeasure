@@ -1,7 +1,7 @@
 /**
  * Rotunda (perímetro) e meia rotunda (arco) sobre a ortofoto (v0.24.0): fluxo na aplicação,
  * metadados guardados (imagem, ano, resolução, zoom, incerteza), regras da imagem (só a ortofoto
- * DGT 2025 ou 2021; a OrtoSat2023 é só consulta), exportação e servidor com a migração 0011.
+ * DGT 2025), exportação e servidor com a migração 0011.
  */
 import './browser-env';
 import type { PGlite } from '@electric-sql/pglite';
@@ -25,31 +25,28 @@ beforeEach(async () => {
   useMeasureStore.getState().cancel();
   const m = useMapStore.getState();
   m.setBaseMode('map');
-  m.setImagery('dgt-ortosat2023');
+  m.setImagery('dgt-ortosat2023' as never); // retirada: simula um estado antigo
   m.setZoom(19);
   await useMeasureStore.getState().load();
 });
 
 describe('imagens: licença e resolução', () => {
-  it('só as ortofotos DGT (25 cm) servem para medir; a OrtoSat2023 (licença Airbus/DGT) é só consulta', () => {
-    const o21 = IMAGERY.find((i) => i.id === 'dgt-ortos2021')!;
+  it('a ortofoto DGT 2025 (25 cm) serve para medir; as retiradas já não estão na lista', () => {
     expect(IMAGERY.find((i) => i.id === 'dgt-ortos2025')).toMatchObject({ measurable: true, year: 2025, gsd: 0.25 });
-    const s23 = IMAGERY.find((i) => i.id === 'dgt-ortosat2023')!;
-    expect(o21).toMatchObject({ measurable: true, year: 2021, gsd: 0.25 });
-    expect(s23).toMatchObject({ measurable: false, year: 2023, gsd: 0.3 });
+    expect(IMAGERY.map((i) => i.id)).toEqual(['dgt-ortos2025']);
   });
 
   it('bloqueios: mapa sem imagem, imagem de consulta, zoom insuficiente', () => {
-    expect(orthoBlocker('map', 'dgt-ortos2021', 19)).toMatch(/Satélite/);
-    expect(orthoBlocker('satellite', 'dgt-ortosat2023', 19)).toMatch(/só de consulta/);
-    expect(orthoBlocker('hybrid', 'dgt-ortos2021', ORTHO_HARD_MIN_ZOOM - 0.5)).toMatch(/Aproxime/);
-    expect(orthoBlocker('satellite', 'dgt-ortos2021', 18)).toBeNull();
+    expect(orthoBlocker('map', 'dgt-ortos2025', 19)).toMatch(/Satélite/);
+    expect(orthoBlocker('satellite', 'dgt-ortosat2023' as never, 19)).toMatch(/só de consulta/);
+    expect(orthoBlocker('hybrid', 'dgt-ortos2025', ORTHO_HARD_MIN_ZOOM - 0.5)).toMatch(/Aproxime/);
+    expect(orthoBlocker('satellite', 'dgt-ortos2025', 18)).toBeNull();
     // serviço da DGT em falha (ex.: certificado expirado): não se mede sem ver a imagem
-    expect(orthoBlocker('satellite', 'dgt-ortos2021', 19, 'dgt-ortos2021')).toMatch(/não está a carregar/);
-    expect(orthoBlocker('satellite', 'dgt-ortos2021', 19, 'dgt-ortosat2023')).toBeNull();
+    expect(orthoBlocker('satellite', 'dgt-ortos2025', 19, 'dgt-ortos2025')).toMatch(/não está a carregar/);
+    expect(orthoBlocker('satellite', 'dgt-ortos2025', 19, 'outra' as never)).toBeNull();
     // fora da cobertura (Funchal) não há ortofoto
-    expect(orthoBlocker('satellite', 'dgt-ortos2021', 19, null, [[-16.91, 32.65]])).toMatch(/Fora da cobertura/);
-    expect(orthoBlocker('satellite', 'dgt-ortos2021', 19, null, [C])).toBeNull();
+    expect(orthoBlocker('satellite', 'dgt-ortos2025', 19, null, [[-16.91, 32.65]])).toMatch(/Fora da cobertura/);
+    expect(orthoBlocker('satellite', 'dgt-ortos2025', 19, null, [C])).toBeNull();
   });
 });
 
@@ -114,8 +111,8 @@ describe('meia rotunda na aplicação', () => {
 describe('metadados e exportação', () => {
   it('a incerteza guardada diminui com o zoom até ao limite da imagem', () => {
     const pts = ring(20, [0, 45, 90, 135, 180, 225, 270, 315]);
-    const z15 = buildOrthoMeta('rotunda', pts, 15, 'dgt-ortos2021');
-    const z19 = buildOrthoMeta('rotunda', pts, 19, 'dgt-ortos2021');
+    const z15 = buildOrthoMeta('rotunda', pts, 15, 'dgt-ortos2025');
+    const z19 = buildOrthoMeta('rotunda', pts, 19, 'dgt-ortos2025');
     expect(z15.incertezaPontoM).toBeGreaterThan(1);
     expect(z19.incertezaPontoM).toBe(0.25);
     expect(z15.incertezaM).toBeGreaterThan(z19.incertezaM);
@@ -156,7 +153,7 @@ describe('servidor: migração 0011', () => {
       multiplier: 1, notes: '', road: null, pkStart: null, pkEnd: null, pkQuality: null, pkSource: null, gpsAccuracy: null,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), projectId: P, rev: 1, deviceId: 'd', createdBy: 'teste',
       updatedBy: 'teste', deletedAt: null, calcVersion: 1, breaks: null, trackId: null,
-      route: buildOrthoMeta('rotunda', ring(14, [0, 90, 180, 270]), 19, 'dgt-ortos2021'),
+      route: buildOrthoMeta('rotunda', ring(14, [0, 90, 180, 270]), 19, 'dgt-ortos2025'),
     };
     return { op_id: crypto.randomUUID(), entity: 'measurement' as const, id: m.id, base_rev: null, data: toServer(m, P) };
   };
@@ -180,7 +177,7 @@ describe('servidor: migração 0011', () => {
     const [r] = await push([op]);
     expect(r.status).toBe('aplicada');
     const got = (await pull()).changes.find((c) => c.id === op.id)!;
-    expect(got.data).toMatchObject({ kind: 'rotunda', route: { metodo: 'ortofoto-circulo', imagem: { ano: 2021 } } });
+    expect(got.data).toMatchObject({ kind: 'rotunda', route: { metodo: 'ortofoto-circulo', imagem: { ano: 2025 } } });
     expect((got.data as { coords: LonLat[] }).coords).toHaveLength(4);
     expect((got.data as { calc: { length_m: number } }).calc.length_m).toBeCloseTo(2 * Math.PI * 14, 2);
   });

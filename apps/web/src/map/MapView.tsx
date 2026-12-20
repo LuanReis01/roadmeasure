@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import maplibregl, { type Map as MlMap } from 'maplibre-gl';
+import maplibregl, { type FilterSpecification, type Map as MlMap } from 'maplibre-gl';
 import { IMAGERY, OPENFREEMAP_STYLE, isHybridOverlayLayer, type BaseMode, type ImageryId } from './basemaps';
 import { RRN_SOURCE, addRrnLayers, setRrnVisible } from './rrnLayer';
 import { metersPerPixel, useMapStore, type Picked } from '../store/mapStore';
@@ -20,6 +20,8 @@ import { useRefUi } from '../features/pk/refUiStore';
 import { OTHER_SURVEYS_CLICKABLE, addOtherSurveysLayers, setOtherSurveysData } from './otherSurveysLayer';
 import { useOtherSurveys } from '../features/surveys/otherSurveys';
 import { serviceOf, viewBlank, watchedSource } from './imageryBlank';
+import { isRoadShield, isStreetName, setLinesOverPhoto, shieldFilter, streetNamePaint } from './overPhoto';
+import { loadRrnIndex } from '../features/search/searchService';
 import { addRecentLayers, preferLocalNames, setRecentVisible, useCartoStore, watchCartography } from './cartography';
 
 /** Portugal Continental */
@@ -49,6 +51,8 @@ interface LayerOrig {
   visible: boolean;
   minzoom: number;
   maxzoom: number;
+  paint: Record<string, unknown>;
+  filter?: FilterSpecification;
 }
 /** Estado original das camadas do estilo base (para repor no modo "Mapa"). */
 const baseOriginal = new WeakMap<MlMap, Map<string, LayerOrig>>();
@@ -74,7 +78,14 @@ function applyBaseMode(map: MlMap, mode: BaseMode, imagery: ImageryId) {
     }
     map.setLayerZoomRange(layer.id, o.minzoom, maxzoom);
     map.setLayoutProperty(layer.id, 'visibility', o.visible ? 'visible' : 'none');
+    if (isStreetName(layer.id)) for (const [k, v] of streetNamePaint(o.paint, mode === 'hybrid', imageryMinZoom(imagery))) map.setPaintProperty(layer.id, k as 'text-color', v as string);
   }
+  setLinesOverPhoto(map, mode !== 'map');
+}
+
+/** Estradas com etiqueta da rede nacional: sem a placa repetida do mapa base. */
+function setShields(map: MlMap, rrnRefs: string[]) {
+  for (const [id, o] of baseOriginal.get(map) ?? []) if (isRoadShield(id) && map.getLayer(id)) map.setFilter(id, shieldFilter(o.filter, rrnRefs));
 }
 
 export default function MapView() {
@@ -131,6 +142,8 @@ export default function MapView() {
               visible: (l.layout as { visibility?: string } | undefined)?.visibility !== 'none',
               minzoom: (l as { minzoom?: number }).minzoom ?? 0,
               maxzoom: (l as { maxzoom?: number }).maxzoom ?? 24,
+              paint: (l.paint ?? {}) as Record<string, unknown>,
+              filter: (l as { filter?: FilterSpecification }).filter,
             },
           ]),
         ),
@@ -327,7 +340,14 @@ export default function MapView() {
   }, [map, styleReady, showTicks, showMarkers, tickMinZoom, showAxes]);
 
   useEffect(() => {
-    if (map && styleReady) setRrnVisible(map, showRrn);
+    if (!map || !styleReady) return;
+    setRrnVisible(map, showRrn);
+    if (!showRrn) return setShields(map, []);
+    let alive = true;
+    void loadRrnIndex().then((roads) => alive && setShields(map, roads.map((r) => r.ref)), () => undefined); // sem a lista, ficam as duas
+    return () => {
+      alive = false;
+    };
   }, [map, styleReady, showRrn]);
 
   // ruas e nomes: versão nova do mapa aplicada com a aplicação aberta
@@ -360,19 +380,9 @@ export default function MapView() {
       {imageryBlank && imageryDown !== imageryNow && baseModeNow !== 'map' && (
         <div role="alert" className="absolute left-2 right-[4.5rem] top-2 z-20 rounded-lg border border-amber-500/70 bg-slate-900/95 px-3 py-2 text-xs text-amber-100 shadow-xl sm:right-auto sm:max-w-md pointer-coarse:text-sm">
           <b>{IMAGERY.find((i) => i.id === imageryNow)?.label}: sem imagem nesta zona.</b> O serviço da DGT respondeu com a imagem em branco. Os seus dados não são afetados.
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {imageryNow !== 'dgt-ortosat2023' && (
-              <button
-                onClick={() => useMapStore.getState().setImagery(imageryNow === 'dgt-ortos2021' ? 'dgt-ortos2025' : 'dgt-ortosat2023')}
-                className="rounded bg-slate-700 px-2.5 py-1.5 font-medium text-slate-100 hover:bg-slate-600"
-              >
-                {imageryNow === 'dgt-ortos2021' ? 'Ver imagem de 2025' : 'Ver Satélite 2023 (só consulta)'}
-              </button>
-            )}
-            <button onClick={() => useMapStore.getState().setBaseMode('map')} className="rounded bg-slate-700 px-2.5 py-1.5 font-medium text-slate-100 hover:bg-slate-600">
-              Mudar para Mapa
-            </button>
-          </div>
+          <button onClick={() => useMapStore.getState().setBaseMode('map')} className="mt-1.5 block rounded bg-slate-700 px-2.5 py-1.5 font-medium text-slate-100 hover:bg-slate-600">
+            Mudar para Mapa
+          </button>
         </div>
       )}
       {error && (

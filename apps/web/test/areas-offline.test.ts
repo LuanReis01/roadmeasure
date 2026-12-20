@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { geodesicDestination, type LonLat } from '@roadmeasure/geo';
 import { IMAGERY } from '../src/map/basemaps';
 import { AREAS_CACHE as SW_AREAS, AREA_FETCH_MARK as SW_MARK, obsoleteCaches, routeOf } from '../src/pwa/swLogic';
-import { AREAS_CACHE, AREA_FETCH_MARK, areaUrls, avgTileBytes, downloadTiles, isStale, removeAreaTiles, totalBytes, type DownloadDeps, type OfflineArea } from '../src/features/offline/areas';
+import { AREAS_CACHE, AREA_FETCH_MARK, areaUrls, avgTileBytes, downloadTiles, isStale, removeAreaTiles, retiredImagery, totalBytes, type DownloadDeps, type OfflineArea } from '../src/features/offline/areas';
 import { OFFLINE_LIMITS, areaTiles, checkArea, lonLatToTile, tileBBox, tileUrl, tilesForBBox, tilesForCorridor, type AreaGeometry } from '../src/features/offline/tiles';
 
 /** CacheStorage em memória (o Node não tem a Cache API). */
@@ -62,7 +62,7 @@ const area = (g: AreaGeometry, over: Partial<OfflineArea> = {}): OfflineArea => 
   ...g,
   id: 'a',
   name: 'A',
-  imagery: 'dgt-ortos2021',
+  imagery: 'dgt-ortos2025',
   tiles: 0,
   stored: 0,
   failed: 0,
@@ -187,6 +187,16 @@ describe('E12: descarga, retoma e remoção', () => {
     const cache = await d.caches.open(AREAS_CACHE);
     expect(await cache.match(shared[0])).toBeTruthy();
     expect(await cache.match(u1.find((u) => !shared.includes(u))!)).toBeUndefined();
+  });
+
+  it('áreas de imagens retiradas: reconhecem-se e apagam-se por completo', async () => {
+    const d = deps();
+    const old = area(road, { id: 'v', imagery: 'dgt-ortos2021' });
+    const urls = areaUrls(old);
+    expect(urls.every((u) => u.includes('/wms/ortos2021'))).toBe(true);
+    expect([retiredImagery(old)?.label, retiredImagery(area(road))]).toEqual(['Ortofotomapa DGT 2021', undefined]);
+    await downloadTiles(urls, d, new AbortController().signal, () => {});
+    expect(await removeAreaTiles(old, [area(road)], d.caches)).toBe(urls.length);
   });
 
   it('totais, média real e área desatualizada', () => {

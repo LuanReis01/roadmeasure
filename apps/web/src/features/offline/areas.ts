@@ -11,7 +11,7 @@
  */
 import Dexie, { type EntityTable } from 'dexie';
 import { create } from 'zustand';
-import { IMAGERY, type ImageryId } from '../../map/basemaps';
+import { IMAGERY, RETIRED_IMAGERY, type ImageryId, type RetiredImageryId } from '../../map/basemaps';
 import { isBlankJpeg } from '../../map/imageryBlank';
 import { OFFLINE_LIMITS, areaTiles, tileUrl, type AreaGeometry } from './tiles';
 
@@ -26,7 +26,8 @@ export type AreaStatus = 'a-descarregar' | 'completa' | 'incompleta';
 export interface OfflineArea extends AreaGeometry {
   id: string;
   name: string;
-  imagery: ImageryId;
+  /** as áreas antigas podem ser de uma imagem que já não se mostra */
+  imagery: ImageryId | RetiredImageryId;
   /** estrada e PK (corredor), só para mostrar */
   road?: string;
   pkFrom?: number;
@@ -51,11 +52,12 @@ class OfflineDb extends Dexie {
 }
 export const offlineDb = new OfflineDb();
 
+/** Imagem retirada do mapa: a área só ocupa espaço. */
+export const retiredImagery = (a: Pick<OfflineArea, 'imagery'>) => RETIRED_IMAGERY[a.imagery as RetiredImageryId] as (typeof RETIRED_IMAGERY)[RetiredImageryId] | undefined;
+
 export const areaUrls = (a: Pick<OfflineArea, 'imagery'> & AreaGeometry): string[] => {
-  const def = IMAGERY.find((d) => d.id === a.imagery);
-  if (!def) return [];
-  const template = def.source.tiles![0];
-  return areaTiles(a).map((t) => tileUrl(template, t));
+  const template = IMAGERY.find((d) => d.id === a.imagery)?.source.tiles![0] ?? retiredImagery(a)?.tiles;
+  return template ? areaTiles(a).map((t) => tileUrl(template, t)) : [];
 };
 
 /** Uma área fica "a verificar" ao fim de um ano (a DGT pode publicar uma imagem mais recente). */
