@@ -30,6 +30,7 @@ export default function ProductionScreen() {
   const setTab = useProdUi((s) => s.go);
   const { projects, activeProject, user, configured, last } = useSyncStore();
   const [project, setProject] = useState(activeProject);
+  useEffect(() => setProject(activeProject), [activeProject]);
   const [status, setStatus] = useState<StatusFilter>('');
   const docs = useLive(() => measureDb.prodDocs.toArray(), []);
   const body = useRef<HTMLDivElement>(null);
@@ -48,7 +49,11 @@ export default function ProductionScreen() {
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
         {!docId && tab !== 'inicio' && <button className={btn} onClick={() => setTab('inicio')} aria-label="Voltar a Pinturas">←</button>}
         <h1 className="min-w-0 truncate font-semibold">{TITLE[tab]}</h1>
-        <select className={`${input} ml-auto !w-auto max-w-[45%] truncate sm:max-w-[55%]`} aria-label="Empreitada" value={project} disabled={!!docId} onChange={(e) => setProject(e.target.value)}>
+        <select className={`${input} ml-auto !w-auto max-w-[45%] truncate sm:max-w-[55%]`} aria-label="Empreitada" value={project} disabled={!!docId} onChange={(e) => {
+          setProject(e.target.value);
+          // uma empreitada = um projeto: o mapa passa a mostrar as medições e os desenhos dela
+          if (e.target.value) void useSyncStore.getState().setActive(e.target.value);
+        }}>
           <option value="">Todas as empreitadas</option>
           {usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>

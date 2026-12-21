@@ -250,6 +250,13 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   },
 
   async setActive(id) {
+    // um desenho por acabar pertence ao projeto onde começou: não passa para o novo
+    const ms = useMeasureStore.getState();
+    if (id !== get().activeProject && (ms.draft || ms.twoPoint)) {
+      const had = !!ms.draft?.coords.length;
+      ms.cancel();
+      if (had) ms.setNotice('A medição por acabar foi cancelada: pertencia ao projeto anterior.');
+    }
     setActiveProjectId(id);
     set({ activeProject: id });
     useMeasureStore.getState().select(null);

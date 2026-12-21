@@ -13,6 +13,7 @@ import { trackEdits } from './trackDb';
 import { downloadTrackLayers } from './trackExport';
 import ReferenceBlock from './ReferenceBlock';
 import type { TrackEditAction, TrackEditRow } from '../measure/db';
+import { useSyncStore } from '../sync/syncStore';
 
 const RoadControl = lazy(() => import('../producao/RoadControl'));
 
@@ -32,6 +33,8 @@ export default function TrackPanel() {
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
   const stats = useMemo(() => (track ? trackStats(track, points) : null), [track, points]);
+  // o percurso pertence ao projeto onde foi gravado: só se desenha quando esse é o projeto ativo
+  const here = useSyncStore((s) => !track || track.projectId === s.activeProject);
 
   useEffect(() => {
     void useTrackStore.getState().checkUnfinished();
@@ -40,8 +43,8 @@ export default function TrackPanel() {
   // desenhar
   useEffect(() => {
     if (!map || !styleReady) return;
-    setTrackData(map, track ? points : null, stats?.geom ?? null, { showAll: reviewing, selectedSeq: st.selectedSeq });
-  }, [map, styleReady, track, points, stats, reviewing, st.selectedSeq]);
+    setTrackData(map, track && here ? points : null, here ? stats?.geom ?? null : null, { showAll: reviewing, selectedSeq: st.selectedSeq });
+  }, [map, styleReady, track, here, points, stats, reviewing, st.selectedSeq]);
 
   // cliques no mapa durante a revisão
   useEffect(() => {
@@ -74,7 +77,7 @@ export default function TrackPanel() {
           pontos recebidos estão guardados.
         </p>
         <div className="flex flex-wrap gap-1.5 border-t border-slate-700 px-3 py-2">
-          <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500`} onClick={() => void st.recover(t)}>
+          <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500`} onClick={() => void openTrackProject(t.projectId).then(() => st.recover(t))}>
             Recuperar
           </button>
           <button
@@ -88,6 +91,12 @@ export default function TrackPanel() {
     );
   }
   return null;
+}
+
+/** Recuperar um percurso abre o projeto onde foi gravado (se ainda existir), para o desenho ficar nesse projeto. */
+async function openTrackProject(projectId: string) {
+  const s = useSyncStore.getState();
+  if (projectId !== s.activeProject && s.projects.some((p) => p.id === projectId && !p.deletedAt)) await s.setActive(projectId);
 }
 
 function Shell({ title, children, right, front }: { title: string; children: React.ReactNode; right?: React.ReactNode; front?: boolean }) {

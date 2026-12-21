@@ -58,7 +58,9 @@ export const usePhotoStore = create<PhotoState>((set, get) => {
     notice: null,
     error: null,
     async load() {
-      set({ list: await listPhotos(activeProjectId()) });
+      const projectId = activeProjectId();
+      const list = await listPhotos(projectId);
+      if (projectId === activeProjectId()) set({ list }); // só a leitura do projeto ativo
     },
     async add(files, source) {
       const fix = useGpsStore.getState().fix;

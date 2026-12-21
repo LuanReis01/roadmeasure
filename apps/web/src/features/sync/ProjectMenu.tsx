@@ -3,6 +3,8 @@ import type { LocalProject, SurveyState } from '../measure/db';
 import { canManageDeletion, readOnlyReason, ROLE_LABEL, SURVEY_STATE_LABEL, SURVEY_TYPES, surveySummary } from '../measure/projects';
 import type { Member, Role } from './remote';
 import { useSyncStore } from './syncStore';
+import { useMeasureStore } from '../measure/measureStore';
+import { useTrackStore } from '../track/trackStore';
 
 const btn = 'rounded px-2 py-1 text-xs';
 const input = 'w-full rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm';
@@ -63,6 +65,14 @@ function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => 
   const [busy, setBusy] = useState(false);
   const live = projects.filter((p) => !p.deletedAt);
   const deleted = projects.filter((p) => p.deletedAt);
+  // as medições e os percursos ficam no projeto onde começaram: trocar só depois de os acabar
+  const drawing = useMeasureStore((s) => !!s.draft || s.twoPoint?.phase === 'setup');
+  const tracking = useTrackStore((s) => !!s.session || s.reviewing);
+  const lock = drawing
+    ? 'Há uma medição por acabar neste projeto. Guarde-a ou cancele-a antes de mudar de projeto.'
+    : tracking
+      ? 'Há um percurso GPS em curso neste projeto. Termine-o antes de mudar de projeto.'
+      : null;
 
   async function act(fn: () => Promise<void>, ok: string) {
     setBusy(true);
@@ -111,10 +121,11 @@ function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => 
           ✕
         </button>
       </div>
+      {lock && <p role="status" className="rounded border border-amber-600/60 bg-amber-950/30 px-2 py-1.5 text-xs text-amber-100">{lock}</p>}
       <ul className="max-h-64 space-y-1 overflow-y-auto">
         {live.map((p) => (
           <li key={p.id} className={`flex items-center gap-1.5 rounded p-1.5 ${p.id === activeProject ? 'bg-slate-800 ring-1 ring-sky-600' : 'hover:bg-slate-800'}`}>
-            <button className="min-w-0 flex-1 text-left" onClick={() => void setActive(p.id)}>
+            <button className="min-w-0 flex-1 text-left disabled:opacity-50" disabled={!!lock && p.id !== activeProject} onClick={() => void setActive(p.id)}>
               <span className="block truncate text-sm">{p.name}</span>
               <span className={`text-[11px] ${p.revoked ? 'text-red-300' : 'text-slate-400'}`}>{roleText(p)}</span>
               {surveySummary(p) && <span className="block truncate text-[11px] text-slate-500">{surveySummary(p)}</span>}
@@ -179,7 +190,7 @@ function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => 
         </label>
         <div className="flex gap-1.5">
           <input id="novo-projeto" className={input} placeholder="Nome (ex.: EN1 — marcas 2027)" value={name} onChange={(e) => setName(e.target.value)} />
-          <button className={`${btn} bg-sky-600 font-semibold text-white hover:bg-sky-500`}>Criar</button>
+          <button disabled={!!lock} className={`${btn} bg-sky-600 font-semibold text-white hover:bg-sky-500 disabled:opacity-50`}>Criar</button>
         </div>
         {error && <p className="text-xs text-red-300">{error}</p>}
       </form>

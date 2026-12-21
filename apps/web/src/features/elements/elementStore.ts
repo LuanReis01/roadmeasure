@@ -91,8 +91,10 @@ export const useElementStore = create<ElementState>((set, get) => {
     notice: null,
     error: null,
     async load() {
-      const ids = get().allSurveys ? (await measureDb.projects.toArray()).filter((p) => !p.deletedAt).map((p) => p.id) : [activeProjectId()];
-      set({ list: await listElements(ids) });
+      const active = activeProjectId();
+      const ids = get().allSurveys ? (await measureDb.projects.toArray()).filter((p) => !p.deletedAt).map((p) => p.id) : [active];
+      const list = await listElements(ids);
+      if (active === activeProjectId()) set({ list }); // só a leitura do projeto ativo
     },
     select(id) {
       set({ selectedId: id, pick: null, notice: null, error: null });

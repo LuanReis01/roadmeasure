@@ -391,3 +391,5 @@ v0.42.0: Linha sempre à mão, sem seguir o GPS; "Ajustar à estrada"; caixa cur
 v0.43.0: o dono da empreitada valida os registos (assume todas as funções ao decidir, com confirmação da base central). Feito; falta a V58 com a conta real.
 
 v0.44.0: aviso (sino, tempo real e notificação do sistema) quando um registo fica à espera de quem o valida; migração 0021. Feito; falta aplicar a 0021 no Supabase e a V59 no telemóvel.
+
+v0.45.0: medições avulsas (Projeto local) apagadas com um só toque, com Desfazer; cada projeto mostra só as suas medições e desenhos (medição por acabar e percurso GPS não passam de projeto; Pinturas muda o projeto do mapa). Sem migração. Feito; falta a V60 no telemóvel.

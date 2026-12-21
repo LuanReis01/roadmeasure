@@ -106,6 +106,27 @@ export function restoreMeasurement(id: string) {
   return write(id, { deletedAt: null }, 'reposta');
 }
 
+const BULK = () => [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.projects];
+
+/**
+ * Apaga de uma vez todas as medições de um projeto (eliminação lógica, como uma a uma: ficam em
+ * "Apagadas" e podem ser repostas). Tudo ou nada. Devolve as que apagou, para poder desfazer.
+ */
+export async function deleteProjectMeasurements(projectId: string): Promise<string[]> {
+  return measureDb.transaction('rw', BULK(), async () => {
+    const ids = (await measureDb.measurements.where('projectId').equals(projectId).toArray()).filter((m) => !m.deletedAt).map((m) => m.id);
+    for (const id of ids) await deleteMeasurement(id);
+    return ids;
+  });
+}
+
+/** Repõe as medições indicadas (o "Desfazer" de deleteProjectMeasurements). */
+export async function restoreMeasurements(ids: string[]): Promise<void> {
+  await measureDb.transaction('rw', BULK(), async () => {
+    for (const id of ids) await restoreMeasurement(id);
+  });
+}
+
 export async function listMeasurements(opts: { deleted?: boolean; projectId?: string } = {}): Promise<Measurement[]> {
   const all = await measureDb.measurements.orderBy('updatedAt').reverse().toArray();
   return all.filter((m) => (opts.deleted ? m.deletedAt !== null : m.deletedAt === null) && (!opts.projectId || m.projectId === opts.projectId));

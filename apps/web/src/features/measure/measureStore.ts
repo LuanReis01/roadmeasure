@@ -4,7 +4,7 @@ import { useMapStore } from '../../store/mapStore';
 import { useGpsStore } from '../gps/gpsStore';
 import { buildOrthoMeta, showMeasureImagery } from './orthoMeasure';
 import type { Measurement, MeasureOrigin } from './db';
-import { createMeasurement, deleteMeasurement, listMeasurements, restoreMeasurement, updateMeasurement, type NewMeasurement } from './measureRepo';
+import { createMeasurement, deleteMeasurement, deleteProjectMeasurements, listMeasurements, restoreMeasurement, restoreMeasurements, updateMeasurement, type NewMeasurement } from './measureRepo';
 import { canHaveRole, roleOf, withRole, type LineRole } from './lineRole';
 import { planLine, routeLine } from './lineRoad';
 import { activeProjectId } from './projects';
@@ -74,6 +74,9 @@ interface MeasureState {
   update(id: string, patch: Partial<Measurement>): Promise<void>;
   remove(id: string): Promise<void>;
   restore(id: string): Promise<void>;
+  /** Apaga (de forma reversível) todas as medições do projeto ativo; devolve as apagadas. */
+  removeAll(): Promise<string[]>;
+  restoreMany(ids: string[]): Promise<void>;
   create(m: NewMeasurement): Promise<Measurement>;
 
   startDraw(kind: MeasureKind): void;
@@ -161,6 +164,8 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     // só o projeto ativo (ver projects.ts)
     const projectId = activeProjectId();
     const [list, deleted] = await Promise.all([listMeasurements({ projectId }), listMeasurements({ deleted: true, projectId })]);
+    // trocas rápidas de projeto: uma leitura atrasada do projeto anterior não substitui a do atual
+    if (projectId !== activeProjectId()) return;
     set({ list, deleted, loaded: true });
   },
   select(id) {
@@ -177,6 +182,16 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
   async restore(id) {
     await restoreMeasurement(id);
+    await get().load();
+  },
+  async removeAll() {
+    const ids = await deleteProjectMeasurements(activeProjectId());
+    set({ selectedId: null });
+    await get().load();
+    return ids;
+  },
+  async restoreMany(ids) {
+    await restoreMeasurements(ids);
     await get().load();
   },
   async create(m) {

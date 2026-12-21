@@ -4,7 +4,7 @@ import { useMapStore } from '../../store/mapStore';
 import { formatValue } from '../../map/measureLayer';
 import { usePkStore } from '../pk/pkStore';
 import { QualityBadge } from '../pk/PkInfo';
-import { isOrthoMeta, isRouteMeta, measureDb, quantities, type Measurement } from './db';
+import { LOCAL_PROJECT_ID, isOrthoMeta, isRouteMeta, measureDb, quantities, type Measurement } from './db';
 import RolePicker from './RolePicker';
 import { ROLE_LABEL, canHaveRole, roleOf, withRole } from './lineRole';
 import { useMeasureStore } from './measureStore';
@@ -18,6 +18,7 @@ import { POSITION_LABEL, fmt as fmtArea, fmtFactor, lineArea, lineName, qtyText 
 import { usePaintFlow } from '../producao/paintFlow';
 import { useProdUi } from '../producao/prodUi';
 import { useLive } from '../producao/useLive';
+import { useSyncStore } from '../sync/syncStore';
 
 type PaintLinks = ReturnType<typeof linksByMeasurement>;
 
@@ -30,6 +31,62 @@ export function zoomTo(m: Measurement) {
   const b = bboxOfLines([{ type: 'LineString', coordinates: m.coords }]);
   if (!b) return;
   map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 80, maxZoom: 19, duration: 800 });
+}
+
+/**
+ * Medições avulsas (as do "Projeto local", fora de qualquer projeto): apagam-se todas com um só toque.
+ * A eliminação é lógica, como uma a uma: ficam em "Apagadas" e o "Desfazer" repõe-nas todas.
+ */
+function LooseMeasurements({ count, busy }: { count: number; busy: boolean }) {
+  const activeProject = useSyncStore((s) => s.activeProject);
+  const [undo, setUndo] = useState<string[] | null>(null);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setUndo(null);
+    setError(null);
+  }, [activeProject]);
+  if (activeProject !== LOCAL_PROJECT_ID) return null;
+  const run = async (fn: () => Promise<void>) => {
+    setWorking(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setWorking(false);
+    }
+  };
+  return (
+    <>
+      {count > 0 && (
+        <div className="mb-2 flex items-center gap-2 rounded border border-slate-700 bg-slate-900/60 px-2 py-1.5">
+          <span className="min-w-0 text-[11px] leading-snug text-slate-400">Medições avulsas: não pertencem a nenhum projeto.</span>
+          <button
+            className="ml-auto shrink-0 rounded border border-red-900 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-950 disabled:opacity-50 pointer-coarse:py-2"
+            disabled={busy || working}
+            title={busy ? 'Acabe ou cancele primeiro a medição em curso.' : 'Apaga todas as medições avulsas. Ficam em "Apagadas" e pode desfazer.'}
+            onClick={() => void run(async () => setUndo(await useMeasureStore.getState().removeAll()))}
+          >
+            Apagar todas ({count})
+          </button>
+        </div>
+      )}
+      {undo && undo.length > 0 && (
+        <div role="status" className="mb-2 flex items-center gap-2 rounded border border-amber-600/60 bg-amber-950/30 px-2 py-1.5 text-xs text-amber-100">
+          <span className="min-w-0">{undo.length === 1 ? '1 medição apagada.' : `${undo.length} medições apagadas.`} Ficam em "Apagadas".</span>
+          <button className="ml-auto shrink-0 rounded px-2 py-1 font-semibold text-sky-300 hover:underline disabled:opacity-50 pointer-coarse:py-2" disabled={working} onClick={() => void run(async () => {
+            await useMeasureStore.getState().restoreMany(undo);
+            setUndo(null);
+          })}>
+            Desfazer
+          </button>
+        </div>
+      )}
+      {error && <p className="mb-2 text-xs text-red-300">{error}</p>}
+    </>
+  );
 }
 
 /** Lista de medições, totais, detalhe editável e medição entre PK. */
@@ -54,6 +111,7 @@ export default function MeasurePanel() {
       <ReportPanel />
       <ProgressivePanel />
       <div>
+        <LooseMeasurements count={list.length} busy={!!draft} />
         <div className="mb-2 flex items-center">
           <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Medições ({list.length})</h3>
           {list.length > 0 && (
