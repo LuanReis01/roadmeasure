@@ -93,6 +93,34 @@ export const passes = (p: LinePosition | undefined) => (p === 'guias' ? 2 : 1);
 export const hasPosition = (c: Pick<CatalogItem, 'unit'>) => c.unit === 'ml';
 /** "Guia contínua" e "Guia dentada" só podem ser guias (a M18, linhas de guia em cruzamentos, não é deste tipo). */
 export const fixedPosition = (c: Pick<CatalogItem, 'unit' | 'name'>): LinePosition | undefined => (hasPosition(c) && /^guia\b/i.test(c.name.trim()) ? 'guias' : undefined);
+
+/**
+ * Guias, LBC e LBT são categorias independentes (pedido do utilizador, 2026-12-21). As guias são sempre
+ * contínuas e não são linhas brancas contínuas, mesmo com as mesmas espessuras.
+ */
+export type LineFamily = 'guias' | 'lbc' | 'lbt';
+export const LINE_FAMILIES: Record<LineFamily, { label: string; hint: string }> = {
+  guias: { label: 'Guias', hint: 'Sempre contínuas' },
+  lbc: { label: 'LBC', hint: 'Linha branca contínua' },
+  lbt: { label: 'LBT', hint: 'Linha branca tracejada' },
+};
+export function familyOf(c: Pick<CatalogItem, 'unit' | 'name'>): LineFamily | null {
+  if (c.unit !== 'ml') return null;
+  const n = c.name.trim();
+  return /^guia contínua\b/i.test(n) ? 'guias' : /^linha branca contínua\b/i.test(n) ? 'lbc' : /^linha branca tracejada\b/i.test(n) ? 'lbt' : null;
+}
+/** Posição de uma linha nova: as "Guia…" só nas guias (× 2); as outras linhas não são guias e contam uma vez. */
+export const positionFor = (c: Pick<CatalogItem, 'unit' | 'name'>): LinePosition | undefined => (hasPosition(c) ? (fixedPosition(c) ?? 'eixo') : undefined);
+/**
+ * A linha lembrada para uma posição (último tipo usado), se ainda servir. Antes podia escolher-se LBC para as
+ * guias: passa para a guia da mesma espessura.
+ */
+export function lineFor(all: CatalogItem[], id: string | undefined, p: LinePosition): CatalogItem | undefined {
+  const c = all.find((x) => x.id === id && x.active && x.unit === 'ml');
+  if (!c) return undefined;
+  if (positionFor(c) === p) return c;
+  return p === 'guias' && familyOf(c) === 'lbc' ? all.find((x) => x.active && familyOf(x) === 'guias' && x.width === c.width) : undefined;
+}
 /** Comprimento medido, antes de contar as duas guias. */
 export const measuredOf = (l: Pick<ProdLine, 'qty' | 'position'>) => clean(l.qty / passes(l.position));
 /** "2 × 500 ml" nas guias; "6 × 4,00 m × 0,50 m" nas passadeiras; "500 ml" no resto. */

@@ -12,7 +12,7 @@ import { trackStats, useTrackStore } from '../track/trackStore';
 import { listCatalog } from './catalogRepo';
 import { addAllToSheet } from './docRepo';
 import LinePicker from './LinePicker';
-import { POSITION_LABEL, fmt, fmtFactor, lineArea, parseQty, qtyText, type CatalogItem } from './model';
+import { POSITION_LABEL, fmt, fmtFactor, lineArea, lineFor, parseQty, qtyText, type CatalogItem, type LinePosition } from './model';
 import { usePaintFlow } from './paintFlow';
 import { placeText } from './paintTools';
 import { useProdUi } from './prodUi';
@@ -36,9 +36,9 @@ export function RoadSetup() {
   const [sel, setSel] = useState<{ guia?: CatalogItem | null; eixo?: CatalogItem | null }>({});
   const [open, setOpen] = useState<'guia' | 'eixo' | null>(null);
   const closePicker = useCallback(() => setOpen(null), []);
-  const byId = (id?: string) => (id === '' ? null : all?.find((c) => c.id === id && c.active));
-  const guia = sel.guia !== undefined ? sel.guia : byId(last.guia);
-  const eixo = sel.eixo !== undefined ? sel.eixo : byId(last.eixo);
+  const byId = (id: string | undefined, p: LinePosition) => (id === '' ? null : all ? lineFor(all, id, p) : undefined);
+  const guia = sel.guia !== undefined ? sel.guia : byId(last.guia, 'guias');
+  const eixo = sel.eixo !== undefined ? sel.eixo : byId(last.eixo, 'eixo');
   const ready = guia !== undefined && eixo !== undefined && !!(guia || eixo);
   const start = (mode: TrackMode) => {
     if (!ready) return;

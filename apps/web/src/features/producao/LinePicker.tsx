@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ensureCatalog, listCatalog } from './catalogRepo';
 import LineChooser from './LineChooser';
-import { fixedPosition, fmtFactor, hasPosition, type CatalogItem, type LinePosition } from './model';
+import { fmtFactor, positionFor, type CatalogItem, type LinePosition } from './model';
 import { btn, useLive } from './ui';
 
 export default function LinePicker({ title, position, value, none, onClose, children }: {
@@ -18,7 +18,7 @@ export default function LinePicker({ title, position, value, none, onClose, chil
 }) {
   const [picked, setPicked] = useState<CatalogItem | null | undefined>(value ?? undefined);
   const all = useLive(listCatalog, []);
-  const list = useMemo(() => (all ?? []).filter((c) => c.active && hasPosition(c) && (fixedPosition(c) ?? position) === position), [all, position]);
+  const list = useMemo(() => (all ?? []).filter((c) => c.active && positionFor(c) === position), [all, position]);
   useEffect(() => void ensureCatalog(), []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -40,7 +40,7 @@ export default function LinePicker({ title, position, value, none, onClose, chil
       </div>
       <footer className="shrink-0 border-t border-sky-700 bg-slate-900 px-3 py-3">
         <div className="mx-auto max-w-3xl space-y-2">
-          <p className="text-sm font-semibold">{picked === undefined ? 'Escolha o tipo, a largura e o traço/espaço' : picked ? `${picked.name} · fator ${fmtFactor(picked.factor)}` : none}</p>
+          <p className="text-sm font-semibold">{picked === undefined ? 'Escolha o tipo, a espessura e o traço/espaço' : picked ? `${picked.name} · fator ${fmtFactor(picked.factor)}` : none}</p>
           {children(picked)}
         </div>
       </footer>

@@ -12,7 +12,7 @@ import { useSyncStore } from '../sync/syncStore';
 import { ensureCatalog, listCatalog } from './catalogRepo';
 import { addToSheet, removeLines } from './docRepo';
 import BarsForm from './BarsForm';
-import { BAR_WIDTH, CATEGORIES, barsQty, POSITION_LABEL, calcText, categoryOf, choosable, configOf, fixedPosition, fmt, fmtFactor, hasBars, hasPosition, lineArea, lineName, needsImage, newLine, parseQty, passes, qtyText, roundQty, searchCatalog, type CatalogItem, type Category, type LinePosition, type MarkUnit } from './model';
+import { BAR_WIDTH, CATEGORIES, barsQty, POSITION_LABEL, calcText, categoryOf, choosable, configOf, fmt, fmtFactor, hasBars, hasPosition, lineArea, lineName, needsImage, newLine, parseQty, passes, positionFor, qtyText, roundQty, searchCatalog, type CatalogItem, type Category, type LinePosition, type MarkUnit } from './model';
 import { usePaintFlow, type Choice, type Stage } from './paintFlow';
 import { TOOLS, measuredQty, placeText, runTool } from './paintTools';
 import LineChooser from './LineChooser';
@@ -45,8 +45,13 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
   const body = useRef<HTMLDivElement>(null);
   const existing = useLive(async () => (stage.measurementId ? (await measureDb.measurements.get(stage.measurementId)) ?? null : null), [stage.measurementId]);
   const unit = existing ? measuredQty(existing).unit : null;
+  // a medida já diz se é eixo ou guias: só os tipos dessa posição (as guias não são LBC nem LBT)
+  const known = existing ? roleOf(existing) : null;
   const all = useLive(listCatalog, []);
-  const usable = useMemo(() => (all ?? []).filter((c) => choosable(c) && (!unit || c.unit === unit)), [all, unit]);
+  const usable = useMemo(
+    () => (all ?? []).filter((c) => choosable(c) && (!unit || c.unit === unit) && (!known || known === 'ambos' || !hasPosition(c) || positionFor(c) === known)),
+    [all, unit, known],
+  );
   const list = useMemo(() => (q.trim() ? searchCatalog(usable, q) : usable.filter((c) => categoryOf(c) === category)), [usable, q, category]);
 
   useEffect(() => {
@@ -56,9 +61,8 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
   }, [close]);
   useEffect(() => void body.current?.scrollTo(0, 0), [category]);
 
-  // a medida já diz se é eixo ou guias: fica logo escolhido
-  const known = existing ? roleOf(existing) : null;
-  const pick = (item: CatalogItem | null, variant = '') => setChoice(item && { item, variant, position: hasPosition(item) ? (fixedPosition(item) ?? (known === 'ambos' ? undefined : (known ?? undefined))) : undefined });
+  // a posição vem do tipo: as guias nas guias, as outras linhas no eixo
+  const pick = (item: CatalogItem | null, variant = '') => setChoice(item && { item, variant, position: positionFor(item) });
   const asLines = !q.trim() && category === 'linhas';
 
   return (
@@ -187,7 +191,7 @@ function Confirm({ stage }: { stage: At<'confirmar'> }) {
   const { go, close } = usePaintFlow.getState();
   const { projects, activeProject } = useSyncStore();
   const m = useLive(async () => (measurementId ? (await measureDb.measurements.get(measurementId)) ?? null : null), [measurementId]);
-  const [position, setPosition] = useState(choice.position ?? fixedPosition(c));
+  const [position, setPosition] = useState(choice.position ?? positionFor(c));
   const [zone, setZone] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);

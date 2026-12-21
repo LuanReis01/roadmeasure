@@ -3,15 +3,14 @@ import { useMemo, useState } from 'react';
 import { userName } from '../pk/identity';
 import { listCatalog } from './catalogRepo';
 import BarsForm from './BarsForm';
-import { TYPE_LABEL, barsQty, choosable, fixedPosition, fmt, fmtFactor, hasBars, hasPosition, lineArea, needsImage, newLine, parseQty, passes, qtyText, searchCatalog, type Bars, type CatalogItem, type LinePosition, type MarkType, type ProdLine } from './model';
-import { MarkImage, Note, PositionPicker, btnMain, input, useLive } from './ui';
+import { TYPE_LABEL, barsQty, choosable, fmt, fmtFactor, hasBars, lineArea, needsImage, newLine, parseQty, passes, positionFor, qtyText, searchCatalog, type Bars, type CatalogItem, type LinePosition, type MarkType, type ProdLine } from './model';
+import { MarkImage, Note, btnMain, input, useLive } from './ui';
 
 export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promise<boolean> }) {
   const [type, setType] = useState<MarkType>('spray');
   const [q, setQ] = useState('');
   const [group, setGroup] = useState('');
   const [zone, setZone] = useState('');
-  const [chosen, setChosen] = useState<LinePosition>();
   const [openId, setOpenId] = useState<string | null>(null);
   const [done, setDone] = useState('');
   const all = useLive(listCatalog, []);
@@ -19,8 +18,8 @@ export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promi
   const groups = useMemo(() => [...new Set(ofType.map((c) => c.group))], [ofType]);
   const list = useMemo(() => searchCatalog(group ? ofType.filter((c) => c.group === group) : ofType, q), [ofType, group, q]);
 
-  /** undefined = não se aplica; null = falta escolher */
-  const positionOf = (c: CatalogItem) => (hasPosition(c) ? (fixedPosition(c) ?? chosen ?? null) : undefined);
+  /** undefined = não se aplica. As guias contam nas guias (× 2); as outras linhas não são guias e contam uma vez. */
+  const positionOf = (c: CatalogItem): Pos => positionFor(c);
 
   const add = async (c: CatalogItem, qty: number, variant = '', bars?: Bars) => {
     const position = positionOf(c);
@@ -51,12 +50,6 @@ export default function MeasurePicker({ onAdd }: { onAdd: (l: ProdLine) => Promi
           </button>
         ))}
       </div>
-      {list.some((c) => hasPosition(c) && !fixedPosition(c)) && (
-        <div>
-          <p className="mb-1 text-xs text-slate-400">Posição das próximas linhas{!chosen && <b className="text-amber-200"> — escolha para poder acrescentar</b>}</p>
-          <PositionPicker value={chosen} onChange={setChosen} />
-        </div>
-      )}
       <p className="min-h-8 text-xs text-emerald-300" role="status">{done}</p>
       {all && !list.length && <Note>Nenhum elemento corresponde à pesquisa.</Note>}
       {type === 'spray' ? (

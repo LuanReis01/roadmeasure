@@ -1340,3 +1340,17 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Resultado esperado.** A faixa passa de cerca de 93 pt para a altura da barra de estado (cerca de 59 pt). Essa parte só o iOS a pode corrigir.
 - **Verificação.** Testes automáticos com as medidas da captura e dos relatórios WebKit; navegador integrado em 375×812 e 768×1024 sem alterações. Por fazer: V55 no iPhone.
 - **Risco conhecido.** Se uma versão do iOS puser a faixa em cima e não em baixo (visto numa versão de teste do iOS 27), a barra de baixo fica junto à barra inicial do iPhone. Nesse caso, registar a captura.
+
+### 5.59 Registo — Guias, LBC e LBT como categorias independentes (2026-12-21, v0.41.0)
+
+- **Pedido.** No Medir, as Guias, a Linha Branca Contínua (LBC) e a Linha Branca Tracejada (LBT) passam a ser categorias independentes. As guias são sempre contínuas (0,10 a 0,25 m) e não são LBC, mesmo com as mesmas espessuras.
+- **Antes.** O "Tipo das guias" deixava escolher LBC, LBT e as outras linhas. A folha passava uma LBC nas guias para o bloco Guias. A LBTA aparecia num botão à parte, a repetir parte da LBT, ao lado da LBTa (abrandamento).
+- **Mudança.**
+  - Ao escolher a linha (Linhas longitudinais, Linha, 2 pontos, percurso Eixo + guias), o "Tipo de linha" mostra **Guias**, **LBC** e **LBT**, por esta ordem. As restantes ficam em "Outras linhas", todas como antes.
+  - O passo da largura chama-se "Espessura". As tracejadas da tabela "LBT/LBTA" mostram essa indicação no traço/espaço.
+  - A posição vem do tipo: as Guias (e a Guia dentada) só nas guias, contando × 2; as outras linhas nunca são guias e contam uma vez. O "Tipo das guias" só mostra Guias e Guia dentada, e o "Tipo do eixo" mostra o resto.
+  - Uma medida do mapa já marcada como guias ou eixo só mostra os tipos dessa posição.
+  - O último tipo lembrado para as guias, se era uma LBC, passa para a Guia contínua da mesma espessura. A LBC de 0,30 m não tem guia correspondente e pede nova escolha.
+  - Código em `producao/lineTypes.ts` e em `familyOf`, `positionFor` e `lineFor` (`model.ts`).
+- **Sem alteração.** Catálogo, fatores, unidades, contas (guias × 2), folha de medições e registos já feitos. Uma medição antiga de LBC nas guias continua como estava, no bloco Guias da folha; ao editá-la mostram-se as duas posições. Não há migração.
+- **Verificação.** Testes novos (`categorias-linhas.test.ts`) e bateria completa. Navegador integrado em 375×812 e 768×1024: Linhas longitudinais (Guias 0,10 a 0,25 m na posição Guias × 2; LBC 0,10 a 0,30 m e LBT no Eixo), Tipo das guias e Tipo do eixo na ferramenta Linha. Por fazer: V56 no telemóvel.

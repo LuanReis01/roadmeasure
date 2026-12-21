@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { measureDb } from '../measure/db';
 import { photoBytes } from '../photos/photoRepo';
-import { POSITION_LABEL, STATUS_LABEL, fixedPosition, type CatalogItem, type DocStatus, type LinePosition } from './model';
+import { POSITION_LABEL, STATUS_LABEL, positionFor, type CatalogItem, type DocStatus, type LinePosition } from './model';
 import { markArt } from './markArt';
 import { placeholderPng } from './placeholderPng';
 import { useLive } from './useLive';
@@ -36,13 +36,18 @@ export function StatusBadge({ s }: { s: DocStatus }) {
 }
 
 /** Campo de texto que só grava quando se sai dele (ou com Enter). */
-/** Eixo ou guias. Nos tipos "Guia…" só há uma resposta, que aparece já marcada. */
+/**
+ * Eixo ou guias. Cada linha só tem uma resposta (as guias nas guias, as outras no eixo), que aparece já marcada.
+ * Um registo antigo noutra posição mostra as duas, para se poder manter ou corrigir.
+ */
 export function PositionPicker({ item, value, onChange }: { item?: Pick<CatalogItem, 'unit' | 'name'>; value: LinePosition | undefined; onChange: (p: LinePosition) => void }) {
-  const fixed = item && fixedPosition(item);
+  const fixed = item && positionFor(item);
+  const only = fixed && (!value || value === fixed) ? fixed : undefined;
+  const on = value ?? fixed;
   return (
     <div role="radiogroup" aria-label="Posição da linha" className="grid grid-cols-2 gap-1.5">
-      {(fixed ? [fixed] : (['eixo', 'guias'] as const)).map((p) => (
-        <button key={p} type="button" role="radio" aria-checked={(fixed ?? value) === p} onClick={() => onChange(p)} className={`min-h-11 rounded-lg border px-3 py-1.5 text-sm font-medium ${fixed ? 'col-span-2' : ''} ${(fixed ?? value) === p ? 'border-sky-500 bg-sky-900 text-sky-50' : 'border-slate-600 text-slate-200'}`}>
+      {(only ? [only] : (['eixo', 'guias'] as const)).map((p) => (
+        <button key={p} type="button" role="radio" aria-checked={on === p} onClick={() => onChange(p)} className={`min-h-11 rounded-lg border px-3 py-1.5 text-sm font-medium ${only ? 'col-span-2' : ''} ${on === p ? 'border-sky-500 bg-sky-900 text-sky-50' : 'border-slate-600 text-slate-200'}`}>
           {POSITION_LABEL[p]}{p === 'guias' && <span className="font-normal"> (× 2)</span>}
         </button>
       ))}

@@ -383,3 +383,5 @@ v0.40.0: passadeiras e barras de paragem por quantidade × comprimento × 0,50 m
 v0.40.1: só a imagem DGT 2025 e sem linhas de estradas por cima da fotografia ao aproximar. Feito; falta a V54 no telemóvel.
 
 v0.40.2: faixa vazia no fundo do ecrã do iPhone reduzida à parte que é do iOS. Feito; falta a V55 no iPhone.
+
+v0.41.0: Guias, LBC e LBT como categorias independentes ao medir; as guias não são LBC. Feito; falta a V56 no telemóvel.

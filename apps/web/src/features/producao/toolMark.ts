@@ -3,7 +3,7 @@
  * na folha do dia quando se conclui. O tipo escolhido fica lembrado neste aparelho para a seguinte.
  */
 import { create } from 'zustand';
-import { hasBars, type CatalogItem, type LinePosition } from './model';
+import { hasBars, lineFor, type CatalogItem, type LinePosition } from './model';
 import type { Choice } from './paintFlow';
 
 const KEY = 'roadmeasure.pinturas.ferramenta';
@@ -48,8 +48,9 @@ export const useToolMark = create<ToolMark>((set, get) => ({
     // passadeiras e barras de paragem já não se contornam
     const area = was && !hasBars(was) ? was : undefined;
     set({
-      eixo: of(get().eixo?.id ?? last.eixo, 'ml'),
-      guias: of(get().guias?.id ?? last.guias, 'ml'),
+      // as guias só podem ser guias e o eixo nunca é guia
+      eixo: lineFor(all, get().eixo?.id ?? last.eixo, 'eixo'),
+      guias: lineFor(all, get().guias?.id ?? last.guias, 'guias'),
       ...(get().area === undefined && area ? { area: { item: area, variant: last.areaVariant ?? '' } } : {}),
     });
   },
