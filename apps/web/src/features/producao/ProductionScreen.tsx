@@ -44,7 +44,7 @@ export default function ProductionScreen() {
   }, [docId, tab, setTab, openDoc, close]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Pinturas" className="fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100">
+    <div role="dialog" aria-modal="true" aria-label="Pinturas" className="fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[var(--rm-safe-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100">
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
         {!docId && tab !== 'inicio' && <button className={btn} onClick={() => setTab('inicio')} aria-label="Voltar a Pinturas">←</button>}
         <h1 className="min-w-0 truncate font-semibold">{TITLE[tab]}</h1>

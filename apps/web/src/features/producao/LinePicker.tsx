@@ -27,7 +27,7 @@ export default function LinePicker({ title, position, value, none, onClose, chil
   }, [onClose]);
   // fora do painel da gravação: a transformação CSS dele prendia o ecrã inteiro lá dentro
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex flex-col bg-slate-950 [color-scheme:dark] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100">
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex flex-col bg-slate-950 [color-scheme:dark] pb-[var(--rm-safe-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100">
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
         <h1 className="min-w-0 flex-1 truncate font-semibold">{title}</h1>
         <button className={btn} onClick={onClose} aria-label="Fechar sem mudar">✕</button>

@@ -1331,3 +1331,12 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Mudança.** Sobre a fotografia ficam só os nomes, agora brancos com contorno. As linhas da rede nacional servem para orientação até ao zoom 15 e saem até ao 16. A estrada escolhida fica marcada ao de leve. O modo Mapa não mudou. Código em `map/overPhoto.ts`.
 - **Imagens.** Ficou só a DGT 2025. Quem tinha 2021 ou 2023 guardada passa para 2025. As áreas sem rede dessas imagens continuam na lista, com aviso, para se poderem apagar. Rotundas medidas em 2021 mantêm essa indicação.
 - **Verificação.** Testes automáticos e o serviço real em 375×812 e 768×1024 (IC2 com ER1-7 e Cernache). Por fazer: V54 em aparelho real.
+
+### 5.58 Registo — Faixa vazia no fundo do ecrã do iPhone (2026-12-21, v0.40.2)
+
+- **Pedido.** Na captura do iPhone (aplicação instalada) via-se uma faixa escura vazia por baixo da barra do zoom, com cerca de 90 pt.
+- **Causa (duas partes).** 1) Falha do iOS 26 e 27, ainda aberta (WebKit 313800 e 336512): na aplicação instalada com a barra de estado translúcida, a página fica mais curta do que o ecrã pela altura da barra de estado (59 a 62 pt) e nenhum site consegue desenhar por baixo. 2) A aplicação ainda somava a margem da barra inicial (34 pt), embora a página já acabasse acima dela.
+- **Mudança.** `pwa/iphoneGap.ts` compara, só no iPhone com a aplicação instalada, a altura da página com a do ecrã. Se falta entre 2 e 100 pt, a margem de baixo desconta o que falta. A margem passou a ser a variável `--rm-safe-bottom` em todos os ecrãs (raiz, Pinturas, escolhas de marcação, estradas, importação e menu do projeto). Fora deste caso a variável é `env(safe-area-inset-bottom)`, como antes.
+- **Resultado esperado.** A faixa passa de cerca de 93 pt para a altura da barra de estado (cerca de 59 pt). Essa parte só o iOS a pode corrigir.
+- **Verificação.** Testes automáticos com as medidas da captura e dos relatórios WebKit; navegador integrado em 375×812 e 768×1024 sem alterações. Por fazer: V55 no iPhone.
+- **Risco conhecido.** Se uma versão do iOS puser a faixa em cima e não em baixo (visto numa versão de teste do iOS 27), a barra de baixo fica junto à barra inicial do iPhone. Nesse caso, registar a captura.

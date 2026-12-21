@@ -249,7 +249,7 @@ export default function ImportDialog({ onClose, target = 'dataset' }: { onClose:
   // desenhada no topo da página: dentro do painel lateral ficaria cortada por ele
   if (onMap)
     return createPortal(
-      <div className="fixed inset-x-2 bottom-[calc(2.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-2 rounded-lg border border-pink-600 bg-slate-900 p-3 text-sm text-slate-100 shadow-xl">
+      <div className="fixed inset-x-2 bottom-[calc(2.5rem+var(--rm-safe-bottom))] z-50 mx-auto flex max-w-md flex-col gap-2 rounded-lg border border-pink-600 bg-slate-900 p-3 text-sm text-slate-100 shadow-xl">
         <p>
           A cor-de-rosa: {int(plan?.axes.length ?? 0)} eixos e {int(plan?.markers.length ?? 0)} marcos do ficheiro. Devem cair em cima das estradas.
         </p>

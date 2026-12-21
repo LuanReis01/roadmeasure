@@ -27,7 +27,7 @@ const readLast = (): { guia?: string; eixo?: string } => {
     return {};
   }
 };
-const shell = 'fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100';
+const shell = 'fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[var(--rm-safe-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100';
 
 export function RoadSetup() {
   const { close } = usePaintFlow.getState();

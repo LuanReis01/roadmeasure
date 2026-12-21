@@ -13,10 +13,16 @@ body,
   overscroll-behavior: none;
 }
 
+/* Margem da barra inicial do iPhone. pwa/iphoneGap.ts reduz-na quando o iOS já deixa esse espaço livre
+   por baixo da página (aplicação instalada); use-se sempre esta variável e não env(safe-area-inset-bottom). */
+:root {
+  --rm-safe-bottom: env(safe-area-inset-bottom);
+}
+
 /* Aplicação instalada no iPhone (barra de estado translúcida) e ecrãs com entalhe:
    o conteúdo fica fora da barra de estado, do entalhe e da barra inicial. */
 #root {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--rm-safe-bottom) env(safe-area-inset-left);
 }
 
 body {
