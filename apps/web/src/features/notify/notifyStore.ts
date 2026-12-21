@@ -4,8 +4,12 @@
  *
  * Três caminhos para o mesmo aviso, sem duplicados (o id é o mesmo): lista pedida ao servidor (ao abrir,
  * ao voltar e a cada sincronização), Supabase Realtime com a aplicação aberta, e push com ela fechada.
+ *
+ * Tipos: 'projeto-partilhado' (0012) abre o projeto; 'registo-para-validar' (0021) abre o registo em Pinturas.
  */
 import { create } from 'zustand';
+import { measureDb } from '../measure/db';
+import { useProdUi } from '../producao/prodUi';
 import { RemoteError, type Role } from '../sync/remote';
 import { beforeSignOut, centralRemote, useSyncStore } from '../sync/syncStore';
 import { checkPush, disablePush, enablePush, type PushState } from './push';
@@ -19,6 +23,10 @@ export interface AppNotification {
   projectName: string | null;
   actorName: string | null;
   role: Role | null;
+  /** registo à espera de validação (migração 0021); sem acesso ao projeto, null */
+  docId?: string | null;
+  /** "Registo diário DP-0007" */
+  docLabel?: string | null;
   createdAt: string;
   readAt: string | null;
 }
@@ -161,6 +169,9 @@ export const useNotifyStore = create<NotifyState>((set, get) => ({
       await get().markRead([id]);
       return false;
     }
+    // a notificação do sistema só traz o id: o tipo vem da lista
+    if (!saved.items.some((n) => n.id === id)) await get().refresh();
+    const notice = saved.items.find((n) => n.id === id);
     const find = () => sync().projects.find((p) => (p.remoteId ?? p.id) === projectId && !p.revoked && !p.deletedAt);
     if (!find()) {
       // projeto ainda não recebido neste aparelho: a lista vem do servidor, que confirma o acesso
@@ -174,8 +185,10 @@ export const useNotifyStore = create<NotifyState>((set, get) => ({
       return false;
     }
     await sync().setActive(p.id);
-    set({ message: null, toast: null, opened: { projectId: p.id, n: (get().opened?.n ?? 0) + 1 } });
-    if (!saved.items.some((n) => n.id === id)) await get().refresh();
+    if (notice?.kind === 'registo-para-validar') {
+      set({ message: null, toast: null });
+      await openRecord(notice.docId ?? null);
+    } else set({ message: null, toast: null, opened: { projectId: p.id, n: (get().opened?.n ?? 0) + 1 } });
     await get().markRead([id]);
     return true;
   },
@@ -204,6 +217,24 @@ export const useNotifyStore = create<NotifyState>((set, get) => ({
 
   dismiss: () => set({ toast: null, message: null }),
 }));
+
+const waitSync = async () => {
+  for (let i = 0; useSyncStore.getState().busy && i < 120; i++) await new Promise((r) => setTimeout(r, 500));
+};
+
+/** Abre em Pinturas o registo do aviso (recebe-o primeiro, se ainda não estiver neste aparelho). */
+async function openRecord(docId: string | null) {
+  let doc = docId ? await measureDb.prodDocs.get(docId) : undefined;
+  if (docId && !doc) {
+    await waitSync();
+    await useSyncStore.getState().syncNow();
+    doc = await measureDb.prodDocs.get(docId);
+  }
+  const ui = useProdUi.getState();
+  ui.show(doc?.kind === 'folha' ? 'registos' : 'diarios');
+  if (doc && !doc.deletedAt) ui.openDoc(doc.id);
+  else if (docId) useNotifyStore.setState({ message: 'O registo ainda não chegou a este aparelho. Sincronize quando houver rede.' });
+}
 
 /** Abre o projeto pedido por uma notificação do sistema (ou espera que a pessoa entre na conta). */
 async function follow(t: { id: string; projectId: string }) {

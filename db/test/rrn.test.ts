@@ -49,7 +49,7 @@ describe('importação da RRN', () => {
     await db.exec(gen.sql);
     const r = await db.query<{ n: number }>('select count(*)::int n from rm.road_axes');
     expect(r.rows[0].n).toBe(gen.axes);
-  });
+  }, 60000); // reimporta a rede inteira: com a bateria completa em paralelo passa dos 5 s
   it('utilizadores autenticados leem; não alteram', async () => {
     await createUser(db, '00000000-0000-4000-8000-0000000000e1', 'Utilizador E (teste)');
     await asUser(db, '00000000-0000-4000-8000-0000000000e1');

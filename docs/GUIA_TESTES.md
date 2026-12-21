@@ -191,6 +191,13 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 ### 0.19 Migração 0020 (passadeira por barras de 3 m) — **já não é precisa**
 Desde a v0.40.0 as passadeiras medem-se por quantidade × comprimento, sem migração. Se já a aplicou, não há problema: não é preciso desfazer nada.
 
+### 0.20 Aplicar a migração 0021 no Supabase (aviso de registo à espera de validação) — **por aplicar**
+Só depois da 0012 e da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0021_avisos_registos.sql`](../db/migrations/0021_avisos_registos.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) from pg_trigger where tgname = 'registo_notificar';` → **1**.
+3. Sem a 0021 tudo funciona como antes; só não há aviso de registo à espera.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -371,6 +378,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V56** Guias, LBC e LBT separadas (v0.41.0; telemóvel ou tablet) | 1) **Medir → Linhas longitudinais**: ver o "Tipo de linha". 2) Tocar em **Guias**. 3) Tocar em **LBC** e depois em **LBT** com 0,10 m. 4) **Medir → Linha → Guias (× 2)**. 5) **Eixo**. | 1) Aparecem Guias, LBC e LBT, por esta ordem; o resto está em "Outras linhas". 2) Espessuras 0,10 a 0,25 m; ao escolher uma, a posição é "Guias (× 2)". 3) LBC tem 0,10 a 0,30 m e LBT mostra os traço/espaço; a posição é "Eixo". 4) "Tipo das guias" só tem Guias e Guia dentada. 5) "Tipo do eixo" tem LBC, LBT e as outras, sem guias. |
 | **V57** Linha à mão e caixa curta (v0.42.0; telemóvel ou tablet) | 1) Ligar o GPS no botão **GPS**. 2) **Medir → Linha**. 3) Tocar em **Eixo** (ou **Guias**), escolher o tipo e a espessura e tocar em **Usar**. 4) Tocar em 2 ou 3 pontos no mapa e em **Concluir**. 5) **Medir → 2 pontos → Iniciar**; no início, **Adicionar ponto**; andar uns metros e tocar em **Ponto final**. | 1) O mapa vai para a sua posição. 2) A Linha está em "À mão" e o mapa deixa de andar atrás da posição; não há botão "+ GPS". A outra opção chama-se "Ajustar à estrada". 3) A caixa fica curta: o comprimento, uma linha com o tipo ("Mudar") e uma fila de botões. 4) Os pontos ficam onde tocou; a medição vai para a folha como antes. 5) Depois de Iniciar só aparecem "Adicionar ponto" e "Ponto final" (com o GPS ± m por cima). "Ponto final" guarda a medição com a posição desse momento. |
 | **V58** O dono valida (v0.43.0; com a sua conta) | 1) **Entrar** com a sua conta e esperar pela sincronização. 2) **Pinturas**, escolher a empreitada e abrir **Registo Diário**. 3) Tocar em "registo(s) à espera da sua validação" e abrir o registo. 4) Tocar em **Validar** e confirmar. 5) Repetir até **Aprovar**. | 1) Fica "Sincronizado". 3) O registo enviado está na lista. 4) O registo passa a "Em validação" e o histórico mostra a validação com a sua função. 5) Fica "Aprovado". Em **Mais opções → Empreitada** aparecem todas as funções marcadas para si. |
+| **V59** Aviso de registo à espera (v0.44.0; depois da migração 0021) | 1) No telemóvel, com a sua conta: **sino → Ativar notificações neste aparelho** (se ainda não estiver) → **Enviar um ensaio**. 2) Criar um registo diário com uma medição e tocar em **Submeter**. 3) Fechar a aplicação e esperar um minuto. 4) Tocar na notificação (ou, com a aplicação aberta, no aviso por cima do mapa → **Abrir**). | 1) Chega "As notificações estão a funcionar neste aparelho." Se aparecer "Falta configurar o envio na base central", os avisos só aparecem com a aplicação aberta (ver [NOTIFICACOES](NOTIFICACOES.md) §2, passo 2). 2) No sino aparece "Registo diário DP-… está à espera da sua validação · nome da empreitada". 3) Chega a notificação do sistema "Registo à espera da sua validação". 4) Abre o registo em Pinturas, com o botão **Validar**; o aviso fica lido. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

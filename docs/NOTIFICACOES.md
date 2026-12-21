@@ -2,6 +2,8 @@
 
 Quando alguém é adicionado a um projeto, recebe um aviso com o nome do projeto e de quem partilhou. Tocar no aviso abre o projeto e marca o aviso como lido.
 
+**Desde a v0.44.0 (migração 0021):** quando um registo de produção chega a um passo de validação, recebe o aviso quem tem a função desse passo na empreitada; se ninguém a tiver, o dono. Tocar no aviso abre o registo em Pinturas. Quem acabou de validar não é avisado do passo seguinte. Fica no máximo um destes avisos por ler, por empreitada: o do registo mais recente (a lista "À minha espera", em Pinturas, mostra todos).
+
 ## 1. Como funciona
 
 ```
@@ -16,6 +18,7 @@ O aviso guardado na base (1) é o que conta: quem estiver sem rede encontra-o ao
 | Peça | Onde |
 |---|---|
 | Tabelas, gatilho, permissões, funções | `db/migrations/0012_notificacoes.sql` |
+| Aviso de registo à espera de validação | `db/migrations/0021_avisos_registos.sql` |
 | Central, tempo real e push na aplicação | `apps/web/src/features/notify/` |
 | Receção com a aplicação fechada | `apps/web/src/pwa/sw.ts` (`push`, `notificationclick`) |
 | Serviço de envio (sem bibliotecas) | `apps/push/` |
@@ -27,6 +30,9 @@ O aviso guardado na base (1) é o que conta: quem estiver sem rede encontra-o ao
 Supabase → **SQL Editor** → novo separador → colar `db/migrations/0012_notificacoes.sql` → **Run** → "Success".
 
 Só com este passo já funcionam a central e o tempo real.
+
+### Passo 1b: migração 0021 (aviso de registos à espera)
+Supabase → **SQL Editor** → novo separador → colar `db/migrations/0021_avisos_registos.sql` → **Run** → "Success". Precisa da 0012 e da 0015.
 
 ### Passo 2: avisos com a aplicação fechada (opcional)
 Abrir https://roadmeasure.engluanreis.workers.dev/configurar-push.html e seguir os passos no ecrã. A página cria as chaves no próprio navegador e tem botões para copiar:

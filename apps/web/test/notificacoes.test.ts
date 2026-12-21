@@ -12,6 +12,8 @@ import { connectRealtime } from '../src/features/notify/realtime';
 import { pushSupport } from '../src/features/notify/push';
 import { notificationUrl, pushNotification } from '../src/pwa/swLogic';
 import { loadSw } from './sw-env';
+import { CATALOG_SEED } from '../src/features/producao/catalogSeed';
+import { newLine } from '../src/features/producao/model';
 
 const A = '00000000-0000-4000-8000-0000000022a0';
 const B = '00000000-0000-4000-8000-0000000022b0';
@@ -214,6 +216,29 @@ describe('central de notificações contra a base real', () => {
     expect(S.useSyncStore.getState().activeProject).toBe(before);
     expect(JSON.stringify(S.useSyncStore.getState().projects)).not.toContain('Alheio');
   });
+
+  it('registo à espera da validação (0021): o aviso abre o registo em Pinturas e fica lido', async () => {
+    const pid = randomUUID();
+    const did = randomUUID();
+    await asUser(db, B);
+    await db.query('select rm.sync_push($1::jsonb)', [JSON.stringify([{ op_id: randomUUID(), entity: 'project', id: pid, base_rev: null, data: { name: 'Obra do Bruno', deviceId: 'd' } }])]);
+    const data = { number: '', date: '2026-12-21', cliente: '', local: '', centroCusto: '', chefe: 'B', responsavel: '', notes: '', lines: [newLine(CATALOG_SEED.find((c) => c.id === 'lbc-012')!, { qty: 2, by: 'B' })], photos: [], folhas: [], equipa: [], meios: [], materiais: [], textos: {} };
+    const r = await db.query<{ r: { doc: { rev: number } } }>('select rm.prod_save($1::jsonb, null, $2, $3) r', [JSON.stringify({ id: did, projectId: pid, kind: 'diario', deletedAt: null, data }), randomUUID(), '']);
+    await db.query("select rm.prod_transition($1, 'submeter', $2, '', '')", [did, r.rows[0].r.doc.rev]);
+    swListeners[0]({ data: { type: 'AVISO' } });
+    await vi.waitFor(() => expect(st().items.some((x) => x.docId === did)).toBe(true));
+    const n = st().items.find((x) => x.docId === did)!;
+    expect(n).toMatchObject({ kind: 'registo-para-validar', projectId: pid, projectName: 'Obra do Bruno', docLabel: 'Registo diário DP-0001', readAt: null });
+    const { useProdUi } = await import('../src/features/producao/prodUi');
+    const opened = st().opened;
+    // pela notificação do sistema (só traz o id e a empreitada)
+    swListeners[0]({ data: { type: 'ABRIR_PROJETO', id: n.id, projectId: pid } });
+    await vi.waitFor(() => expect(useProdUi.getState()).toMatchObject({ open: true, view: 'diarios', docId: did }), { timeout: 15000 });
+    expect(S.useSyncStore.getState().projects.find((p) => p.id === S.useSyncStore.getState().activeProject)?.remoteId).toBe(pid);
+    expect(st().opened).toBe(opened); // não abre o painel das medições por cima
+    await vi.waitFor(() => expect(st().items.find((x) => x.id === n.id)!.readAt).not.toBeNull());
+    useProdUi.getState().close();
+  }, 30000);
 
   it('ao sair da conta, os avisos deixam de se ver', async () => {
     await S.useSyncStore.getState().signOut();

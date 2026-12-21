@@ -8,6 +8,14 @@ import type { PushState } from './push';
 const when = (iso: string) => new Date(iso).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
 
 function text(n: AppNotification) {
+  if (n.kind === 'registo-para-validar') {
+    if (!n.projectId) return 'Registo de uma empreitada a que já não tem acesso';
+    return (
+      <>
+        <b>{n.docLabel ?? 'Um registo'}</b> está à espera da sua validação · <b>{n.projectName}</b>
+      </>
+    );
+  }
   if (!n.projectId) return 'Partilha de um projeto a que já não tem acesso';
   return (
     <>
@@ -64,7 +72,7 @@ function Center({ onClose }: { onClose: () => void }) {
         <p className="text-xs text-slate-400">As notificações ainda não estão ativas na base central (falta a migração 0012).</p>
       ) : (
         <>
-          {s.items.length === 0 && <p className="text-xs text-slate-400">Sem notificações. Quando alguém partilhar um projeto consigo, o aviso aparece aqui.</p>}
+          {s.items.length === 0 && <p className="text-xs text-slate-400">Sem notificações. Quando alguém partilhar um projeto consigo ou um registo ficar à sua espera, o aviso aparece aqui.</p>}
           {unread.length > 1 && (
             <button onClick={() => void s.markRead(unread.map((n) => n.id))} className="py-1 text-xs text-sky-300 hover:underline">
               Marcar todas como lidas

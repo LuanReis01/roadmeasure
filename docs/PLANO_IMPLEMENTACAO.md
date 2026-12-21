@@ -389,3 +389,5 @@ v0.41.0: Guias, LBC e LBT como categorias independentes ao medir; as guias não 
 v0.42.0: Linha sempre à mão, sem seguir o GPS; "Ajustar à estrada"; caixa curta na Linha e só "Adicionar ponto"/"Ponto final" no 2 pontos. Feito; falta a V57 no telemóvel.
 
 v0.43.0: o dono da empreitada valida os registos (assume todas as funções ao decidir, com confirmação da base central). Feito; falta a V58 com a conta real.
+
+v0.44.0: aviso (sino, tempo real e notificação do sistema) quando um registo fica à espera de quem o valida; migração 0021. Feito; falta aplicar a 0021 no Supabase e a V59 no telemóvel.
