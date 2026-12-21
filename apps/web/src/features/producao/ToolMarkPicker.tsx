@@ -11,8 +11,11 @@ const AreaPicker = lazy(() => import('./AreaPicker'));
 const row = 'flex w-full items-center gap-2 rounded-lg border border-slate-600 px-2.5 py-1.5 text-left text-slate-200 hover:bg-slate-800 disabled:opacity-40 pointer-coarse:min-h-11';
 const hint = <p className="text-slate-400">Ao concluir, entra sozinha na folha de medições.</p>;
 
-/** `started`: já há pontos. Fica numa linha só, para não tapar o mapa no telemóvel. */
-export function LineMark({ disabled, started }: { disabled?: boolean; started?: boolean }) {
+/**
+ * `started`: já há pontos. Fica numa linha só, para não tapar o mapa no telemóvel.
+ * `onReady`: a escolha ficou feita (o que se mede e os tipos), para a caixa dar lugar ao mapa.
+ */
+export function LineMark({ disabled, started, onReady }: { disabled?: boolean; started?: boolean; onReady?: () => void }) {
   const [full, setFull] = useState(false);
   const role = useMeasureStore((s) => s.role);
   const setRole = useMeasureStore((s) => s.setRole);
@@ -30,7 +33,10 @@ export function LineMark({ disabled, started }: { disabled?: boolean; started?: 
   const want = (r: LineRole | null) => {
     const p = missing(r);
     setOpen(p ? { p, next: r } : null);
-    if (!p) setRole(r);
+    if (!p) {
+      setRole(r);
+      onReady?.();
+    }
   };
   const shown = ([['guias', hasGuias(role)], ['eixo', hasEixo(role)]] as const).filter(([, on]) => on);
   if (started && !full)
@@ -65,6 +71,22 @@ export function LineMark({ disabled, started }: { disabled?: boolean; started?: 
         </Suspense>
       )}
     </>
+  );
+}
+
+/** Numa linha só: o que se mede e os tipos escolhidos. Tocar volta às opções. */
+export function LineSummary({ onOpen, disabled }: { onOpen: () => void; disabled?: boolean }) {
+  const role = useMeasureStore((s) => s.role);
+  const mark = useToolMark();
+  const shown = ([['guias', hasGuias(role)], ['eixo', hasEixo(role)]] as const).filter(([, on]) => on);
+  return (
+    <button type="button" className={row} disabled={disabled} onClick={onOpen}>
+      <span className="min-w-0 flex-1 truncate">
+        <b className="text-amber-100">{role ? ROLE_LABEL[role] : 'Só medir'}</b>
+        {shown.map(([p]) => <span key={p} className="text-slate-400"> · {mark[p]?.name ?? 'falta o tipo'}</span>)}
+      </span>
+      <span className="shrink-0 text-sky-300 underline">Mudar</span>
+    </button>
   );
 }
 

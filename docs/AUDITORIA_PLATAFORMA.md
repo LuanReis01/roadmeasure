@@ -1354,3 +1354,17 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
   - Código em `producao/lineTypes.ts` e em `familyOf`, `positionFor` e `lineFor` (`model.ts`).
 - **Sem alteração.** Catálogo, fatores, unidades, contas (guias × 2), folha de medições e registos já feitos. Uma medição antiga de LBC nas guias continua como estava, no bloco Guias da folha; ao editá-la mostram-se as duas posições. Não há migração.
 - **Verificação.** Testes novos (`categorias-linhas.test.ts`) e bateria completa. Navegador integrado em 375×812 e 768×1024: Linhas longitudinais (Guias 0,10 a 0,25 m na posição Guias × 2; LBC 0,10 a 0,30 m e LBT no Eixo), Tipo das guias e Tipo do eixo na ferramenta Linha. Por fazer: V56 no telemóvel.
+
+
+### 5.60 Registo — Linha à mão e caixa que dá lugar ao mapa (2026-12-21, v0.42.0)
+
+- **Pedido.** 1) A Linha é sempre desenho livre, à mão, e não começa pela localização. 2) "Pela estrada" passa a "Ajustar à estrada". 3) Na Linha, depois de escolher o que se mede (guias e/ou eixo) e a espessura, a caixa sai da frente para se marcarem os pontos; no 2 pontos, depois de Iniciar, ficam só "Adicionar ponto" e "Ponto final".
+- **Antes.** A Linha lembrava a última escolha "Pela estrada". Com o GPS ligado, o mapa voltava sempre à posição e a Linha tinha um botão "+ GPS". A caixa da Linha ocupava metade do ecrã do telemóvel até ao fim. No 2 pontos, a caixa mostrava a lista dos pontos, coordenadas, rumo e dicas enquanto se media.
+- **Mudança.**
+  - A Linha abre sempre em "À mão". "Ajustar à estrada" continua disponível e vale só para essa linha. Ao abrir a Linha (e a cada ponto tocado), o mapa deixa de seguir a posição GPS e sai do modo carro; o GPS continua ligado. O botão "+ GPS" saiu da Linha (continua na Área e o 2 pontos é a medição com o GPS).
+  - "Ajustar à estrada" na Linha e no 2 pontos; no menu, "Do ponto 1 ao ponto 2, ajustado à estrada"; no resultado, "(ajustada à estrada…)". Os nomes guardados e as origens nos relatórios não mudam.
+  - Linha: depois de "Usar" (ou de "Só medir"), ou no 1.º ponto, a caixa fica curta: comprimento, uma linha com o que se mede e o tipo ("Mudar"), a conta guias/eixo e uma fila de botões (desfazer, refazer, apagar, cancelar, Concluir). "Opções" abre tudo outra vez e "Esconder" volta a fechar.
+  - 2 pontos: depois de Iniciar, só "Ponto n de 2 · GPS ± m" (ou "À espera do GPS…"/"Sem posições recentes do GPS"), ✕, "Adicionar ponto" e "Ponto final". "Ponto final" com 1 ponto junta a posição GPS recente como último ponto e guarda; com 2, guarda. Sem posição recente fica desativado (não se inventam posições).
+  - Código em `measureStore.ts` (`startDraw`, `addVertex`, `stopGpsFollow`), `MeasureTool.tsx`, `TwoPointPanel.tsx` (`finalPoint`) e `ToolMarkPicker.tsx` (`LineSummary`, `onReady`).
+- **Sem alteração.** Cálculos, folha de medições (guias × 2), encaixe no eixo, cálculo pela estrada, medições já guardadas e o motor GPS.
+- **Verificação.** Testes novos (`linha-a-mao.test.ts`), `linha-estrada.test.ts` ajustado (escolhe "Ajustar à estrada" depois de abrir) e bateria completa. Navegador integrado em 375×812 e 768×1024, com uma posição GPS simulada só nesse navegador: a Linha abre em "À mão", o mapa deixa de seguir o GPS, a caixa encolhe depois de "Usar" e os botões cabem numa fila; o 2 pontos mostra só os dois botões e o "Ponto final" guarda. Dados de ensaio apagados. Por fazer: V57 no telemóvel.

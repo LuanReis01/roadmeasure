@@ -101,7 +101,7 @@ export default function MapRail() {
 
   const tools: ToolRow[] = [
     { key: 'linha', label: 'Linha', hint: 'Comprimento por vários pontos', icon: 'M4 18 L10 8 L15 14 L20 5', color: 'text-rose-300', run: draw('linha') },
-    { key: 'distancia', label: '2 pontos', hint: followRoad ? 'Do ponto 1 ao ponto 2, pela estrada' : 'Do ponto 1 ao ponto 2, em linha reta', icon: 'M5 19 C9 19 9 5 19 5 M5 19h.01 M19 5h.01', iconW: 2.5, color: 'text-rose-300', run: () => {
+    { key: 'distancia', label: '2 pontos', hint: followRoad ? 'Do ponto 1 ao ponto 2, ajustado à estrada' : 'Do ponto 1 ao ponto 2, em linha reta', icon: 'M5 19 C9 19 9 5 19 5 M5 19h.01 M19 5h.01', iconW: 2.5, color: 'text-rose-300', run: () => {
       // medição entre 2 pontos: abre o painel com Iniciar (não começa a desenhar logo)
       setMenu(false);
       usePaintFlow.getState().close();

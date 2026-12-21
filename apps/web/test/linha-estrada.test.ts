@@ -24,6 +24,8 @@ const curve = (a: LonLat, b: LonLat, refs = ['EN1']): RoadPath => {
 };
 async function draw(points: LonLat[]) {
   st().startDraw('linha');
+  // a Linha começa sempre à mão: escolhe-se "Ajustar à estrada" no painel
+  st().setFollowLine(true);
   for (const p of points) st().addVertex(p);
   return (await st().finish())!;
 }
@@ -70,8 +72,11 @@ describe('Linha a seguir a estrada', () => {
   });
 
   it('à mão: como sempre, sem pedir caminhos', async () => {
-    st().setFollowLine(false);
-    const m = await draw([p(A), p(B)]);
+    // a Linha começa sempre à mão
+    st().startDraw('linha');
+    st().addVertex(p(A));
+    st().addVertex(p(B));
+    const m = (await st().finish())!;
     expect(m).toMatchObject({ coords: [p(A), p(B)], origin: 'desenho', name: 'Linha 1' });
     expect(roadPath).not.toHaveBeenCalled();
   });
@@ -89,6 +94,7 @@ describe('Linha a seguir a estrada', () => {
   it('entra na folha com o comprimento da estrada (guias × 2)', async () => {
     useToolMark.getState().setLine('guias', CATALOG_SEED.find((c) => c.id === 'lbc-015')!);
     st().startDraw('linha');
+    st().setFollowLine(true);
     st().setRole('guias');
     st().addVertex(p(A));
     st().addVertex(p(B));

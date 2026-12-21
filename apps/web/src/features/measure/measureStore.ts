@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { isOrthoKind, type LonLat, type MeasureKind } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
+import { useGpsStore } from '../gps/gpsStore';
 import { buildOrthoMeta, showMeasureImagery } from './orthoMeasure';
 import type { Measurement, MeasureOrigin } from './db';
 import { createMeasurement, deleteMeasurement, listMeasurements, restoreMeasurement, updateMeasurement, type NewMeasurement } from './measureRepo';
@@ -133,6 +134,12 @@ async function toSheet(m: Measurement, kind: MeasureKind, role: LineRole | null,
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
+/** O mapa deixa de seguir a posição GPS (e sai do modo carro), para se desenhar à vontade. O GPS continua ligado. */
+function stopGpsFollow() {
+  const g = useGpsStore.getState();
+  if (g.follow || g.drive) g.setFollow(false);
+}
+
 export const useMeasureStore = create<MeasureState>((set, get) => ({
   list: [],
   deleted: [],
@@ -180,7 +187,9 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   },
 
   startDraw(kind) {
-    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null, twoPoint: null, ...(kind === 'distancia' ? {} : { role: null }) });
+    // Linha: desenho livre, começa sempre à mão (pedido do utilizador, 2026-12-21)
+    set({ draft: { kind, coords: [], editingId: null, origin: 'desenho', gpsAccuracy: null, selected: null }, past: [], future: [], selectedId: null, notice: null, twoPoint: null, ...(kind === 'distancia' ? {} : { role: null }), ...(kind === 'linha' ? { followLine: false } : {}) });
+    if (kind === 'linha') stopGpsFollow();
     // rotunda / meia rotunda: medir sobre a ortofoto DGT mais recente
     if (isOrthoKind(kind)) showMeasureImagery();
     // medição por pontos pela estrada: preparar já a rede (em segundo plano) para o 2.º toque ser imediato
@@ -222,6 +231,8 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     const acc = gpsAccuracy === undefined ? d.gpsAccuracy : Math.max(d.gpsAccuracy ?? 0, gpsAccuracy);
     const origin: MeasureOrigin = gpsAccuracy !== undefined && d.coords.length === 0 ? 'gps' : d.origin;
     set({ draft: { ...d, coords: [...d.coords, p], gpsAccuracy: acc, origin, selected: null } });
+    // um ponto marcado à mão na Linha: o mapa deixa de voltar para a posição GPS
+    if (d.kind === 'linha' && gpsAccuracy === undefined) stopGpsFollow();
   },
   insertVertex(i, p) {
     const d = get().draft;

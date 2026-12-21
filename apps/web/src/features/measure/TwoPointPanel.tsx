@@ -1,13 +1,14 @@
 /**
- * Medição entre 2 pontos com o GPS, em três passos: Iniciar → Adicionar ponto → Finalizar.
+ * Medição entre 2 pontos com o GPS, em três passos: Iniciar → Adicionar ponto → Ponto final.
  *
  * Reaproveita o desenho existente: Iniciar abre o rascunho "2 pontos" (`startDraw`) e liga o GPS;
- * Adicionar ponto é o antigo "+ GPS" (`addVertex` com a posição e a precisão declarada); Finalizar é o
- * "Concluir" (`finish`, com o cálculo pela estrada ou em linha reta). Tocar no mapa continua a colocar
- * pontos, como antes. Iniciar não cria pontos.
+ * Adicionar ponto é o antigo "+ GPS" (`addVertex` com a posição e a precisão declarada); Ponto final junta a
+ * posição GPS como 2.º ponto (se ainda faltar) e conclui (`finish`, ajustada à estrada ou em linha reta).
+ * Tocar no mapa continua a colocar pontos, como antes. Iniciar não cria pontos.
+ * Depois de Iniciar a caixa fica só com os dois botões e uma linha de estado (pedido do utilizador, 2026-12-21).
  */
 import { useEffect, useState } from 'react';
-import { formatLength, geodesicAzimuth } from '@roadmeasure/geo';
+import { formatLength } from '@roadmeasure/geo';
 import { GPS_STOPPED, useGpsStore } from '../gps/gpsStore';
 import { isStale } from '../gps/follow';
 import { quantities } from './db';
@@ -40,6 +41,20 @@ function ensureGps() {
   else if (GPS_STOPPED.includes(g.status)) g.retryNow();
 }
 
+/**
+ * Ponto final: com 1 ponto, junta a posição GPS recente como último ponto; com os 2, só conclui.
+ * Sem posição recente não faz nada (não se inventam posições).
+ */
+export function finalPoint() {
+  const g = useGpsStore.getState();
+  const s = useMeasureStore.getState();
+  const n = s.draft?.kind === 'distancia' ? s.draft.coords.length : 0;
+  const fresh = !!g.fix && g.status === 'ok' && !isStale(g.fix);
+  if (n === 1 && fresh) s.addVertex(g.fix!.lonLat, g.fix!.accuracy);
+  else if (n !== 2) return null;
+  return useMeasureStore.getState().finish();
+}
+
 export function startTwoPoint() {
   ensureGps();
   useMeasureStore.getState().startDraw('distancia');
@@ -51,7 +66,7 @@ function RoadChoice({ disabled }: { disabled?: boolean }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Como medir entre os 2 pontos">
       {[
-        { v: true, label: 'Pela estrada', title: `Segue o eixo da Rede Rodoviária Nacional (curvas, rotundas, ramos). Pontos a menos de ${ROAD_SNAP_M} m de uma estrada nacional.` },
+        { v: true, label: 'Ajustar à estrada', title: `Segue o eixo da Rede Rodoviária Nacional (curvas, rotundas, ramos). Pontos a menos de ${ROAD_SNAP_M} m de uma estrada nacional.` },
         { v: false, label: 'Linha reta', title: 'Distância geodésica em linha reta entre os 2 pontos' },
       ].map((o) => (
         <button
@@ -70,22 +85,18 @@ function RoadChoice({ disabled }: { disabled?: boolean }) {
   );
 }
 
-const fmtCoord = (p: [number, number]) => `${p[1].toFixed(6)}, ${p[0].toFixed(6)}`;
-
 export default function TwoPointPanel() {
   const draft = useMeasureStore((s) => s.draft);
   const twoPoint = useMeasureStore((s) => s.twoPoint);
   const routing = useMeasureStore((s) => s.routing);
-  const followRoad = useMeasureStore((s) => s.followRoad);
   const list = useMeasureStore((s) => s.list);
   const role = useMeasureStore((s) => s.role);
   const painting = usePaintFlow((s) => s.stage?.at === 'medir');
-  const { addVertex, finish, cancel, closeTwoPoint } = useMeasureStore.getState();
+  const { addVertex, cancel, closeTwoPoint } = useMeasureStore.getState();
   const status = useGpsStore((s) => s.status);
   const fix = useGpsStore((s) => s.fix);
   const running = draft?.kind === 'distancia' && !draft.editingId;
   const coords = draft?.coords ?? [];
-  const draftAcc = draft?.gpsAccuracy ?? null;
   // a posição envelhece sem posições novas: relógio para reavaliar se é recente
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -106,15 +117,54 @@ export default function TwoPointPanel() {
 
   const saved = twoPoint?.phase === 'done' ? list.find((m) => m.id === twoPoint.savedId) : undefined;
   const n = running ? coords.length : 0;
-  const gpsLine = !running
-    ? null
-    : fresh
-      ? `GPS agora ± ${Math.round(fix!.accuracy)} m${draftAcc !== null ? ` · pior nos pontos ± ${Math.round(draftAcc)} m` : ''} (declarada)`
-      : status === 'off' || status === 'requesting'
-        ? 'A ligar o GPS…'
-        : fix && isStale(fix)
-          ? 'Sem posições recentes do GPS: espere que o sinal volte.'
-          : 'À espera da posição GPS…';
+
+  const gpsShort = fresh
+    ? `GPS ± ${Math.round(fix!.accuracy)} m`
+    : status === 'off' || status === 'requesting'
+      ? 'A ligar o GPS…'
+      : fix && isStale(fix)
+        ? 'Sem posições recentes do GPS'
+        : 'À espera do GPS…';
+
+  // a medir: só os dois botões e uma linha de estado, para o mapa ficar livre
+  if (phase === 'running')
+    return (
+      <div
+        className="absolute bottom-2 left-2 right-[4.5rem] z-20 rounded-xl border border-rose-500/70 bg-slate-900/95 text-xs shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(30rem,calc(100%-1rem))] sm:-translate-x-1/2 pointer-coarse:text-sm"
+        role="region"
+        aria-label="Medir entre 2 pontos"
+      >
+        <div className="flex items-center gap-2 px-3 pt-1.5">
+          <span className="min-w-0 flex-1 truncate">
+            <b className="text-rose-300">{routing ? 'A calcular…' : n < 2 ? `Ponto ${n + 1} de 2` : `2 pontos · ${formatLength(quantities({ kind: 'distancia', coords, multiplier: 1, width: null }).geo.length)}`}</b>
+            <span className={fresh ? 'text-slate-400' : 'text-amber-300'}> · {gpsShort}</span>
+          </span>
+          <button onClick={close} disabled={routing} className="shrink-0 rounded px-2 py-0.5 text-base leading-none text-slate-400 hover:bg-slate-700 hover:text-slate-100" aria-label="Cancelar a medição" title="Cancelar a medição">
+            ✕
+          </button>
+        </div>
+        <div className="flex gap-2 px-3 py-2">
+          <button
+            className={`${big} bg-blue-700 text-white hover:bg-blue-600`}
+            disabled={!fresh || n >= 2 || routing}
+            onClick={() => fix && addVertex(fix.lonLat, fix.accuracy)}
+            title={n >= 2 ? 'Já tem os 2 pontos' : fresh ? 'Registar a posição GPS atual como ponto' : 'À espera de uma posição GPS recente'}
+          >
+            <Svg d={PIN_PLUS} />
+            Adicionar ponto
+          </button>
+          <button
+            className={`${big} bg-rose-600 text-white hover:bg-rose-500`}
+            disabled={routing || n === 0 || (n === 1 && !fresh)}
+            onClick={() => void finalPoint()}
+            title={n === 2 ? 'Terminar e guardar a medição' : 'Registar a posição GPS atual como último ponto e guardar'}
+          >
+            <Svg d={CHECK} />
+            Ponto final
+          </button>
+        </div>
+      </div>
+    );
 
   return (
     <div
@@ -140,37 +190,8 @@ export default function TwoPointPanel() {
         {phase !== 'done' && !painting && role === 'ambos' && !running && <RoadHint />}
         {phase === 'setup' && (
           <>
-            <p>Toque em <b className="text-white">Iniciar</b> para ligar o GPS. Depois, em cada ponto, toque em <b className="text-white">Adicionar ponto</b>.</p>
+            <p>Toque em <b className="text-white">Iniciar</b> para ligar o GPS. Depois, no 1.º ponto, toque em <b className="text-white">Adicionar ponto</b> e, no último, em <b className="text-white">Ponto final</b>.</p>
             <RoadChoice />
-          </>
-        )}
-
-        {phase === 'running' && (
-          <>
-            <ol className="space-y-0.5">
-              {[0, 1].map((i) => (
-                <li key={i} className="flex gap-2">
-                  <span className={i < n ? 'text-green-400' : 'text-slate-500'}>{i < n ? '✓' : '○'}</span>
-                  <span className="text-slate-400">Ponto {i + 1}</span>
-                  <span className="font-mono text-slate-200">{i < n ? fmtCoord(coords[i]) : '—'}</span>
-                </li>
-              ))}
-            </ol>
-            {n === 2 && (
-              <p className="text-slate-400">
-                Rumo {Math.round((geodesicAzimuth(coords[0], coords[1]) + 360) % 360)}° · {followRoad ? 'pela estrada ao finalizar' : 'em linha reta'}
-              </p>
-            )}
-            <p className={fresh ? 'text-slate-400' : 'text-amber-300'}>{gpsLine}</p>
-            {!fresh && draftAcc !== null && <p className="text-slate-500">Pior precisão nos pontos: ± {Math.round(draftAcc)} m</p>}
-            <p className="text-slate-500">
-              {routing
-                ? 'A calcular o caminho pela estrada…'
-                : n < 2
-                  ? `No ponto ${n + 1}, toque em Adicionar ponto (ou no mapa).`
-                  : 'Toque em Finalizar para guardar.'}
-            </p>
-            {n < 2 && <RoadChoice disabled={routing} />}
           </>
         )}
 
@@ -194,7 +215,7 @@ export default function TwoPointPanel() {
                 {' '}
                 como <b className="text-white">{saved.name}</b>: <span className="font-mono text-base text-white">{formatLength(quantities(saved).geo.length)}</span>{' '}
                 <span className="text-slate-400">
-                  ({saved.origin === 'estrada' ? 'pela estrada' : 'em linha reta'}
+                  ({saved.origin === 'estrada' ? 'ajustada à estrada' : 'em linha reta'}
                   {saved.gpsAccuracy !== null ? `, GPS ± ${Math.round(saved.gpsAccuracy)} m` : ''})
                 </span>
               </>
@@ -207,33 +228,10 @@ export default function TwoPointPanel() {
 
       {/* no telemóvel, um botão por linha (largos e fáceis de tocar); no computador, lado a lado */}
       <div className="flex flex-col gap-2 border-t border-slate-700 px-3 py-2 sm:flex-row">
-        {phase !== 'running' ? (
-          <button className={`${big} bg-rose-600 text-white hover:bg-rose-500`} onClick={startTwoPoint}>
-            <Svg d={PLAY} fill />
-            {phase === 'done' ? 'Iniciar nova medição' : 'Iniciar'}
-          </button>
-        ) : (
-          <>
-            <button
-              className={`${big} bg-blue-700 text-white hover:bg-blue-600`}
-              disabled={!fresh || n >= 2 || routing}
-              onClick={() => fix && addVertex(fix.lonLat, fix.accuracy)}
-              title={n >= 2 ? 'Já tem os 2 pontos' : fresh ? 'Registar a posição GPS atual como ponto' : 'À espera de uma posição GPS recente'}
-            >
-              <Svg d={PIN_PLUS} />
-              Adicionar ponto
-            </button>
-            <button
-              className={`${big} bg-rose-600 text-white hover:bg-rose-500`}
-              disabled={n < 2 || routing}
-              onClick={() => void finish()}
-              title={n < 2 ? 'Precisa dos 2 pontos' : 'Terminar e guardar a medição'}
-            >
-              <Svg d={CHECK} />
-              {routing ? 'A calcular…' : 'Finalizar'}
-            </button>
-          </>
-        )}
+        <button className={`${big} bg-rose-600 text-white hover:bg-rose-500`} onClick={startTwoPoint}>
+          <Svg d={PLAY} fill />
+          {phase === 'done' ? 'Iniciar nova medição' : 'Iniciar'}
+        </button>
       </div>
     </div>
   );

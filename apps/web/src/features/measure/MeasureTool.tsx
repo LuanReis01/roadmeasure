@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { centroidLonLat, formatArea, formatLength, geodesicAzimuth, isOrthoKind, measure, orthoCurve, pointSigma, type MeasureKind } from '@roadmeasure/geo';
 import { metersPerPixel } from '../../store/mapStore';
 import { ORTHO_MIN_ZOOM, measureImagery, orthoBlocker, showMeasureImagery } from './orthoMeasure';
@@ -11,7 +11,7 @@ import { canFinish, followsRoad, useDrawing } from './useDrawing';
 import { followedNow, straightText, useLegs } from './lineRoad';
 import { ROAD_SNAP_M } from './roadMeasure';
 import { RoadHint } from './RolePicker';
-import { AreaMark, LineMark } from '../producao/ToolMarkPicker';
+import { AreaMark, LineMark, LineSummary } from '../producao/ToolMarkPicker';
 import { roleText } from './roleText';
 import { usePaintFlow } from '../producao/paintFlow';
 import { linksByMeasurement } from '../producao/docRepo';
@@ -53,6 +53,18 @@ export default function MeasureTool() {
     if (!loaded) void load();
   }, [loaded, load]);
 
+  // Linha nova: a caixa abre-se para escolher o que se mede e encolhe quando fica tudo escolhido ou no 1.º ponto,
+  // para dar lugar ao mapa (pedido do utilizador, 2026-12-21)
+  const lineNew = draft?.kind === 'linha' && !draft.editingId;
+  const nPoints = draft?.coords.length ?? 0;
+  const [setup, setSetup] = useState(true);
+  useEffect(() => {
+    if (lineNew) setSetup(true);
+  }, [lineNew]);
+  useEffect(() => {
+    if (lineNew && nPoints === 1) setSetup(false);
+  }, [lineNew, nPoints]);
+
   // medições guardadas no mapa (a que está a ser editada fica escondida)
   useEffect(() => {
     if (map && styleReady) setSavedMeasurements(map, list, selectedId, draft?.editingId ?? null, paint);
@@ -92,6 +104,7 @@ export default function MeasureTool() {
     : null;
   const blocker = ortho ? orthoBlocker(baseMode, imagery, zoom, imageryDown, draft.coords, imageryBlank) : null;
   const roadMode = twoPoints && followRoad && !draft.editingId;
+  const compact = lineNew && !setup;
   const hint = ortho
     ? draft.kind === 'rotunda'
       ? draft.coords.length < 3
@@ -124,7 +137,7 @@ export default function MeasureTool() {
       <div className="absolute bottom-2 left-2 right-[4.5rem] z-20 rounded-xl border border-rose-500/70 bg-slate-900/95 text-xs shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(36rem,calc(100%-1rem))] sm:-translate-x-1/2 pointer-coarse:text-sm">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-slate-700 px-3 py-2">
           <span className="font-semibold text-rose-300">
-            {draft.editingId ? 'A editar' : 'Nova medição'} · {KIND_TITLE[draft.kind]}
+            {compact ? KIND_TITLE[draft.kind] : `${draft.editingId ? 'A editar' : 'Nova medição'} · ${KIND_TITLE[draft.kind]}`}
           </span>
           {(draft.kind === 'linha' || (twoPoints && draft.coords.length === 2)) && <span className="font-mono text-base text-white">{formatLength(r.length)}</span>}
           {twoPoints && draft.coords.length === 2 && (
@@ -138,7 +151,7 @@ export default function MeasureTool() {
               <span className="text-slate-400">perímetro {formatLength(r.length)}</span>
             </>
           )}
-          {!twoPoints && (
+          {!twoPoints && !compact && (
             <span className="text-slate-400">
               {draft.coords.length} {draft.kind === 'pontos' ? 'elementos' : road ? 'pontos' : 'vértices'}
             </span>
@@ -150,14 +163,27 @@ export default function MeasureTool() {
             </>
           )}
           {draft.gpsAccuracy !== null && <span className="text-slate-400">GPS ± {Math.round(draft.gpsAccuracy)} m</span>}
+          {lineNew && (
+            <button type="button" className="ml-auto rounded px-2 py-0.5 text-sky-300 underline hover:bg-slate-800 pointer-coarse:py-1.5" disabled={routing} onClick={() => setSetup(!setup)}>
+              {setup ? 'Esconder' : 'Opções'}
+            </button>
+          )}
         </div>
         {!draft.editingId && <PaintStrip qty={ready || draft.kind === 'pontos' ? quantities({ kind: draft.kind, coords: shape, multiplier: 1, width: null }).main.value : null} />}
-        {draft.kind === 'linha' && !draft.editingId && (
+        {compact && (road?.pending || straight || (!painting) || (role && ready)) && (
+          <div className="space-y-1 border-b border-slate-700 px-3 py-1.5">
+            {!painting && <LineSummary onOpen={() => setSetup(true)} disabled={routing} />}
+            {role && ready && <p className="text-slate-300">{roleText(r.length, role)}</p>}
+            {road && road.pending > 0 && <p className="text-slate-400">A calcular o caminho pela estrada…</p>}
+            {straight && <p className="text-amber-200">{straight}</p>}
+          </div>
+        )}
+        {lineNew && setup && (
           <div className="space-y-1 border-b border-slate-700 px-3 py-2">
             <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Traçado da linha">
               {[
                 { v: false, label: 'À mão', title: 'Linhas retas entre os pontos' },
-                { v: true, label: 'Pela estrada', title: `O traçado acompanha o eixo da Rede Rodoviária Nacional entre os pontos. Pontos a menos de ${ROAD_SNAP_M} m de uma estrada nacional.` },
+                { v: true, label: 'Ajustar à estrada', title: `O traçado acompanha o eixo da Rede Rodoviária Nacional entre os pontos. Pontos a menos de ${ROAD_SNAP_M} m de uma estrada nacional.` },
               ].map((o) => (
                 <button
                   key={o.label}
@@ -176,9 +202,9 @@ export default function MeasureTool() {
             {straight && <p className="text-amber-200">{straight}</p>}
           </div>
         )}
-        {draft.kind === 'linha' && !draft.editingId && !painting && (
+        {lineNew && setup && !painting && (
           <div className="space-y-1.5 border-b border-slate-700 px-3 py-2">
-            <LineMark started={draft.coords.length > 0} />
+            <LineMark onReady={() => setSetup(false)} />
             {role === 'ambos' && !draft.coords.length && <RoadHint />}
             {role && ready && <p className="text-slate-300">{roleText(r.length, role)}</p>}
           </div>
@@ -209,13 +235,15 @@ export default function MeasureTool() {
             )}
           </div>
         )}
+        {(!compact || nPoints === 0 || r.errors.length > 0) && (
         <div className="px-3 py-1.5 text-slate-400">
           {r.errors.length && draft.coords.length >= (draft.kind === 'area' || ortho ? 3 : 2) && !twoPoints ? <span className="text-red-300">{r.errors.join(' ')}</span> : hint}
         </div>
+        )}
         {twoPoints && !draft.editingId && (
           <div className="flex flex-wrap gap-1.5 px-3 pb-2" role="radiogroup" aria-label="Como medir entre os 2 pontos">
             {[
-              { v: true, label: 'Pela estrada', title: `Segue o eixo da Rede Rodoviária Nacional (curvas, rotundas, ramos). Pontos a menos de ${ROAD_SNAP_M} m de uma estrada nacional.` },
+              { v: true, label: 'Ajustar à estrada', title: `Segue o eixo da Rede Rodoviária Nacional (curvas, rotundas, ramos). Pontos a menos de ${ROAD_SNAP_M} m de uma estrada nacional.` },
               { v: false, label: 'Linha reta', title: 'Distância geodésica em linha reta entre os 2 pontos' },
             ].map((o) => (
               <button
@@ -232,22 +260,23 @@ export default function MeasureTool() {
             ))}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-700 px-3 py-2">
-          <button className={grey} onClick={undo} disabled={!past.length || routing} title="Desfazer (Ctrl+Z)">
-            ↶ Desfazer
+        <div className={`flex flex-wrap items-center border-t border-slate-700 px-3 py-2 ${compact ? 'gap-1' : 'gap-1.5'}`}>
+          <button className={grey} onClick={undo} disabled={!past.length || routing} title="Desfazer (Ctrl+Z)" aria-label="Desfazer">
+            {compact ? '↶' : '↶ Desfazer'}
           </button>
-          <button className={grey} onClick={redo} disabled={!future.length || routing} title="Refazer (Ctrl+Y)">
-            ↷ Refazer
+          <button className={grey} onClick={redo} disabled={!future.length || routing} title="Refazer (Ctrl+Y)" aria-label="Refazer">
+            {compact ? '↷' : '↷ Refazer'}
           </button>
           <button
             className={grey}
             onClick={removeLast}
             disabled={!draft.coords.length || routing}
             title={draft.selected !== null ? 'Apagar o vértice selecionado (Delete)' : 'Apagar o último ponto colocado (Delete)'}
+            aria-label="Apagar o ponto"
           >
-            ⌫ Apagar
+            {compact ? '⌫' : '⌫ Apagar'}
           </button>
-          {gpsOn && !ortho && (
+          {gpsOn && !ortho && draft.kind !== 'linha' && (
             <button
               className={`${btn} bg-blue-700 text-white hover:bg-blue-600`}
               disabled={!fix || routing}
@@ -257,15 +286,15 @@ export default function MeasureTool() {
               + GPS{fix ? ` ± ${Math.round(fix.accuracy)} m` : ''}
             </button>
           )}
-          {!twoPoints && !ortho && !followsRoad() && (
+          {!twoPoints && !ortho && !followsRoad() && !compact && (
             <label className="flex cursor-pointer items-center gap-1.5 px-1 text-slate-300" title="Os pontos colocados perto de uma estrada da rede nacional são encaixados no eixo oficial (IP)">
               <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} className="h-4 w-4 accent-rose-500" />
               Encaixar no eixo
             </label>
           )}
           <span className="flex-1" />
-          <button className={`${btn} text-slate-300 hover:bg-slate-700`} disabled={routing} onClick={() => (!draft.coords.length || confirm('Cancelar a medição em curso?')) && cancel()}>
-            Cancelar
+          <button className={`${btn} text-slate-300 hover:bg-slate-700`} disabled={routing} onClick={() => (!draft.coords.length || confirm('Cancelar a medição em curso?')) && cancel()} aria-label="Cancelar" title="Cancelar a medição">
+            {compact ? '✕' : 'Cancelar'}
           </button>
           {!(roadMode && draft.coords.length < 2) && (
             <button className={`${btn} bg-rose-600 font-semibold text-white hover:bg-rose-500`} disabled={!ready || r.errors.length > 0 || routing || !!blocker} onClick={() => void finish()}>
