@@ -4,8 +4,8 @@ import { sha256Hex } from '../photos/photoRepo';
 import { centralRemote, useSyncStore } from '../sync/syncStore';
 import { imageToServer } from './catalogRepo';
 import { fromServer } from './docRepo';
-import type { CatalogItem, ProdFunc, Step } from './model';
-import type { PaintImage, ProdDoc } from './types';
+import { FUNCS, type CatalogItem, type ProdFunc, type Step } from './model';
+import type { PaintImage, ProdDoc, ProdSettings } from './types';
 
 export function api() {
   if (!centralRemote || !useSyncStore.getState().user) throw new Error('É preciso entrar na base central (botão "Entrar", no cabeçalho).');
@@ -21,9 +21,15 @@ const plain = async <T>(p: Promise<T>): Promise<T> => {
 };
 
 export type Decision = 'validar' | 'devolver' | 'rejeitar' | 'cancelar' | 'revisao';
-export async function decide(doc: ProdDoc, action: Decision, o: { notes?: string; reason?: string }) {
+/**
+ * `asOwner`: o dono da empreitada decide um passo sem ter essa função. Primeiro fica com todas as funções
+ * nesta empreitada (pedido do utilizador, 2026-12-21: "tenho todas as permissões"); a base central só o
+ * aceita ao dono e regista-o no histórico do projeto.
+ */
+export async function decide(doc: ProdDoc, action: Decision, o: { notes?: string; reason?: string }, asOwner?: ProdSettings) {
   const a = api();
   if (doc.opId || doc.syncRev === null) throw new Error('Há alterações deste registo por enviar. Sincronize primeiro.');
+  if (asOwner) await setFunctions(doc.projectId, asOwner.me, FUNCS);
   const r = await plain(a.transition(doc.id, action, doc.syncRev, o.notes ?? '', o.reason ?? ''));
   await measureDb.prodDocs.put(fromServer(r.doc, doc.projectId));
 }

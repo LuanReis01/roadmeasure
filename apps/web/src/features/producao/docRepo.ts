@@ -299,8 +299,14 @@ export function docLines(doc: ProdDoc, all: ProdDoc[]): { own: ProdLine[]; linke
   return { own: doc.data.lines, linked, every: uniqueLines([...doc.data.lines, ...linked.flatMap((x) => x.lines)]) };
 }
 
-/** Passos que a pessoa pode decidir agora. */
+/** É o dono da empreitada (pode dar a si próprio todas as funções; a base central confirma). */
+export const isOwnerIn = (set: ProdSettings | undefined) => !!set && set.people.some((p) => p.userId === set.me && p.role === 'dono');
+
+/** Passos que a pessoa pode decidir agora: com a função do passo ou, sendo o dono, assumindo as funções. */
 export function canDecide(doc: ProdDoc, set: ProdSettings | undefined): boolean {
-  return !!set && doc.step !== null && !!doc.workflow && !isLockedFinal(doc) && set.mine.includes(doc.workflow[doc.step]);
+  return !!set && doc.step !== null && !!doc.workflow && !isLockedFinal(doc) && (set.mine.includes(doc.workflow[doc.step]) || isOwnerIn(set));
 }
+
+/** O dono decide sem ter ainda a função do passo: antes de decidir, fica com todas as funções nesta empreitada. */
+export const decidesAsOwner = (doc: ProdDoc, set: ProdSettings | undefined): boolean => canDecide(doc, set) && !set!.mine.includes(doc.workflow![doc.step!]);
 const isLockedFinal = (d: ProdDoc) => !['submetido', 'em-validacao', 'validado'].includes(d.status);

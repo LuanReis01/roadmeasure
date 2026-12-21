@@ -12,7 +12,7 @@ import { decide, type Decision } from './actions';
 import { listCatalog } from './catalogRepo';
 import DiarySections from './DiarySections';
 import { DocHistory, LinkedFolhas, Steps, SyncLine, when } from './DocParts';
-import { canDecide, canFix, cancelSubmit, deleteDoc, docLines, docNumber, docTitle, keepMine, lockReason, refreshLine, removeLine, requestSubmit, restoreDoc, saveData, setPosition, updateLine, useServerVersion as takeServerVersion } from './docRepo';
+import { canDecide, canFix, decidesAsOwner, cancelSubmit, deleteDoc, docLines, docNumber, docTitle, keepMine, lockReason, refreshLine, removeLine, requestSubmit, restoreDoc, saveData, setPosition, updateLine, useServerVersion as takeServerVersion } from './docRepo';
 import LinesTable, { type LineActions } from './LinesTable';
 import MeasurePicker from './MeasurePicker';
 import { ACTION_LABEL, PAINT_KIND_LABEL, STATUS_LABEL, STEP_LABEL, fmt, fmtDay, lineName, paintKind, possibleDuplicates, submitProblems, totals, type DocData, type PaintKind } from './model';
@@ -81,6 +81,7 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
   const kindOfLines = paintKind({}, lines.every);
   const step = doc.workflow && doc.step !== null ? doc.workflow[doc.step] : null;
   const mayDecide = canDecide(doc, ctx.settings);
+  const asOwner = decidesAsOwner(doc, ctx.settings);
   const office = mine.some((f) => f === 'responsavel_obra' || f === 'direcao_producao');
   const waiting = ['submetido', 'em-validacao', 'validado'].includes(doc.status);
   const wasSubmitted = doc.events.some((e) => e.action === 'submeter');
@@ -133,7 +134,7 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
         setAsk(null);
         void useSyncStore.getState().syncNow();
       }
-    } else if (ask && (await run(() => decide(doc, ask as Decision, ask === 'validar' ? { notes: text } : { reason: text })))) setAsk(null);
+    } else if (ask && (await run(() => decide(doc, ask as Decision, ask === 'validar' ? { notes: text } : { reason: text }, asOwner ? ctx.settings : undefined)))) setAsk(null);
   };
 
   return (
@@ -312,6 +313,7 @@ export default function DocEditor({ id, onBack, onOpen }: { id: string; onBack: 
         )}
         {editable && !waiting && problems.map((p) => <p key={p} className="text-xs text-amber-300">Para submeter: {p}</p>)}
         {waiting && !mayDecide && step && <p className="text-xs text-slate-400">À espera de: {STEP_LABEL[step]}.</p>}
+        {asOwner && step && <p className="text-xs text-slate-400">À espera de: {STEP_LABEL[step]}. Como dono da empreitada, pode decidir: ao fazê-lo fica com todas as funções nesta empreitada (fica registado).</p>}
       </section>
 
       <Section title="Histórico" info={doc.events.length ? `${ACTION_LABEL[doc.events.at(-1)!.action]} · ${when(doc.events.at(-1)!.at)}` : 'só neste aparelho'}>

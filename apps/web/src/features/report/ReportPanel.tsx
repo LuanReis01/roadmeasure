@@ -16,7 +16,7 @@ import { PDF_PHOTO_LIMIT } from './photoLimits';
 import { KIND_LABEL, buildReport, filterMeasurements, reportFileName, type ReportFilters, type ReportMeta } from './reportModel';
 import { layerCounts, PK_NOTICE } from './gpkgExport';
 
-export const APP_VERSION = 'v0.42.0';
+export const APP_VERSION = 'v0.43.0';
 const KINDS: MeasureKind[] = ['linha', 'area', 'percurso', 'distancia', 'pontos'];
 
 function download(bytes: Uint8Array, name: string, type: string) {

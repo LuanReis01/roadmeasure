@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CATALOG_SEED } from '../../apps/web/src/features/producao/catalogSeed';
-import { newLine, type CatalogItem, type DocData, type ProdLine } from '../../apps/web/src/features/producao/model';
+import { FUNCS, newLine, type CatalogItem, type DocData, type ProdLine } from '../../apps/web/src/features/producao/model';
 import { placeholderPng } from '../../apps/web/src/features/producao/placeholderPng';
 import type { ServerDoc, ServerHistory, ServerSettings } from '../../apps/web/src/features/producao/types';
 import { applyMigration, asAdmin, asAnon, asUser, createDb, createUser } from './pg';
@@ -211,6 +211,26 @@ describe('0015: validação', () => {
     expect(d.status).toBe('validado');
     expect((await move(LEITOR, d, 'validar')).status).toBe('aprovado'); // fiscalização com acesso só de leitura
     await set(DONO, ['encarregado']);
+  });
+
+  it('o dono assume todas as funções (só ele) e então decide os passos; fica no histórico do projeto', async () => {
+    const set = (w: string[]) => call<ServerSettings>(DONO, 'rm.prod_settings_save($1, $2::jsonb)', [proj, JSON.stringify({ workflow: w, cliente: 'Cliente fictício' })]);
+    await set(['encarregado', 'responsavel_obra', 'direcao_producao']);
+    let d = await move(CHEFE, await folha(CHEFE, [line('lbc-012', 2)]), 'submeter');
+    expect(await err(move(DONO, d, 'validar'))).toMatch(/função/);
+    expect(await err(call(CHEFE, 'rm.prod_set_functions($1, $2, $3)', [proj, CHEFE, FUNCS]))).toMatch(/dono/);
+    const s = await call<ServerSettings>(DONO, 'rm.prod_set_functions($1, $2, $3)', [proj, DONO, FUNCS]);
+    expect([...s.mine].sort()).toEqual([...FUNCS].sort());
+    for (const st of ['em-validacao', 'validado', 'aprovado']) {
+      d = await move(DONO, d, 'validar');
+      expect(d.status).toBe(st);
+    }
+    expect(d.events.slice(-3).map((e) => [e.action, e.func])).toEqual([['validar', 'encarregado'], ['validar', 'responsavel_obra'], ['aprovar', 'direcao_producao']]);
+    await asAdmin(db);
+    const h = await db.query<{ n: number }>("select count(*)::int n from rm.history where project_id = $1 and action = 'produção: funções' and changes ->> 'membro' = $2", [proj, DONO]);
+    expect(h.rows[0].n).toBe(1);
+    await call(DONO, 'rm.prod_set_functions($1, $2, $3)', [proj, DONO, []]);
+    await set(['encarregado']);
   });
 
   it('fator por confirmar: guarda-se, mas não se submete', async () => {

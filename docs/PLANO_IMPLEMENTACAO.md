@@ -387,3 +387,5 @@ v0.40.2: faixa vazia no fundo do ecrã do iPhone reduzida à parte que é do iOS
 v0.41.0: Guias, LBC e LBT como categorias independentes ao medir; as guias não são LBC. Feito; falta a V56 no telemóvel.
 
 v0.42.0: Linha sempre à mão, sem seguir o GPS; "Ajustar à estrada"; caixa curta na Linha e só "Adicionar ponto"/"Ponto final" no 2 pontos. Feito; falta a V57 no telemóvel.
+
+v0.43.0: o dono da empreitada valida os registos (assume todas as funções ao decidir, com confirmação da base central). Feito; falta a V58 com a conta real.
