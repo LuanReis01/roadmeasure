@@ -191,7 +191,7 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 ### 0.19 Migração 0020 (passadeira por barras de 3 m) — **já não é precisa**
 Desde a v0.40.0 as passadeiras medem-se por quantidade × comprimento, sem migração. Se já a aplicou, não há problema: não é preciso desfazer nada.
 
-### 0.20 Aplicar a migração 0021 no Supabase (aviso de registo à espera de validação) — **por aplicar**
+### 0.20 Aplicar a migração 0021 no Supabase (aviso de registo à espera de validação) — **aplicada** (confirmado pelo utilizador em 2026-12-21: a verificação deu 1)
 Só depois da 0012 e da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0021_avisos_registos.sql`](../db/migrations/0021_avisos_registos.sql) → **Run**. → "Success".
