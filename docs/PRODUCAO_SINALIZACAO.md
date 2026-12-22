@@ -200,7 +200,7 @@ Estados: Rascunho, Submetido, Em validação, Devolvido para correção, Validad
 
 - São redesenhos à escala, não digitalizações, e cada um diz a sua fonte no catálogo.
 - **Controlo:** as áreas pelas cotas oficiais ficam a menos de 4% dos fatores da empresa nas setas e nos triângulos, exceto a seta tripla de 7,50 m (3,84 contra 3,63) e a M16b (cerca de 2,02 contra 1,87). O triângulo "3,22 m²" é o oficial de 6,00 m. Os fatores não foram alterados.
-- **Códigos do RST:** a migração [`0016_codigos_rst.sql`](../db/migrations/0016_codigos_rst.sql) corrige 24 elementos. Não muda fatores, e as medições feitas mantêm o código que tinham. A carga inicial da aplicação continua igual à 0015; os códigos novos chegam com a sincronização.
+- **Códigos do RST:** a migração [`0016_codigos_rst.sql`](../db/migrations/0016_codigos_rst.sql) corrige 24 elementos. Não muda fatores, e as medições feitas mantêm o código que tinham. Desde a v0.46.0 a aplicação já traz o catálogo como fica depois das migrações 0016 a 0019 (`catalogo-atual.json`, comparado com a base central por `db/test/catalogo-da-app.test.ts`); `catalogSeed.ts` continua igual à 0015.
 
   | Marcação | Antes | RST |
   |---|---|---|

@@ -393,3 +393,5 @@ v0.43.0: o dono da empreitada valida os registos (assume todas as funções ao d
 v0.44.0: aviso (sino, tempo real e notificação do sistema) quando um registo fica à espera de quem o valida; migração 0021 (aplicada no Supabase em 2026-12-21). Feito; falta a V59 no telemóvel.
 
 v0.45.0: medições avulsas (Projeto local) apagadas com um só toque, com Desfazer; cada projeto mostra só as suas medições e desenhos (medição por acabar e percurso GPS não passam de projeto; Pinturas muda o projeto do mapa). Sem migração. Feito; falta a V60 no telemóvel.
+
+v0.46.0: corrigidos os 11 erros da análise geral (percurso GPS, sincronização, toque duplo, duas contas, cópia de segurança, sessão, folha que acompanha o mapa, falhas isoladas, rede fraca, nomes repetidos, áreas cruzadas) e os fatores do catálogo que vem na aplicação. Sem migração. Feito; falta a V61 no telemóvel.
