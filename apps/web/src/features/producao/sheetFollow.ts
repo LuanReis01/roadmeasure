@@ -34,8 +34,44 @@ interface FollowState {
   keep(): void;
 }
 
+/** Uma medição retirada da folha, com as fotografias que lhe estavam ligadas. */
+export interface Taken {
+  docId: string;
+  line: ProdLine;
+  photos: string[];
+}
 /** Retiradas da folha nesta sessão: o "Desfazer" do mapa volta a pô-las. */
-const removed = new Map<string, { docId: string; line: ProdLine }[]>();
+const removed = new Map<string, Taken[]>();
+
+/** Tira estas medições das suas folhas e devolve-as, para se poderem repor. */
+export async function take(lines: { docId: string; line: ProdLine }[]): Promise<Taken[]> {
+  const out: Taken[] = [];
+  for (const docId of new Set(lines.map((l) => l.docId))) {
+    const mine = lines.filter((l) => l.docId === docId);
+    const photos = (await measureDb.prodDocs.get(docId))?.data.photos ?? [];
+    await removeLines(docId, mine.map((l) => l.line.id));
+    for (const { line } of mine) out.push({ docId, line, photos: photos.filter((p) => p.lineId === line.id).map((p) => p.id) });
+  }
+  return out;
+}
+/** Guarda o que se tirou: repor a medida no mapa volta a pôr na folha as suas marcações. */
+export function remember(taken: Taken[]) {
+  for (const t of taken) if (t.line.measurementId) removed.set(t.line.measurementId, [...(removed.get(t.line.measurementId) ?? []), t]);
+}
+export async function giveBack(taken: Taken[]): Promise<void> {
+  for (const docId of new Set(taken.map((b) => b.docId))) {
+    const doc = await measureDb.prodDocs.get(docId);
+    if (!doc || lockReason(doc)) continue; // entretanto foi submetida: fica como está (o detalhe da medida mostra-o)
+    const back = taken.filter((b) => b.docId === docId);
+    const lineOf = new Map(back.flatMap((b) => b.photos.map((p) => [p, b.line.id])));
+    await saveData(docId, (d) => ({
+      ...d,
+      lines: [...d.lines, ...back.map((b) => b.line).filter((l) => !d.lines.some((x) => x.id === l.id))],
+      photos: d.photos.map((p) => (p.lineId === null && lineOf.has(p.id) ? { ...p, lineId: lineOf.get(p.id)! } : p)),
+    }));
+  }
+  for (const t of taken) if (t.line.measurementId) removed.delete(t.line.measurementId);
+}
 
 export const useSheetFollow = create<FollowState>((set, get) => ({
   ask: null,
@@ -47,16 +83,12 @@ export const useSheetFollow = create<FollowState>((set, get) => ({
     set({ busy: true, error: null });
     try {
       const open = ask.lines.filter((l) => !l.locked);
-      for (const docId of new Set(open.map((l) => l.docId))) {
-        const mine = open.filter((l) => l.docId === docId);
-        if (ask.kind === 'apagada') {
-          await removeLines(docId, mine.map((l) => l.line.id));
-          for (const { line } of mine) removed.set(line.measurementId!, [...(removed.get(line.measurementId!) ?? []), { docId, line }]);
-        } else {
-          const qty = new Map(mine.map((l) => [l.line.id, l.qty!]));
+      if (ask.kind === 'apagada') remember(await take(open));
+      else
+        for (const docId of new Set(open.map((l) => l.docId))) {
+          const qty = new Map(open.filter((l) => l.docId === docId).map((l) => [l.line.id, l.qty!]));
           await saveData(docId, (d) => ({ ...d, lines: d.lines.map((l) => (qty.has(l.id) ? { ...l, qty: qty.get(l.id)! } : l)) }));
         }
-      }
       set({ ask: null });
     } catch (e) {
       set({ error: (e as Error).message });
@@ -77,6 +109,12 @@ async function linked(ids: string[]): Promise<Omit<FollowLine, 'qty'>[]> {
 export async function askRemoved(ms: Pick<Measurement, 'id' | 'name'>[]): Promise<void> {
   const lines = (await linked(ms.map((m) => m.id))).map((l) => ({ ...l, qty: null }));
   if (lines.length) useSheetFollow.setState({ error: null, ask: { kind: 'apagada', measurementIds: ms.map((m) => m.id), what: ms.length === 1 ? `"${ms[0].name}"` : `${ms.length} medidas`, lines } });
+}
+
+/** "Apagar todas": as marcações saem logo da folha, sem pergunta. As das folhas submetidas ficam. */
+export async function takeAll(ids: string[]): Promise<void> {
+  const open = (await linked(ids)).filter((l) => !l.locked);
+  if (open.length) remember(await measureDb.transaction('rw', [measureDb.prodDocs, measureDb.prodLog, measureDb.projects], () => take(open)));
 }
 
 /** Marcações cuja quantidade na folha já não é a da medida no mapa. */
@@ -105,12 +143,5 @@ export async function askOutdated(m: Measurement): Promise<void> {
 export async function putBack(ids: string[]): Promise<void> {
   const { ask } = useSheetFollow.getState();
   if (ask?.kind === 'apagada' && ask.measurementIds.some((id) => ids.includes(id))) useSheetFollow.setState({ ask: null });
-  const back = ids.flatMap((id) => removed.get(id) ?? []);
-  for (const docId of new Set(back.map((b) => b.docId))) {
-    const doc = await measureDb.prodDocs.get(docId);
-    if (!doc || lockReason(doc)) continue; // entretanto foi submetida: fica como está (o detalhe da medida mostra-o)
-    const lines = back.filter((b) => b.docId === docId).map((b) => b.line);
-    await saveData(docId, (d) => ({ ...d, lines: [...d.lines, ...lines.filter((l) => !d.lines.some((x) => x.id === l.id))] }));
-  }
-  for (const id of ids) removed.delete(id);
+  await giveBack(ids.flatMap((id) => removed.get(id) ?? []));
 }

@@ -7,6 +7,8 @@ import { readOnlyReason } from '../measure/projects';
 import { useSyncStore } from '../sync/syncStore';
 import { listCatalog } from './catalogRepo';
 import { docNumber, lockReason, refreshLine, removeLine, setPosition, updateLine } from './docRepo';
+import ClearAll from '../measure/ClearAll';
+import { clearLines, looseLines, undoClear } from './looseClear';
 import LinesTable, { type LineActions } from './LinesTable';
 import { CATEGORIES, POSITION_LABEL, STATUS_LABEL, TYPE_LABEL, categoryOf, configOf, fmt, fmtDay, fmtFactor, hasPosition, lineArea, lineName, measuredOf, passes, qtyText, roundQty, totals, type CatalogItem, type Category, type MarkType, type ProdLine } from './model';
 import { usePaintFlow } from './paintFlow';
@@ -37,6 +39,8 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
   const docOf = useMemo(() => new Map(rows.map((r) => [r.line.id, r.doc])), [rows]);
   const t = useMemo(() => totals(rows.map((r) => r.line)), [rows]);
   const shown = useMemo(() => rows.filter((r) => !type || r.line.type === type), [rows, type]);
+  const loose = useMemo(() => looseLines(shown), [shown]);
+  const drawing = useMeasureStore((s) => !!s.draft);
   const filtered = !!(from || to || cat);
   const name = (id: string) => names.get(id)?.name ?? '—';
 
@@ -114,28 +118,46 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
       >
         + Medir no mapa
       </button>
-      {shown.length ? (
-        <>
-          <LinesTable
-            lines={shown.map((r) => r.line)}
-            catalog={catalog}
-            actions={actions}
-            meta={(l) => [fmtDay(docOf.get(l.id)!.data.date), project ? '' : name(docOf.get(l.id)!.projectId)].filter(Boolean).join(' · ')}
-            detail={(l) => {
-              const d = docOf.get(l.id)!;
-              return <Detail l={l} doc={d} project={name(d.projectId)} item={catalog?.get(l.elementId)} canEdit={!!actions(l)} onQty={(qty) => void run(() => updateLine(d.id, l.id, { qty }))} onOpen={openDoc} />;
-            }}
-          />
-          <section className="space-y-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
-            <h3 className="font-semibold">Folha de Medição</h3>
-            <p className="text-xs text-slate-400">Com as {shown.length} medição(ões) mostradas{type ? ` (${TYPE_LABEL[type]})` : ''}.</p>
-            <button className={`${btnMain} w-full`} disabled={busy} onClick={exportModel}>Folha da empresa (Excel)</button>
-            <div className="grid grid-cols-2 gap-2">
-              <button className={btn} disabled={busy} onClick={() => exportAs('pdf')}>Exportar PDF</button>
-              <button className={btn} disabled={busy} onClick={() => exportAs('xlsx')}>Excel detalhado</button>
-            </div>
-          </section>
-        </>
+      {shown.length > 0 && (
+        <LinesTable
+          lines={shown.map((r) => r.line)}
+          catalog={catalog}
+          actions={actions}
+          meta={(l) => [fmtDay(docOf.get(l.id)!.data.date), project ? '' : name(docOf.get(l.id)!.projectId)].filter(Boolean).join(' · ')}
+          detail={(l) => {
+            const d = docOf.get(l.id)!;
+            return <Detail l={l} doc={d} project={name(d.projectId)} item={catalog?.get(l.elementId)} canEdit={!!actions(l)} onQty={(qty) => void run(() => updateLine(d.id, l.id, { qty }))} onOpen={openDoc} />;
+          }}
+        />
+      )}
+      <ClearAll
+        count={loose.length}
+        label={project ? 'Apagar todas' : 'Apagar todas as avulsas'}
+        hint={`Medições avulsas, sem projeto${filtered || type ? ' (só as mostradas)' : ''}. Apaga também as linhas e áreas no mapa. Pode desfazer. As folhas já submetidas não mudam.`}
+        busy={drawing ? 'Acabe ou cancele primeiro a medição em curso no mapa.' : null}
+        clear={async () => {
+          const done = await clearLines(loose);
+          if (done.measurementIds.includes(useMeasureStore.getState().selectedId ?? '')) useMeasureStore.getState().select(null);
+          await useMeasureStore.getState().load();
+          return done;
+        }}
+        undo={async (done) => {
+          await undoClear(done);
+          await useMeasureStore.getState().load();
+        }}
+        size={(done) => done.lines.length}
+        reset={project}
+      />
+      {shown.length > 0 ? (
+        <section className="space-y-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
+          <h3 className="font-semibold">Folha de Medição</h3>
+          <p className="text-xs text-slate-400">Com as {shown.length} medição(ões) mostradas{type ? ` (${TYPE_LABEL[type]})` : ''}.</p>
+          <button className={`${btnMain} w-full`} disabled={busy} onClick={exportModel}>Folha da empresa (Excel)</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button className={btn} disabled={busy} onClick={() => exportAs('pdf')}>Exportar PDF</button>
+            <button className={btn} disabled={busy} onClick={() => exportAs('xlsx')}>Excel detalhado</button>
+          </div>
+        </section>
       ) : (
         <Note>{rows.length && type ? `Não há medições de pintura ${TYPE_LABEL[type]}.` : filtered ? 'Não há medições com estes filtros.' : 'Ainda não há medições. No mapa, toque em Medir e escolha o tipo de sinalização.'}</Note>
       )}

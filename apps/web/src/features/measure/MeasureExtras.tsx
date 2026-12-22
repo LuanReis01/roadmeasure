@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MeasureHistoryEntry } from './db';
 import { createBackupFile, photosSize, restoreBackupFile } from '../backup/backupFile';
+import { useParts } from '../../components/parts';
 import { useElementStore } from '../elements/elementStore';
 import { usePkStore } from '../pk/pkStore';
 import { useSyncStore } from '../sync/syncStore';
@@ -62,6 +63,8 @@ export function HistoryList({ id, rev }: { id: string; rev: number }) {
 export function DeletedList() {
   const { deleted, restore } = useMeasureStore();
   const [open, setOpen] = useState(false);
+  const activeProject = useSyncStore((s) => s.activeProject);
+  const { shown, more } = useParts(deleted, activeProject);
   if (!deleted.length) return null;
   return (
     <div className="rounded border border-slate-700 p-2 text-xs">
@@ -70,7 +73,7 @@ export function DeletedList() {
       </button>
       {open && (
         <ul className="mt-2 space-y-1">
-          {deleted.map((m) => (
+          {shown.map((m) => (
             <li key={m.id} className="flex items-center gap-2">
               <span className="truncate text-slate-400">{m.name}</span>
               <button className="ml-auto shrink-0 text-sky-300 hover:underline" onClick={() => void restore(m.id)}>
@@ -80,6 +83,7 @@ export function DeletedList() {
           ))}
         </ul>
       )}
+      {open && more}
     </div>
   );
 }

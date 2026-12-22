@@ -519,6 +519,9 @@ export interface Quantity {
 
 type QInput = Pick<Measurement, 'kind' | 'coords' | 'width' | 'multiplier'> & { breaks?: number[] | null; route?: Measurement['route'] };
 
+// criado uma só vez: com milhares de medições, toLocaleString pesava mais do que a geometria
+const NF2 = new Intl.NumberFormat('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /** Grandezas geométricas + quantidade final (com largura e multiplicador). */
 export function quantities(m: QInput): { geo: MeasureResult; main: Quantity; extra: Quantity | null } {
   const geo = measure(m.kind, m.coords, m.breaks ?? []);
@@ -527,11 +530,11 @@ export function quantities(m: QInput): { geo: MeasureResult; main: Quantity; ext
   // guias: lado direito e lado esquerdo da mesma estrada
   const eixoM = role && role !== 'guias' ? m.route?.eixoM : undefined;
   const k = mult * (eixoM === undefined || !(geo.length > 0) ? roleFactor(role) : (role === 'ambos' ? 2 : 0) + Math.min(1, eixoM / geo.length));
-  const nf = (v: number, d = 2) => v.toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const nf = (v: number) => NF2.format(v);
   const times = `${mult !== 1 ? ` × ${mult}` : ''}${eixoM !== undefined ? ` · ${role === 'ambos' ? '2 guias + ' : ''}${nf(eixoM)} m de eixo` : role === 'guias' ? ' × 2 guias' : role === 'ambos' ? ' × 3 (eixo + 2 guias)' : ''}`;
   if (m.kind === 'linha') {
     const main: Quantity = { value: geo.length * k, unit: 'm', formula: `${nf(geo.length)} m${times}` };
-    const extra = m.width && m.width > 0 ? { value: geo.length * m.width * k, unit: 'm²' as const, formula: `${nf(geo.length)} m × ${nf(m.width, 2)} m${times}` } : null;
+    const extra = m.width && m.width > 0 ? { value: geo.length * m.width * k, unit: 'm²' as const, formula: `${nf(geo.length)} m × ${nf(m.width)} m${times}` } : null;
     return { geo, main, extra };
   }
   if (m.kind === 'distancia') return { geo, main: { value: geo.length * k, unit: 'm', formula: `${nf(geo.length)} m em linha reta${times}` }, extra: null };

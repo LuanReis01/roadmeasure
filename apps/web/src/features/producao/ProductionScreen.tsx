@@ -2,6 +2,7 @@
  * Ecrã Pinturas, por cima do mapa: Medições e Registo Diário. O que é de escritório (folhas e
  * validação, painel, catálogo, dados da empreitada) fica em "Mais opções".
  */
+import { useParts } from '../../components/parts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { measureDb } from '../measure/db';
 import { readOnlyReason } from '../measure/projects';
@@ -144,6 +145,7 @@ function DocList({ only, docs, project, status, setStatus, onOpen }: { only?: Do
       })
       .sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt));
   }, [docs, project, kind, status, date, q, names, settings]);
+  const { shown, more } = useParts(list, [project, kind, status, date, q].join('|'));
 
   const ro = readOnlyReason(projects.find((p) => p.id === project));
   const creating = useRef(false); // toque duplo: um só registo
@@ -191,7 +193,7 @@ function DocList({ only, docs, project, status, setStatus, onOpen }: { only?: Do
       </div>
       {docs && !list.length && <Note>{docs.some((d) => !only || d.kind === only) ? 'Nenhum registo corresponde à procura.' : 'Ainda não há registos. Toque em “+ Novo registo diário”.'}</Note>}
       <ul className="space-y-2">
-        {list.map((d) => {
+        {shown.map((d) => {
           const t = totals(docLines(d, docs!).every);
           return (
             <li key={d.id}>
@@ -210,6 +212,7 @@ function DocList({ only, docs, project, status, setStatus, onOpen }: { only?: Do
           );
         })}
       </ul>
+      {more}
     </div>
   );
 }

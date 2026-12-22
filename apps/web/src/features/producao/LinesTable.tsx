@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import type { LinePatch } from './docRepo';
 import { POSITION_LABEL, TYPE_LABEL, byGroup, calcText, fmt, fmtFactor, lineArea, lineName, hasPosition, measuredOf, needsImage, parseQty, passes, qtyText, totals, type Bars, type CatalogItem, type LinePosition, type MarkType, type ProdLine } from './model';
+import { useParts } from '../../components/parts';
 import { Field, MarkImage, PositionPicker, btn, btnDanger } from './ui';
 
 export interface LineActions {
@@ -10,6 +11,17 @@ export interface LineActions {
   position: (id: string, p: LinePosition) => void;
   refresh: (id: string, c: CatalogItem) => void;
   photo?: (id: string) => void;
+}
+
+/** As linhas de um grupo, por partes; os totais do grupo e do tipo contam sempre todas. */
+function Rows({ lines, children }: { lines: ProdLine[]; children: (l: ProdLine) => ReactNode }) {
+  const { shown, more } = useParts(lines, '');
+  return (
+    <>
+      {shown.map(children)}
+      {more && <div className="px-2 pb-1.5">{more}</div>}
+    </>
+  );
 }
 
 export default function LinesTable({ lines, actions, catalog, photos, meta, detail }: {
@@ -41,7 +53,7 @@ export default function LinesTable({ lines, actions, catalog, photos, meta, deta
                   <span>{g.group}</span>
                   <span>{fmt(g.area)} m²</span>
                 </div>
-                {g.lines.map((l) => (
+                <Rows lines={g.lines}>{(l) => (
                   <div key={l.id} className="border-t border-slate-800 first:border-t-0">
                     <button disabled={!opens} onClick={() => setSel(sel === l.id ? null : l.id)} aria-expanded={opens ? sel === l.id : undefined} className="flex w-full items-center gap-2 px-2 py-1.5 text-left">
                       {(needsImage(l) || l.imageHash) && <MarkImage hash={l.imageHash} of={l.elementId} variant={l.variant} alt={lineName(l)} className="h-11 w-14" />}
@@ -59,7 +71,7 @@ export default function LinesTable({ lines, actions, catalog, photos, meta, deta
                     {sel === l.id && detail?.(l)}
                     {sel === l.id && act(l) && <EditLine l={l} a={act(l)!} newer={newer(l, catalog)} />}
                   </div>
-                ))}
+                )}</Rows>
               </div>
             ))}
           </div>

@@ -112,8 +112,15 @@ const BULK = () => [measureDb.measurements, measureDb.history, measureDb.outbox,
 export async function deleteProjectMeasurements(projectId: string): Promise<string[]> {
   return measureDb.transaction('rw', BULK(), async () => {
     const ids = (await measureDb.measurements.where('projectId').equals(projectId).toArray()).filter((m) => !m.deletedAt).map((m) => m.id);
-    for (const id of ids) await deleteMeasurement(id);
-    return ids;
+    return deleteMeasurements(ids);
+  });
+}
+/** Apaga as medições indicadas; as que já não existem ou já estão apagadas não contam. */
+export async function deleteMeasurements(ids: string[]): Promise<string[]> {
+  return measureDb.transaction('rw', BULK(), async () => {
+    const live = (await measureDb.measurements.bulkGet(ids)).filter((m) => !!m && !m.deletedAt).map((m) => m!.id);
+    for (const id of live) await deleteMeasurement(id);
+    return live;
   });
 }
 

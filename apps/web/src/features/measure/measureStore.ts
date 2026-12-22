@@ -208,8 +208,10 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
   async removeAll() {
     const list = get().list;
     const ids = await deleteProjectMeasurements(activeProjectId());
-    set({ selectedId: null });
+    set({ selectedId: null, ...(get().twoPoint?.phase === 'done' ? { twoPoint: null } : {}) });
     await get().load();
+    await sheet((s) => s.takeAll(ids));
+    // só aparece se alguma marcação ficou: folha já submetida (informa) ou falha a gravar (pergunta)
     await sheet((s) => s.askRemoved(ids.map((id) => list.find((m) => m.id === id) ?? { id, name: 'Medida' })));
     return ids;
   },

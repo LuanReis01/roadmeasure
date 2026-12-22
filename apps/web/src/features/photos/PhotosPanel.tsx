@@ -8,6 +8,7 @@ import { usePkStore } from '../pk/pkStore';
 import { useSyncStore } from '../sync/syncStore';
 import { listTracks } from '../track/trackDb';
 import { useMapStore } from '../../store/mapStore';
+import { useParts } from '../../components/parts';
 import { downloadOriginal, downloadPhotosZip } from './photoExport';
 import { photoBytes, verifyOriginal } from './photoRepo';
 import { placeText, positionText } from './photoModel';
@@ -50,6 +51,9 @@ export default function PhotosPanel() {
 
   const live = list.filter((p) => !p.deletedAt);
   const deleted = list.filter((p) => p.deletedAt);
+  // cada miniatura lê o seu ficheiro: só se abrem as da parte mostrada (filas de 3)
+  const { shown, more } = useParts(live, activeProject, 60);
+  const gone = useParts(deleted, activeProject);
   const sel = list.find((p) => p.id === selectedId);
   if (sel) return <PhotoDetail p={sel} readOnly={!!ro} onBack={() => select(null)} />;
 
@@ -82,7 +86,7 @@ export default function PhotosPanel() {
         <p className="text-xs text-slate-400">Ainda não há fotografias neste projeto.</p>
       ) : (
         <ul className="grid grid-cols-3 gap-1.5">
-          {live.map((p) => (
+          {shown.map((p) => (
             <li key={p.id}>
               <button className="relative block w-full" onClick={() => select(p.id)} title={`${fmtTime(p.takenAt)} — ${positionText(p.position)}`}>
                 <Thumb p={p} className="aspect-square w-full rounded" />
@@ -93,6 +97,7 @@ export default function PhotosPanel() {
           ))}
         </ul>
       )}
+      {more}
       {live.length > 0 && (
         <button className={`${btn} w-full`} onClick={() => void downloadPhotosZip(list, `fotografias_${(project?.name ?? 'projeto').replace(/[^\p{L}\p{N}]+/gu, '_')}`)}>
           Exportar fotografias (ZIP: originais, lista e posições)
@@ -105,7 +110,7 @@ export default function PhotosPanel() {
           </button>
           {showDeleted && (
             <ul className="mt-1 space-y-1">
-              {deleted.map((p) => (
+              {gone.shown.map((p) => (
                 <li key={p.id} className="flex items-center gap-2 text-xs">
                   <Thumb p={p} className="h-8 w-8 rounded opacity-60" />
                   <span className="flex-1 truncate text-slate-400">{p.fileName}</span>
@@ -116,6 +121,7 @@ export default function PhotosPanel() {
               ))}
             </ul>
           )}
+          {showDeleted && gone.more}
         </div>
       )}
     </div>
