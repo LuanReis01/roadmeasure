@@ -395,3 +395,5 @@ v0.44.0: aviso (sino, tempo real e notificação do sistema) quando um registo f
 v0.45.0: medições avulsas (Projeto local) apagadas com um só toque, com Desfazer; cada projeto mostra só as suas medições e desenhos (medição por acabar e percurso GPS não passam de projeto; Pinturas muda o projeto do mapa). Sem migração. Feito; falta a V60 no telemóvel.
 
 v0.46.0: corrigidos os 11 erros da análise geral (percurso GPS, sincronização, toque duplo, duas contas, cópia de segurança, sessão, folha que acompanha o mapa, falhas isoladas, rede fraca, nomes repetidos, áreas cruzadas) e os fatores do catálogo que vem na aplicação. Sem migração. Feito; falta a V61 no telemóvel.
+
+v0.47.0: "Apagar todas" as medições avulsas no fim das duas listas (mapa e Pinturas), com os desenhos e a folha por submeter; ecrã de erro com "Recarregar"; botões do topo com 44 pontos; listas longas por partes. Sem migração. Feito; falta a V62 no telemóvel.
