@@ -4,7 +4,7 @@ import { metersPerPixel } from '../../store/mapStore';
 import { ORTHO_MIN_ZOOM, measureImagery, orthoBlocker, showMeasureImagery } from './orthoMeasure';
 import { useTrackStore } from '../track/trackStore';
 import { useMapStore } from '../../store/mapStore';
-import { setSavedMeasurements } from '../../map/measureLayer';
+import { markOf, setSavedMeasurements } from '../../map/measureLayer';
 import { useGpsStore } from '../gps/gpsStore';
 import { useMeasureStore } from './measureStore';
 import { canFinish, followsRoad, useDrawing } from './useDrawing';
@@ -16,6 +16,7 @@ import { roleText } from './roleText';
 import { usePaintFlow } from '../producao/paintFlow';
 import { linksByMeasurement } from '../producao/docRepo';
 import { useLive } from '../producao/useLive';
+import { useToolMark } from '../producao/toolMark';
 import TwoPointPanel from './TwoPointPanel';
 import PaintStrip from '../producao/PaintStrip';
 import { measureDb, quantities } from './db';
@@ -31,12 +32,15 @@ const grey = `${btn} bg-slate-700 text-slate-100 hover:bg-slate-600`;
  * Fica sempre em baixo, para não tapar a barra nem o centro do mapa.
  */
 export default function MeasureTool() {
-  useDrawing();
   const { draft, past, future, snap, followRoad, routing, notice, undo, redo, cancel, finish, removeLast, addVertex, setSnap, setFollowRoad, setNotice, list, selectedId, load, loaded, role, followLine, setFollowLine } =
     useMeasureStore();
   const painting = usePaintFlow((s) => s.stage?.at === 'medir');
   useLegs((s) => s.n);
   const paint = useLive(async () => linksByMeasurement(await measureDb.prodDocs.toArray()), []);
+  // o que se está a contornar: a marcação de Pinturas, a da ferramenta Área ou a que a área editada já tem
+  const flowMark = usePaintFlow((s) => (s.stage?.at === 'medir' ? s.stage.choice.item.id : null));
+  const toolArea = useToolMark((s) => s.area?.item.id ?? null);
+  useDrawing(draft?.kind !== 'area' ? null : draft.editingId ? markOf(paint, draft.editingId) : painting ? flowMark : toolArea);
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
   const fix = useGpsStore((s) => s.fix);

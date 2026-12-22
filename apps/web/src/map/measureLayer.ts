@@ -2,7 +2,7 @@
  * Camadas das medições: guardadas (com rótulo da quantidade) e em desenho (vértices arrastáveis,
  * pontos médios para inserir vértices, comprimento de cada segmento e linha-guia até ao cursor).
  */
-import type { GeoJSONSource, Map as MlMap, SymbolLayerSpecification } from 'maplibre-gl';
+import type { FillLayerSpecification, GeoJSONSource, LineLayerSpecification, Map as MlMap, SymbolLayerSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
 import { Route, formatArea, formatLength, isOrthoKind, measure, openRing, orthoCurve, type LonLat } from '@roadmeasure/geo';
 import { ROLE_LABEL, drawnRole, hasEixo, hasGuias, roleOf } from '../features/measure/lineRole';
@@ -10,6 +10,7 @@ import type { linksByMeasurement } from '../features/producao/docRepo';
 import type { Measurement } from '../features/measure/db';
 import { quantities } from '../features/measure/db';
 import type { Draft } from '../features/measure/measureStore';
+import { patternLines, patternOf, pxAt22 } from '../features/producao/markPattern';
 
 export const SAVED_SRC = 'measure-saved';
 export const DRAFT_SRC = 'measure-draft';
@@ -30,6 +31,37 @@ const labelLayout = (size: number): SymbolLayerSpecification['layout'] => ({
   'text-allow-overlap': true,
   'text-ignore-placement': true,
 });
+
+/** Fundo escuro por baixo do desenho, para o branco e o amarelo se verem em qualquer pavimento. */
+const GROUND = '#1f2937';
+/** De longe os traços juntavam-se numa mancha: a área fica só com a cor da marcação. */
+const HATCH_ZOOM = 17;
+type Expr = LineLayerSpecification['paint'];
+// as áreas sem desenho não levam estas propriedades: `get` sozinho daria erro na expressão
+const HATCHED = ['==', ['get', 'hatched'], true];
+const inkOr = (color: unknown) => ['case', ['has', 'ink'], ['to-color', ['get', 'ink']], ['to-color', color]];
+/** Enchimento da área: cor da marcação ao longe, fundo escuro com os traços por cima ao perto. */
+const areaFill = (color: unknown, opacity: number) =>
+  ({
+    'fill-color': ['interpolate', ['linear'], ['zoom'], HATCH_ZOOM - 0.5, inkOr(color), HATCH_ZOOM, ['case', HATCHED, ['to-color', GROUND], inkOr(color)]],
+    'fill-opacity': ['interpolate', ['linear'], ['zoom'], HATCH_ZOOM - 0.5, ['case', ['has', 'ink'], 0.45, opacity], HATCH_ZOOM, ['case', HATCHED, 0.5, ['has', 'ink'], 0.8, opacity]],
+  }) as unknown as FillLayerSpecification['paint'];
+/** Traços do desenho com a largura real no terreno (nunca menos de 1,2 píxeis). */
+const hatchPaint = {
+  'line-color': ['get', 'ink'],
+  'line-width': ['interpolate', ['exponential', 2], ['zoom'], ...[17, 18, 19, 20, 21, 22].flatMap((z) => [z, ['max', 1.2, ['*', ['get', 'w'], 2 ** (z - 22)]]])],
+} as unknown as Expr;
+
+/** Área com o desenho da marcação: o que o contorno passa a levar e os traços por dentro dele. */
+function drawnMark(elementId: string | null | undefined, coords: LonLat[]): { area: { ink?: string; hatched?: boolean }; hatch: Feature | null } {
+  const p = coords.length >= 3 ? patternOf(elementId) : null;
+  if (!p) return { area: {}, hatch: null };
+  const lines = patternLines(p, coords);
+  return {
+    area: { ink: p.ink, hatched: lines.length > 0 },
+    hatch: lines.length ? { type: 'Feature', properties: { ink: p.ink, w: pxAt22(p.width, coords[0][1]) }, geometry: { type: 'MultiLineString', coordinates: lines } } : null,
+  };
+}
 
 export function addMeasureLayers(map: MlMap) {
   if (map.getSource(SAVED_SRC)) return;
@@ -65,14 +97,15 @@ export function addMeasureLayers(map: MlMap) {
   map.addLayer({ id: 'measure-mark-eixo', type: 'line', source: SAVED_SRC, filter: isMark('eixo'), layout: { 'line-join': 'round' }, paint: { 'line-color': COLOR, 'line-width': 3, 'line-dasharray': [3, 1.5] } });
 
   // guardadas
-  map.addLayer({ id: 'measure-saved-fill', type: 'fill', source: SAVED_SRC, filter: ['all', ['!', ['has', 'mark']], ['==', ['geometry-type'], 'Polygon']], paint: { 'fill-color': sel, 'fill-opacity': 0.25 } });
+  map.addLayer({ id: 'measure-saved-fill', type: 'fill', source: SAVED_SRC, filter: ['all', ['!', ['has', 'mark']], ['==', ['geometry-type'], 'Polygon']], paint: areaFill(sel, 0.25) });
+  map.addLayer({ id: 'measure-saved-hatch', type: 'line', source: SAVED_SRC, minzoom: HATCH_ZOOM, filter: isMark('hatch'), paint: hatchPaint });
   map.addLayer({
     id: 'measure-saved-line',
     type: 'line',
     source: SAVED_SRC,
     filter: ['all', ['!', ['has', 'mark']], ['in', ['geometry-type'], ['literal', ['LineString', 'Polygon']]]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': sel, 'line-width': ['case', ['get', 'selected'], 4, 3] },
+    paint: { 'line-color': ['case', ['get', 'selected'], COLOR_SEL, ['has', 'ink'], ['get', 'ink'], COLOR], 'line-width': ['case', ['get', 'selected'], 4, 3] },
   });
   map.addLayer({
     id: 'measure-saved-point',
@@ -91,7 +124,8 @@ export function addMeasureLayers(map: MlMap) {
   });
 
   // em desenho
-  map.addLayer({ id: 'measure-draft-fill', type: 'fill', source: DRAFT_SRC, filter: ['==', ['get', 'kind'], 'shape'], paint: { 'fill-color': DRAFT, 'fill-opacity': 0.15 } });
+  map.addLayer({ id: 'measure-draft-fill', type: 'fill', source: DRAFT_SRC, filter: ['==', ['get', 'kind'], 'shape'], paint: areaFill(DRAFT, 0.15) });
+  map.addLayer({ id: 'measure-draft-hatch', type: 'line', source: DRAFT_SRC, minzoom: HATCH_ZOOM, filter: ['==', ['get', 'kind'], 'hatch'], paint: hatchPaint });
   map.addLayer({
     id: 'measure-draft-line',
     type: 'line',
@@ -157,6 +191,9 @@ function centroid(ring: LonLat[]): LonLat {
   return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 }
 
+/** Marcação com desenho próprio que uma área já tem na folha. */
+export const markOf = (paint: ReturnType<typeof linksByMeasurement> | undefined, id: string) => paint?.get(id)?.find((x) => patternOf(x.line.elementId))?.line.elementId ?? null;
+
 export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId: string | null, hiddenId: string | null, paint?: ReturnType<typeof linksByMeasurement>) {
   const src = map.getSource(SAVED_SRC) as GeoJSONSource | undefined;
   if (!src) return;
@@ -194,7 +231,9 @@ export function setSavedMeasurements(map: MlMap, list: Measurement[], selectedId
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: midAlong(m.coords) } });
     } else if (m.kind === 'area' && m.coords.length >= 3) {
       const ring = openRing(m.coords);
-      features.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } });
+      const mark = drawnMark(markOf(paint, m.id), ring);
+      features.push({ type: 'Feature', properties: { ...props, ...mark.area }, geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } });
+      if (mark.hatch) features.push({ ...mark.hatch, properties: { ...props, ...mark.hatch.properties, mark: 'hatch' } });
       features.push({ type: 'Feature', properties: { ...props, label }, geometry: { type: 'Point', coordinates: centroid(ring) } });
     } else if (isOrthoKind(m.kind) && m.coords.length >= 2) {
       // rotunda: o círculo ajustado; meia rotunda: o arco (os pontos marcados por cima)
@@ -218,8 +257,11 @@ export function formatValue(v: number, unit: 'm' | 'm²' | 'un'): string {
   return `${v.toLocaleString('pt-PT')} un`;
 }
 
-/** `parts`: traçado pela estrada de cada troço (entre dois pontos do rascunho), em vez da linha reta. */
-export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | null, parts?: LonLat[][]) {
+/**
+ * `parts`: traçado pela estrada de cada troço (entre dois pontos do rascunho), em vez da linha reta.
+ * `elementId`: marcação que se está a contornar, para a desenhar já dentro da área.
+ */
+export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | null, parts?: LonLat[][], elementId?: string | null) {
   const src = map.getSource(DRAFT_SRC) as GeoJSONSource | undefined;
   if (!src) return;
   if (!draft) return src.setData(empty);
@@ -240,8 +282,11 @@ export function setDraftData(map: MlMap, draft: Draft | null, cursor: LonLat | n
       features.push({ type: 'Feature', properties: { kind: 'mid', insertAt: i + 1 }, geometry: { type: 'Point', coordinates: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } });
     }
   } else if (draft.kind !== 'pontos') {
-    if (closed) features.push({ type: 'Feature', properties: { kind: 'shape' }, geometry: { type: 'Polygon', coordinates: [[...c, c[0]]] } });
-    else if (c.length >= 2) features.push({ type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: parts ? parts.flat() : c } });
+    if (closed) {
+      const mark = drawnMark(elementId, c);
+      features.push({ type: 'Feature', properties: { kind: 'shape', ...mark.area }, geometry: { type: 'Polygon', coordinates: [[...c, c[0]]] } });
+      if (mark.hatch) features.push({ ...mark.hatch, properties: { ...mark.hatch.properties, kind: 'hatch' } });
+    } else if (c.length >= 2) features.push({ type: 'Feature', properties: { kind: 'line' }, geometry: { type: 'LineString', coordinates: parts ? parts.flat() : c } });
     if (cursor && c.length >= 1 && !(draft.kind === 'distancia' && c.length >= 2)) {
       const guide = draft.kind === 'area' && c.length >= 2 ? [c[c.length - 1], cursor, c[0]] : [c[c.length - 1], cursor];
       features.push({ type: 'Feature', properties: { kind: 'guide' }, geometry: { type: 'LineString', coordinates: guide } });

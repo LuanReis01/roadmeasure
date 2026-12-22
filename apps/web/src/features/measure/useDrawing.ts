@@ -42,7 +42,8 @@ export function canFinish(): boolean {
   return d.kind === 'linha' || d.kind === 'percurso' ? d.coords.length >= 2 : d.kind === 'area' ? d.coords.length >= 3 : d.coords.length >= 1;
 }
 
-export function useDrawing() {
+/** `elementId`: a marcação que se está a contornar, para a área aparecer já com o seu desenho. */
+export function useDrawing(elementId: string | null) {
   const map = useMapStore((s) => s.map);
   const styleReady = useMapStore((s) => s.styleReady);
   const drawing = useMeasureStore((s) => s.draft !== null);
@@ -52,7 +53,7 @@ export function useDrawing() {
     if (!map || !styleReady) return;
     const draw = () => {
       const d = useMeasureStore.getState().draft;
-      setDraftData(map, d, useMapStore.getState().cursor, followsRoad() ? followedNow(d!.coords).parts : undefined);
+      setDraftData(map, d, useMapStore.getState().cursor, followsRoad() ? followedNow(d!.coords).parts : undefined, elementId);
     };
     // a arrastar um ponto, só se calcula quando ele para
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +79,7 @@ export function useDrawing() {
       u2();
       u3();
     };
-  }, [map, styleReady]);
+  }, [map, styleReady, elementId]);
 
   useEffect(() => {
     if (!map || !drawing) return;
