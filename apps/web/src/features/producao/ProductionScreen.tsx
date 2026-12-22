@@ -146,11 +146,17 @@ function DocList({ only, docs, project, status, setStatus, onOpen }: { only?: Do
   }, [docs, project, kind, status, date, q, names, settings]);
 
   const ro = readOnlyReason(projects.find((p) => p.id === project));
-  const create = (k: DocKind) =>
-    void createDoc(project, k).then(
-      (d) => onOpen(d.id),
-      (e: Error) => setErr(e.message),
-    );
+  const creating = useRef(false); // toque duplo: um só registo
+  const create = (k: DocKind) => {
+    if (creating.current) return;
+    creating.current = true;
+    void createDoc(project, k)
+      .then(
+        (d) => onOpen(d.id),
+        (e: Error) => setErr(e.message),
+      )
+      .finally(() => (creating.current = false));
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-3 p-3 pb-24">

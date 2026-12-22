@@ -14,9 +14,6 @@ import {
   type MeasureHistoryEntry,
   type Measurement,
   type OutboxOp,
-  type TrackEditRow,
-  type TrackPointRow,
-  type TrackRow,
   type V2Fields,
 } from './db';
 
@@ -36,7 +33,7 @@ export function diffMeasurement(a: Measurement, b: Measurement): MeasureHistoryE
   return out;
 }
 
-function historyEntry(m: Measurement, action: HistoryAction, changes: MeasureHistoryEntry['changes'], reason?: string): MeasureHistoryEntry {
+export function historyEntry(m: Measurement, action: HistoryAction, changes: MeasureHistoryEntry['changes'], reason?: string): MeasureHistoryEntry {
   return { id: crypto.randomUUID(), measurementId: m.id, at: m.updatedAt, user: who(), deviceId: deviceId(), action, rev: m.rev, changes, ...(reason ? { reason } : {}) };
 }
 
@@ -136,82 +133,5 @@ export async function measurementHistory(id: string): Promise<MeasureHistoryEntr
   return (await measureDb.history.where('measurementId').equals(id).toArray()).sort((a, b) => a.at.localeCompare(b.at) || a.rev - b.rev);
 }
 
-// —— cópia de segurança (JSON) ——
-
-export const BACKUP_FORMAT = 'roadmeasure-medicoes';
-export const BACKUP_VERSION = 2;
-
-export interface MeasureBackup {
-  format: typeof BACKUP_FORMAT;
-  version: number;
-  exportedAt: string;
-  deviceId: string;
-  user: string;
-  measurements: Measurement[];
-  history: MeasureHistoryEntry[];
-  tracks: TrackRow[];
-  trackPoints: TrackPointRow[];
-  /** E4: histórico das edições dos percursos (ausente em cópias antigas). */
-  trackEdits?: TrackEditRow[];
-}
-
-/** Cópia integral (inclui medições apagadas, histórico e percursos com todos os pontos). */
-export async function exportBackup(): Promise<MeasureBackup> {
-  const [measurements, history, tracks, trackPoints, trackEdits] = await Promise.all([
-    measureDb.measurements.toArray(),
-    measureDb.history.toArray(),
-    measureDb.tracks.toArray(),
-    measureDb.trackPoints.toArray(),
-    measureDb.trackEdits.toArray(),
-  ]);
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), deviceId: deviceId(), user: who(), measurements, history, tracks, trackPoints: trackPoints.map(({ id: _id, ...p }) => p), trackEdits };
-}
-
-export interface RestoreResult {
-  added: number;
-  updated: number;
-  kept: number;
-  tracksAdded: number;
-  historyAdded: number;
-}
-
-/**
- * Repõe uma cópia sem apagar nada: medições inexistentes são acrescentadas; existentes só são
- * substituídas se a cópia tiver uma revisão mais recente; as restantes ficam como estão.
- */
-export async function importBackup(data: unknown): Promise<RestoreResult> {
-  const b = data as Partial<MeasureBackup>;
-  if (!b || b.format !== BACKUP_FORMAT || !Array.isArray(b.measurements)) throw new Error('O ficheiro não é uma cópia de segurança de medições do RoadMeasure.');
-  if ((b.version ?? 0) > BACKUP_VERSION) throw new Error('Cópia criada por uma versão mais recente do RoadMeasure.');
-  const r: RestoreResult = { added: 0, updated: 0, kept: 0, tracksAdded: 0, historyAdded: 0 };
-  await measureDb.transaction('rw', [measureDb.measurements, measureDb.history, measureDb.outbox, measureDb.tracks, measureDb.trackPoints, measureDb.trackEdits], async () => {
-    for (const m of b.measurements!) {
-      const cur = await measureDb.measurements.get(m.id);
-      if (cur && cur.rev >= m.rev) {
-        r.kept++;
-        continue;
-      }
-      await measureDb.measurements.put(m);
-      await measureDb.history.add({ ...historyEntry(m, 'restaurada', cur ? diffMeasurement(cur, m) : {}), at: new Date().toISOString() });
-      await enqueue('measurement', m.id, m.rev);
-      if (cur) r.updated++;
-      else r.added++;
-    }
-    for (const h of b.history ?? []) {
-      if (!(await measureDb.history.get(h.id))) {
-        await measureDb.history.add(h);
-        r.historyAdded++;
-      }
-    }
-    for (const t of b.tracks ?? []) {
-      if (await measureDb.tracks.get(t.id)) continue;
-      await measureDb.tracks.add(t);
-      const pts = (b.trackPoints ?? []).filter((p) => p.trackId === t.id).map(({ id: _id, ...p }) => p);
-      await measureDb.trackPoints.bulkAdd(pts);
-      r.tracksAdded++;
-    }
-    // histórico das edições: acrescenta as que faltam (pelo id), nunca substitui
-    for (const e of b.trackEdits ?? []) if (!(await measureDb.trackEdits.get(e.id))) await measureDb.trackEdits.add(e);
-  });
-  return r;
-}
+// —— cópia de segurança ——
+export { exportBackup, importBackup } from '../backup/backup';

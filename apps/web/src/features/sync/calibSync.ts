@@ -5,13 +5,14 @@
  * viaja o registo do que mudou. É um diário: cada registo é acrescentado uma vez e nunca é alterado.
  * Sem a migração 0013 na base central, os registos ficam por enviar e nada falha.
  */
+import { scoped } from '../../store/account';
 import { pkDb } from '../pk/db';
 import { KIND_LABEL, OUTCOME_LABEL, type CalibrationRecord } from '../pk/calibrations';
 import { hasLocalChanges } from './refSync';
 import { RemoteError, type Remote } from './remote';
 
 const BATCH = 100;
-const cursorKey = (userId: string) => `roadmeasure.sync.calib.${userId}`;
+const cursorKey = (userId: string) => scoped(`roadmeasure.sync.calib.${userId}`);
 
 export interface CalibReport {
   sent: number;

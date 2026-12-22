@@ -112,7 +112,7 @@ function Shell({ title, children, right, front }: { title: string; children: Rea
 }
 
 function Recording() {
-  const { track, points, pause, resume, finish, discard, wakeLock, motion } = useTrackStore();
+  const { track, points, pause, resume, finish, discard, wakeLock, motion, unsaved, ending } = useTrackStore();
   const fix = useGpsStore((s) => s.fix);
   const recent = useGpsStore((s) => s.recent);
   const gpsStatus = useGpsStore((s) => s.status);
@@ -197,6 +197,11 @@ function Recording() {
               : `Se passar de ${track.opts.gapTime} s, o troço até à próxima posição fica como lacuna (não contada).`}
           </p>
         )}
+        {unsaved > 0 && (
+          <p className="rounded border border-red-600/70 bg-red-950/50 px-2 py-1 text-red-100" role="alert">
+            {unsaved === 1 ? 'A última posição ainda não ficou guardada' : `As últimas ${unsaved} posições ainda não ficaram guardadas`} neste aparelho. A tentar de novo: não feche a aplicação. Se continuar, liberte espaço no aparelho.
+          </p>
+        )}
         {rec && !gpsOk && <GpsStoppedNotice />}
         {sig && !sig.usable && <SignalWarning q={sig} />}
         {lastUsed && !track.road && (
@@ -213,19 +218,19 @@ function Recording() {
       </div>
       <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-700 px-3 py-2">
         {rec ? (
-          <button className={`${btn} bg-amber-600 text-white hover:bg-amber-500`} onClick={() => void pause()}>
+          <button className={`${btn} bg-amber-600 text-white hover:bg-amber-500 disabled:opacity-50`} disabled={ending} onClick={() => void pause()}>
             ❚❚ Pausar
           </button>
         ) : (
-          <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500`} onClick={() => void resume()}>
+          <button className={`${btn} bg-orange-600 text-white hover:bg-orange-500 disabled:opacity-50`} disabled={ending} onClick={() => void resume()}>
             ▶ Retomar
           </button>
         )}
-        <button className={`${btn} bg-rose-600 text-white hover:bg-rose-500`} onClick={() => void finish()}>
+        <button className={`${btn} bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-50`} disabled={ending} onClick={() => void finish()}>
           ■ Terminar
         </button>
         <span className="flex-1" />
-        <button className={`${btn} font-normal text-slate-300 hover:bg-slate-700`} onClick={() => confirm('Descartar o percurso? Os pontos ficam guardados, mas não é criada nenhuma medição.') && void discard()}>
+        <button className={`${btn} font-normal text-slate-300 hover:bg-slate-700 disabled:opacity-50`} disabled={ending} onClick={() => confirm('Descartar o percurso? Os pontos ficam guardados, mas não é criada nenhuma medição.') && void discard()}>
           Descartar
         </button>
       </div>

@@ -2,6 +2,7 @@
  * Armazenamento local (IndexedDB, via Dexie) dos dados de PK importados e das referências manuais.
  * Os dados persistem entre sessões e funcionam sem ligação à internet.
  */
+import { scoped } from '../../store/account';
 import Dexie, { type EntityTable } from 'dexie';
 import type { LonLat, PkQuality } from '@roadmeasure/geo';
 import type { PkReference, RefHistoryEntry } from './refsModel';
@@ -104,7 +105,7 @@ class PkDb extends Dexie {
   /** Registo das calibrações: só se acrescenta (calibrations.ts). */
   calibrations!: EntityTable<CalibrationRecord, 'id'>;
   constructor() {
-    super('roadmeasure-pk');
+    super(scoped('roadmeasure-pk'));
     this.version(1).stores({
       datasets: 'id, classification, importedAt',
       markers: '++id, datasetId, road',

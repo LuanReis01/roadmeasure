@@ -5,6 +5,7 @@
  * cópia reduzida, e a fotografia é marcada como recebida (sem "Verificar original").
  */
 import { measureDb, type LocalProject, type PhotoPlace, type PhotoPosition, type PhotoRow } from '../measure/db';
+import { isConnectionError } from '../sync/http';
 import type { FileStore } from '../sync/remote';
 
 /** Máximo de fotografias novas descarregadas por sincronização (poupa dados móveis). */
@@ -98,8 +99,9 @@ export async function receivePhotos(files: FileStore, bucket: string, projects: 
     let objects: { name: string; updatedAt: string | null }[];
     try {
       objects = await files.list(bucket, p.remoteId);
-    } catch {
+    } catch (e) {
       report.photosReceiveFailed++;
+      if (isConnectionError(e)) throw e; // sem ligação não vale a pena tentar o resto
       continue;
     }
     const jpgs = new Set(objects.filter((o) => o.name.endsWith('.jpg')).map((o) => o.name.slice(0, -4)));
@@ -133,8 +135,9 @@ export async function receivePhotos(files: FileStore, bucket: string, projects: 
           budget--;
         }
         report.photosReceived++;
-      } catch {
+      } catch (e) {
         report.photosReceiveFailed++;
+        if (isConnectionError(e)) throw e;
       }
     }
   }

@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand';
 import { buildTrackGeometry, geodesicDistance, measure, noFixPeriods, type LonLat, type MotionState, type RawFix, type TrackMode } from '@roadmeasure/geo';
+import { singleFlight } from '../../store/singleFlight';
 import { useGpsStore, type GpsFix } from '../gps/gpsStore';
 import { useMeasureStore } from '../measure/measureStore';
 import { measureDb, type TrackPointRow, type TrackRow } from '../measure/db';
@@ -39,6 +40,10 @@ interface TrackState {
   selectedSeq: number | null;
   mapAction: 'mover' | 'inserir' | null;
   wakeLock: boolean;
+  /** Posições recebidas que ainda não ficaram guardadas no aparelho (0 = tudo guardado). */
+  unsaved: number;
+  /** A pausar, terminar ou descartar: um segundo toque não repete a ação. */
+  ending: boolean;
   error: string | null;
   /** Estado de movimento estimado pelo filtro durante a gravação (E3; null sem dados suficientes). */
   motion: MotionState | null;
@@ -178,7 +183,43 @@ function computeTrackStats(includeGaps: boolean, points: TrackPointRow[]) {
 }
 
 export const useTrackStore = create<TrackState>((set, get) => {
+  /** Uma ação de cada vez sobre a gravação; se falhar, o percurso continua aberto e o motivo aparece. */
+  const once = async (fn: (s: TrackSession) => Promise<void>) => {
+    const s = get().session;
+    if (!s || get().ending) return;
+    set({ ending: true, error: null });
+    try {
+      await fn(s);
+      set({ ending: false });
+    } catch (e) {
+      const text = (e as Error).message;
+      set({ ending: false, error: text });
+      // não terminou: as posições que chegaram entretanto continuam a contar
+      for (const raw of held.splice(0)) feed(raw);
+      alert(text);
+    } finally {
+      held.length = 0;
+    }
+  };
+  /** Posições recebidas enquanto se pausa ou termina. */
+  const held: RawFix[] = [];
+  const feed = (raw: RawFix) => {
+    const sess = get().session;
+    if (!sess || sess.track.status !== 'gravando') return;
+    void sess.add(raw).then((out) => {
+      if (!out.length || get().session !== sess) return;
+      const pts = [...get().points];
+      for (const r of out) {
+        const k = pts.findIndex((x) => x.seq === r.seq);
+        if (k >= 0) pts[k] = { ...pts[k], status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null };
+        else pts.push(toRow(sess.track.id, r.seq, sess.track.part, raw, r.decision));
+      }
+      set({ points: pts, motion: sess.motion });
+    });
+  };
   const listen = () => {
+    const current = get().session;
+    if (current) current.onUnsaved = (n) => get().session === current && set({ unsaved: n });
     unsubGps?.();
     hiddenWhileRecording = false;
     let lastT = 0;
@@ -190,16 +231,8 @@ export const useTrackStore = create<TrackState>((set, get) => {
       if (!sess || sess.track.status !== 'gravando') return;
       const raw = fixToRaw(f, hiddenWhileRecording);
       hiddenWhileRecording = false;
-      void sess.add(raw).then((out) => {
-        if (!out.length || get().session !== sess) return;
-        const pts = [...get().points];
-        for (const r of out) {
-          const k = pts.findIndex((x) => x.seq === r.seq);
-          if (k >= 0) pts[k] = { ...pts[k], status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null };
-          else pts.push(toRow(sess.track.id, r.seq, sess.track.part, raw, r.decision));
-        }
-        set({ points: pts, motion: sess.motion });
-      });
+      if (get().ending) held.push(raw);
+      else feed(raw);
     });
   };
 
@@ -226,6 +259,8 @@ export const useTrackStore = create<TrackState>((set, get) => {
     selectedSeq: null,
     mapAction: null,
     wakeLock: false,
+    unsaved: 0,
+    ending: false,
     error: null,
 
     async checkUnfinished() {
@@ -233,9 +268,10 @@ export const useTrackStore = create<TrackState>((set, get) => {
       set({ unfinished: await unfinishedTracks() });
     },
 
-    async start(mode, road) {
+    start: singleFlight(async (mode: TrackMode, road?: RoadPlan) => {
       if (get().session) return;
-      const n = (await listTracks()).length + 1;
+      // maior número + 1: apagar um percurso não faz repetir o nome de outro
+      const n = Math.max(0, ...(await listTracks()).map((t) => Number(/^Percurso (\d{1,6})$/.exec(t.name)?.[1] ?? 0))) + 1;
       let sess: TrackSession;
       try {
         sess = await TrackSession.start(mode, `Percurso ${n}`, road);
@@ -247,12 +283,12 @@ export const useTrackStore = create<TrackState>((set, get) => {
         return;
       }
       trackPaint.started(sess.track.id);
-      set({ session: sess, track: sess.track, points: [], reviewing: false, selectedSeq: null, error: null, unfinished: [] });
+      set({ session: sess, track: sess.track, points: [], reviewing: false, selectedSeq: null, error: null, unsaved: 0, unfinished: [] });
       useGpsStore.getState().start();
       useGpsStore.getState().setFollow(true);
       listen();
       await acquireWake(set);
-    },
+    }),
 
     async setRoad(fn) {
       const s = get().session;
@@ -264,56 +300,54 @@ export const useTrackStore = create<TrackState>((set, get) => {
       await saved;
     },
 
-    async pause() {
-      const s = get().session;
-      if (!s) return;
-      await s.pause();
-      // o fecho da parte pode ter revisto a última posição (E3): recarregar
-      set({ track: s.track, points: await trackPoints(s.track.id), motion: null });
-      releaseWake(set);
-    },
+    pause: () =>
+      once(async (s) => {
+        await s.pause();
+        // o fecho da parte pode ter revisto a última posição (E3): recarregar
+        set({ track: s.track, points: await trackPoints(s.track.id), motion: null });
+        releaseWake(set);
+      }),
 
-    async resume() {
-      const s = get().session;
-      if (!s) return;
-      await s.resume();
-      set({ track: s.track });
-      useGpsStore.getState().start();
-      listen();
-      await acquireWake(set);
-    },
+    resume: () =>
+      once(async (s) => {
+        await s.resume();
+        set({ track: s.track });
+        useGpsStore.getState().start();
+        listen();
+        await acquireWake(set);
+      }),
 
-    async finish() {
-      const s = get().session;
-      if (!s) return;
-      stopListening();
-      releaseWake(set);
-      const m = await s.finish();
-      const track = (await listTracks()).find((t) => t.id === s.track.id) ?? s.track;
-      set({ session: null, track, motion: null });
-      await useMeasureStore.getState().load();
-      if (m) useMeasureStore.getState().select(m.id);
-      else set({ error: 'O percurso tem menos de 2 pontos válidos — não foi criada nenhuma medição. Os pontos recebidos ficaram guardados.' });
-      // abrir a revisão logo a seguir
-      await get().openReview(s.track.id);
-    },
+    finish: () =>
+      once(async (s) => {
+        // só se deixa de ouvir o GPS depois de o percurso estar mesmo terminado: se falhar, continua a gravar
+        const m = await s.finish();
+        stopListening();
+        releaseWake(set);
+        const track = (await listTracks()).find((t) => t.id === s.track.id) ?? s.track;
+        set({ session: null, track, motion: null, unsaved: 0 });
+        await useMeasureStore.getState().load();
+        if (m) useMeasureStore.getState().select(m.id);
+        else set({ error: 'O percurso tem menos de 2 pontos válidos — não foi criada nenhuma medição. Os pontos recebidos ficaram guardados.' });
+        // abrir a revisão logo a seguir
+        await get().openReview(s.track.id);
+      }),
 
-    async discard() {
-      const s = get().session;
-      if (!s) return;
-      stopListening();
-      releaseWake(set);
-      await s.discard();
-      trackPaint.discarded(s.track.id);
-      set({ session: null, track: null, points: [], motion: null });
-    },
+    discard: () =>
+      once(async (s) => {
+        await s.discard();
+        stopListening();
+        releaseWake(set);
+        trackPaint.discarded(s.track.id);
+        set({ session: null, track: null, points: [], motion: null, unsaved: 0 });
+      }),
 
-    async recover(t) {
+    recover: singleFlight(async (t: TrackRow) => {
+      if (get().session) return;
       const sess = await TrackSession.recover(t);
       trackPaint.recovered(t.id);
       set({ session: sess, track: sess.track, points: await trackPoints(t.id), unfinished: [], reviewing: false });
       listen();
-    },
+    }),
 
     async openReview(trackId) {
       if (get().session) return;
@@ -324,8 +358,10 @@ export const useTrackStore = create<TrackState>((set, get) => {
     async closeReview(apply) {
       const t = get().track;
       if (apply && t) {
-        await finishTrack(t.id, 'Revisão do percurso GPS');
+        const before = t.measurementId ? await measureDb.measurements.get(t.measurementId) : undefined;
+        const after = await finishTrack(t.id, 'Revisão do percurso GPS');
         await useMeasureStore.getState().load();
+        if (before && after) await import('../producao/sheetFollow').then((s) => s.askChanged(before, after));
       }
       set({ reviewing: false, track: null, points: [], selectedSeq: null, mapAction: null, error: null });
       // só agora a distância é a definitiva: segue para a marcação escolhida, se havia uma

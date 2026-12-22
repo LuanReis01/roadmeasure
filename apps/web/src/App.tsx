@@ -29,6 +29,7 @@ import { useNotifyStore } from './features/notify/notifyStore';
 import ProjectMenu from './features/sync/ProjectMenu';
 import { APP_VERSION } from './features/report/ReportPanel';
 import { useProdUi } from './features/producao/prodUi';
+import SheetFollowCard from './features/producao/SheetFollowCard';
 import { usePaintFlow } from './features/producao/paintFlow';
 
 const PaintFlow = lazy(() => import('./features/producao/PaintScreens'));
@@ -117,7 +118,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.45.0 · inventário e produção</span>
+          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.46.0 · inventário e produção</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
@@ -194,6 +195,7 @@ export default function App() {
           <ProductionScreen />
         </Suspense>
       )}
+      <SheetFollowCard />
       {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
       {installOpen && <InstallDialog onClose={() => setInstallOpen(false)} />}
     </div>

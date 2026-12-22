@@ -87,14 +87,36 @@ export const toRow = (trackId: string, seq: number, part: number, f: RawFix, d: 
   orig: null,
 });
 
+/** Posição recebida e decisões revistas, à espera de ficarem guardadas no aparelho (`fix` null: só decisões). */
+interface WriteJob {
+  seq: number;
+  part: number;
+  fix: RawFix | null;
+  out: { seq: number; decision: FilterDecision }[];
+}
+
+/** Tentativas seguidas ao pausar ou terminar, e pausa entre elas (ms). */
+const FLUSH_TRIES = 4;
+const FLUSH_WAIT_MS = 300;
+/** Com gravações em falta, volta a tentar sozinho (ms), mesmo sem posições novas. */
+const RETRY_MS = 2000;
+
 /**
  * Sessão de gravação: mantém o filtro em memória e grava cada posição (e as decisões revistas)
  * no IndexedDB, por ordem.
+ *
+ * Uma gravação que falha (ex.: o iPhone fecha a ligação à base de dados, aparelho sem espaço) não
+ * perde nada: a posição fica em `jobs` e volta a ser gravada até conseguir. Só sai de lá depois de guardada.
  */
 export class TrackSession {
   private filter: TrackFilter;
   private nextSeq = 0;
   private queue: Promise<unknown> = Promise.resolve();
+  private jobs: WriteJob[] = [];
+  private failed = false;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Chamado quando muda o número de posições por guardar (0 = tudo guardado). */
+  onUnsaved: ((n: number) => void) | null = null;
 
   private constructor(
     public track: TrackRow,
@@ -150,18 +172,65 @@ export class TrackSession {
     const base = this.nextSeq - this.filter.count;
     const res = this.filter.push(fix);
     const seq = this.nextSeq++;
-    const trackId = this.track.id;
-    const part = this.track.part;
     const out = res.map((r) => ({ seq: base + r.index, decision: r.decision }));
-    this.queue = this.queue.then(() =>
-      measureDb.transaction('rw', measureDb.trackPoints, async () => {
-        for (const r of out) {
-          if (r.seq === seq) await measureDb.trackPoints.add(toRow(trackId, seq, part, fix, r.decision));
-          else await measureDb.trackPoints.where('[trackId+seq]').equals([trackId, r.seq]).modify({ status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null });
-        }
-      }),
-    );
+    this.jobs.push({ seq, part: this.track.part, fix, out });
+    this.queue = this.queue.then(() => this.drain());
     return this.queue.then(() => out);
+  }
+
+  /** Posições recebidas que ainda não ficaram guardadas no aparelho. */
+  get unsaved() {
+    return this.failed ? this.jobs.length : 0;
+  }
+
+  /** Grava tudo o que está à espera, por ordem. Nunca lança erro: o que falhar fica à espera. */
+  private async drain(): Promise<void> {
+    if (!this.jobs.length) return;
+    const batch = [...this.jobs];
+    const trackId = this.track.id;
+    const write = (again: boolean) =>
+      measureDb.transaction('rw', measureDb.trackPoints, async () => {
+        for (const j of batch) {
+          for (const r of j.out) {
+            const where = measureDb.trackPoints.where('[trackId+seq]').equals([trackId, r.seq]);
+            const state = { status: r.decision.status, reason: r.decision.reason, gap: r.decision.gap, flags: r.decision.flags ?? null };
+            // a repetir: a tentativa anterior pode ter ficado gravada antes do erro (nunca duplica)
+            if (j.fix && r.seq === j.seq && !(again && (await where.count()))) await measureDb.trackPoints.add(toRow(trackId, j.seq, j.part, j.fix, r.decision));
+            else await where.modify(state);
+          }
+        }
+      });
+    clearTimeout(this.retryTimer);
+    try {
+      try {
+        await write(this.failed);
+      } catch (e) {
+        // ligação à base de dados perdida: reabre-a e tenta logo outra vez
+        if (!/quota/i.test(`${(e as Error).name} ${(e as Error).message}`)) measureDb.close({ disableAutoOpen: false });
+        await write(true);
+      }
+      this.jobs.splice(0, batch.length);
+      this.failed = false;
+      this.onUnsaved?.(0);
+    } catch (e) {
+      this.failed = true;
+      console.warn('percurso GPS: posições por guardar', this.jobs.length, e);
+      this.onUnsaved?.(this.jobs.length);
+      this.retryTimer = setTimeout(() => (this.queue = this.queue.then(() => this.drain())), RETRY_MS);
+    }
+  }
+
+  /** Espera que tudo fique guardado; se não for possível, lança um erro claro e nada se perde. */
+  private async flush(): Promise<void> {
+    for (let i = 0; i < FLUSH_TRIES; i++) {
+      await this.queue;
+      if (!this.jobs.length) return;
+      if (i) await new Promise((r) => setTimeout(r, FLUSH_WAIT_MS));
+      this.queue = this.queue.then(() => this.drain());
+    }
+    await this.queue;
+    if (this.jobs.length)
+      throw new Error(`Não foi possível guardar ${this.jobs.length} posição(ões) neste aparelho. O percurso continua aberto: não feche a aplicação, liberte espaço no aparelho e tente de novo.`);
   }
 
   /** Estado de movimento estimado pelo filtro (null sem regras adaptativas ou poucas posições). */
@@ -183,8 +252,12 @@ export class TrackSession {
 
   /** Fecha a parte atual no filtro (última posição "próxima" passa a aceite, só com regras adaptativas). */
   private async closePart() {
-    await this.queue;
-    await this.writeRevisions(this.filter.closePart());
+    await this.flush();
+    const base = this.nextSeq - this.filter.count;
+    const out = this.filter.closePart().map((r) => ({ seq: base + r.index, decision: r.decision }));
+    if (!out.length) return;
+    this.jobs.push({ seq: -1, part: this.track.part, fix: null, out });
+    await this.flush();
   }
 
   async pause() {
@@ -193,7 +266,7 @@ export class TrackSession {
   }
 
   async resume() {
-    await this.queue;
+    await this.flush();
     this.filter.startPart();
     this.track = await setTrackFields(this.track.id, { status: 'gravando', part: this.track.part + 1 });
   }
@@ -201,7 +274,7 @@ export class TrackSession {
   /** Termina e cria a medição "percurso" (ou atualiza-a, se já existir). */
   async finish(): Promise<Measurement | null> {
     if (this.track.status === 'gravando') await this.closePart();
-    else await this.queue;
+    else await this.flush();
     return finishTrack(this.track.id);
   }
 
@@ -212,6 +285,9 @@ export class TrackSession {
 
   async discard() {
     await this.queue;
+    // o que não se conseguiu guardar já não interessa: descartar tem de ser sempre possível
+    clearTimeout(this.retryTimer);
+    this.jobs = [];
     this.track = await setTrackStatus(this.track.id, 'descartado');
   }
 }

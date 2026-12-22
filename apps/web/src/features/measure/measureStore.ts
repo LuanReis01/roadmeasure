@@ -1,9 +1,10 @@
 import { create } from 'zustand';
-import { isOrthoKind, type LonLat, type MeasureKind } from '@roadmeasure/geo';
+import { isOrthoKind, measure, type LonLat, type MeasureKind } from '@roadmeasure/geo';
+import { singleFlight } from '../../store/singleFlight';
 import { useMapStore } from '../../store/mapStore';
 import { useGpsStore } from '../gps/gpsStore';
 import { buildOrthoMeta, showMeasureImagery } from './orthoMeasure';
-import type { Measurement, MeasureOrigin } from './db';
+import { measureDb, type Measurement, type MeasureOrigin } from './db';
 import { createMeasurement, deleteMeasurement, deleteProjectMeasurements, listMeasurements, restoreMeasurement, restoreMeasurements, updateMeasurement, type NewMeasurement } from './measureRepo';
 import { canHaveRole, roleOf, withRole, type LineRole } from './lineRole';
 import { planLine, routeLine } from './lineRoad';
@@ -135,7 +136,23 @@ async function toSheet(m: Measurement, kind: MeasureKind, role: LineRole | null,
   }
 }
 
+/** A folha de medições acompanha o mapa (com pergunta); uma falha aqui nunca desfaz o que se fez no mapa. */
+const sheet = (fn: (s: typeof import('../producao/sheetFollow')) => Promise<void>) =>
+  import('../producao/sheetFollow').then(fn).catch((e: unknown) => useMeasureStore.getState().setNotice(`A folha de medições não foi alterada: ${(e as Error).message}`));
+
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Nomes dados pela aplicação ("Linha 3", "Pela estrada 2 (A25)"…): o número é o que interessa. */
+const AUTO_NAME = /^(?:Linha|Pela estrada|Área|Pontos|Distância|Rotunda|Meia rotunda) (\d{1,6})(?= |$)/;
+/**
+ * Último número usado neste tipo de medição: o nome novo nunca repete um que já existe, mesmo depois
+ * de apagar algumas (as apagadas podem ser repostas). Sem nenhuma no projeto, recomeça em 1.
+ */
+export function lastNumber(kind: MeasureKind, list: Pick<Measurement, 'kind' | 'name'>[], deleted: Pick<Measurement, 'kind' | 'name'>[]): number {
+  const of = (l: typeof list) => l.filter((m) => m.kind === kind).map((m) => Number(AUTO_NAME.exec(m.name)?.[1] ?? 0));
+  const here = of(list);
+  return here.length ? Math.max(...here, ...of(deleted)) : 0;
+}
 
 /** O mapa deixa de seguir a posição GPS (e sai do modo carro), para se desenhar à vontade. O GPS continua ligado. */
 function stopGpsFollow() {
@@ -172,27 +189,34 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     set({ selectedId: id });
   },
   async update(id, patch) {
-    await updateMeasurement(id, patch);
+    const before = await measureDb.measurements.get(id);
+    const after = await updateMeasurement(id, patch);
     await get().load();
+    await sheet((s) => s.askChanged(before, after ?? undefined));
   },
   async remove(id) {
-    await deleteMeasurement(id);
+    const m = await deleteMeasurement(id);
     if (get().selectedId === id) set({ selectedId: null });
     await get().load();
+    if (m) await sheet((s) => s.askRemoved([m]));
   },
   async restore(id) {
     await restoreMeasurement(id);
     await get().load();
+    await sheet((s) => s.putBack([id]));
   },
   async removeAll() {
+    const list = get().list;
     const ids = await deleteProjectMeasurements(activeProjectId());
     set({ selectedId: null });
     await get().load();
+    await sheet((s) => s.askRemoved(ids.map((id) => list.find((m) => m.id === id) ?? { id, name: 'Medida' })));
     return ids;
   },
   async restoreMany(ids) {
     await restoreMeasurements(ids);
     await get().load();
+    await sheet((s) => s.putBack(ids));
   },
   async create(m) {
     const row = await createMeasurement(m);
@@ -286,9 +310,11 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     set({ draft: null, past: [], future: [], twoPoint: null });
     usePaintFlow.getState().abandon();
   },
-  async finish() {
+  finish: singleFlight(async () => {
     const d = get().draft;
     if (!d || get().routing) return null;
+    // o botão já está desligado nestes casos e o painel diz porquê; isto vale para o fecho no 1.º ponto e a tecla Enter
+    if (measure(d.kind, d.coords).errors.length) return null;
     const role = get().role;
     try {
       const saved = await get().saveDraft(d);
@@ -303,7 +329,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
     } finally {
       set({ routing: false });
     }
-  },
+  }),
   async saveDraft(d) {
     let saved: Measurement | null = null;
     // com uma marcação escolhida, a posição é a da marcação; senão, a escolhida no painel da ferramenta
@@ -317,7 +343,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
       set({ routing: true });
       const [a, b] = d.coords;
       const result = await import('./roadFollow').then((m) => m.roadPath(a, b)).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
-      const count = (k: MeasureKind) => get().list.filter((m) => m.kind === k).length;
+      const count = (k: MeasureKind) => lastNumber(k, get().list, get().deleted);
       const plan = planTwoPointMeasurement(a, b, result, count);
       saved = await get().create({
         name: plan.name,
@@ -354,7 +380,7 @@ export const useMeasureStore = create<MeasureState>((set, get) => ({
       await get().update(d.editingId, { coords: d.coords, origin: d.origin, gpsAccuracy: d.gpsAccuracy, ...pkPatch, ...(ortho ? { route: ortho } : {}) });
       saved = get().list.find((x) => x.id === d.editingId) ?? null;
     } else {
-      const count = (k: MeasureKind) => get().list.filter((m) => m.kind === k).length;
+      const count = (k: MeasureKind) => lastNumber(k, get().list, get().deleted);
       const n = count(d.kind) + 1;
       let plan: ReturnType<typeof planLine> | null = null;
       if (d.kind === 'linha' && get().followLine) {

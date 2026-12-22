@@ -5,8 +5,10 @@
  *  - as folhas vão antes dos diários que as associam; a submissão vai depois do conteúdo;
  *  - sem a migração 0015 tudo continua no aparelho e o resto da sincronização não falha.
  */
+import { scoped } from '../../store/account';
 import { measureDb } from '../measure/db';
 import { readOnlyReason } from '../measure/projects';
+import { isConnectionError } from '../sync/http';
 import { RemoteError, type ProductionApi, type Remote } from '../sync/remote';
 import { applyCatalog, ensureCatalog, imageFromServer, missingImages } from './catalogRepo';
 import { fromServer } from './docRepo';
@@ -25,10 +27,10 @@ export interface ProdReport {
 }
 export const emptyProdReport = (): ProdReport => ({ sent: 0, submitted: 0, received: 0, conflicts: 0, refused: 0, catalog: 0, images: 0, unavailable: false });
 
-const CATALOG_CURSOR = 'roadmeasure.producao.catalogo';
-const MANAGER_KEY = 'roadmeasure.producao.gestor';
+const CATALOG_CURSOR = scoped('roadmeasure.producao.catalogo');
+const MANAGER_KEY = scoped('roadmeasure.producao.gestor');
 const UNAVAILABLE_KEY = 'roadmeasure.producao.sem0015';
-const cursorKey = (user: string, project: string) => `roadmeasure.producao.cursor.${user}.${project}`;
+const cursorKey = (user: string, project: string) => scoped(`roadmeasure.producao.cursor.${user}.${project}`);
 const isMissing = (e: unknown) => e instanceof RemoteError && (e.status === 404 || e.code === 'PGRST202') && !/^RM/.test(e.code ?? '');
 /** Recusa do servidor (permissão ou validação), por oposição a uma falha de rede. */
 const isRefusal = (e: unknown): e is RemoteError => e instanceof RemoteError && (/^RM/.test(e.code ?? '') || ['42501', '22P02', '23514', '23503', '22007', '22008', '23505', '23502'].includes(e.code ?? ''));
@@ -96,6 +98,16 @@ async function attempt(d: ProdDoc, rep: ProdReport, fn: () => Promise<void>) {
 export async function syncProduction(remote: Remote, userId: string, rep: ProdReport, remoteIdOf: (localId: string) => Promise<string>) {
   const api = remote.production;
   if (!api) return;
+  // uma folha ou uma empreitada com problemas não prende as outras; o primeiro erro é dado no fim
+  let failed: unknown = null;
+  const each = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (e) {
+      if (isMissing(e) || isConnectionError(e) || (e instanceof RemoteError && e.status === 401)) throw e;
+      failed ??= e;
+    }
+  };
   try {
     // —— catálogo ——
     await ensureCatalog();
@@ -114,36 +126,41 @@ export async function syncProduction(remote: Remote, userId: string, rep: ProdRe
     for (const d of docs) {
       const p = projects.get(d.projectId);
       if (!p || readOnlyReason(p) || d.conflict) continue;
-      if (d.opId) {
-        const pid = await remoteIdOf(d.projectId);
-        await attempt(d, rep, () => pushDoc(api, d, pid, rep));
-      }
-      const cur = await measureDb.prodDocs.get(d.id);
-      if (cur?.pendingSubmit && !cur.opId && !cur.conflict && cur.syncRev !== null) {
-        await attempt(cur, rep, async () => {
-          const r = await api.transition(cur.id, 'submeter', cur.syncRev!, cur.pendingSubmit!.notes, '');
-          await measureDb.prodDocs.update(cur.id, { ...meta(r.doc), pendingSubmit: null, syncError: null });
-          rep.submitted++;
-        });
-      }
+      await each(async () => {
+        if (d.opId) {
+          const pid = await remoteIdOf(d.projectId);
+          await attempt(d, rep, () => pushDoc(api, d, pid, rep));
+        }
+        const cur = await measureDb.prodDocs.get(d.id);
+        if (cur?.pendingSubmit && !cur.opId && !cur.conflict && cur.syncRev !== null) {
+          await attempt(cur, rep, async () => {
+            const r = await api.transition(cur.id, 'submeter', cur.syncRev!, cur.pendingSubmit!.notes, '');
+            await measureDb.prodDocs.update(cur.id, { ...meta(r.doc), pendingSubmit: null, syncError: null });
+            rep.submitted++;
+          });
+        }
+      });
     }
 
     // —— receção, por empreitada ——
     for (const p of await measureDb.projects.toArray()) {
-      if (!p.remoteId || p.deletedAt || p.revoked) continue;
-      const key = cursorKey(userId, p.remoteId);
-      for (;;) {
-        const from = Number(localStorage.getItem(key) ?? 0);
-        const r = await api.pull(p.remoteId, from);
-        await measureDb.prodSettings.put({ ...r.settings, projectId: p.id });
-        for (const s of r.docs) {
-          const got = await applyServerDoc(s, p.id);
-          if (got === 'aplicado') rep.received++;
-          else if (got === 'conflito') rep.conflicts++;
+      const remoteId = p.remoteId;
+      if (!remoteId || p.deletedAt || p.revoked) continue;
+      const key = cursorKey(userId, remoteId);
+      await each(async () => {
+        for (;;) {
+          const from = Number(localStorage.getItem(key) ?? 0);
+          const r = await api.pull(remoteId, from);
+          await measureDb.prodSettings.put({ ...r.settings, projectId: p.id });
+          for (const s of r.docs) {
+            const got = await applyServerDoc(s, p.id);
+            if (got === 'aplicado') rep.received++;
+            else if (got === 'conflito') rep.conflicts++;
+          }
+          localStorage.setItem(key, String(r.cursor));
+          if (!r.docs.length || r.cursor <= from) break;
         }
-        localStorage.setItem(key, String(r.cursor));
-        if (!r.docs.length || r.cursor <= from) break;
-      }
+      });
     }
 
     // —— imagens que faltam (ficam guardadas para usar sem rede) ——
@@ -153,6 +170,7 @@ export async function syncProduction(remote: Remote, userId: string, rep: ProdRe
       await measureDb.paintImages.put(imageFromServer(i));
       rep.images++;
     }
+    if (failed) throw failed;
   } catch (e) {
     if (!isMissing(e)) throw e;
     rep.unavailable = true;

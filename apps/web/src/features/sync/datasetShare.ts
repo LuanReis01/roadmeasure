@@ -7,6 +7,7 @@
  *    saiu do projeto), a cópia é retirada na sincronização seguinte, com aviso.
  *  - Um conjunto importado neste aparelho nunca é apagado nem alterado pela sincronização.
  */
+import { scoped } from '../../store/account';
 import type { LonLat } from '@roadmeasure/geo';
 import { deleteDataset, pkDb, saveDataset, type DatasetShare, type PkAxisRow, type PkDataset, type PkMarkerRow } from '../pk/db';
 import { MAX_AXES } from '../pk/importPlan';
@@ -17,7 +18,7 @@ export const DATASET_BUCKET = 'conjuntos-pk';
 export const MAX_SHARE_BYTES = 20 * 1024 * 1024;
 const FORMAT = 'roadmeasure-conjunto-pk';
 const VERSION = 1;
-const NOTICES = 'roadmeasure.pk.avisosPartilha';
+const NOTICES = scoped('roadmeasure.pk.avisosPartilha');
 
 export interface DatasetReport {
   received: number;

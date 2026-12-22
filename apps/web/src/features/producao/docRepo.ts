@@ -3,6 +3,7 @@
  * aprovado…) só muda quando a base central o confirma — aqui guarda-se, no máximo, um pedido de
  * submissão por enviar.
  */
+import { scoped } from '../../store/account';
 import { measureDb } from '../measure/db';
 import { assertWritable } from '../measure/projects';
 import { userName } from '../pk/identity';
@@ -177,7 +178,7 @@ export function linksByMeasurement(docs: ProdDoc[]): Map<string, { line: ProdLin
   return m;
 }
 
-const sheetKey = (projectId: string) => `roadmeasure.pinturas.folha.${projectId}`;
+const sheetKey = (projectId: string) => scoped(`roadmeasure.pinturas.folha.${projectId}`);
 let queue: Promise<unknown> = Promise.resolve();
 /**
  * Junta uma medição à folha do dia DESTE aparelho (cria-a se for preciso). Uma folha por aparelho e

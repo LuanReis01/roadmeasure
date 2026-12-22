@@ -15,6 +15,7 @@
  *   percurso (antes/depois). Só acrescenta uma tabela: nenhum dado existente é alterado.
  * O `id` é um UUID para evitar conflitos entre dispositivos.
  */
+import { scoped } from '../../store/account';
 import Dexie, { type EntityTable } from 'dexie';
 import { roleFactor, roleOf, type LineRole } from './lineRole';
 import type { CatalogItem } from '../producao/model';
@@ -211,6 +212,12 @@ export interface LocalProject {
    * ficam guardados e o projeto pode ser reposto. Nada é apagado fisicamente.
    */
   deletedAt?: string | null;
+  /** Criação na base central já pedida, por confirmar (repete-se com o mesmo id e a mesma operação). */
+  creating?: { id: string; op: string } | null;
+  /** Projeto recebido há pouco: falta receber tudo o que já lá estava. */
+  pullPending?: boolean;
+  /** Reposto de uma cópia antiga, que não trazia os projetos: o nome verdadeiro é o da base central, se lá estiver. */
+  nameUnknown?: boolean;
 }
 
 export interface BackupRow {
@@ -499,7 +506,9 @@ export class MeasureDb extends Dexie {
   }
 }
 
-export const measureDb = new MeasureDb();
+/** Base com os dados que já existiam neste aparelho antes de haver contas separadas (store/account.ts). */
+export const FIRST_BASE = 'roadmeasure-measure';
+export const measureDb = new MeasureDb(scoped(FIRST_BASE));
 
 export interface Quantity {
   value: number;

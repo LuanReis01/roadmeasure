@@ -80,6 +80,16 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
       </div>
       <Counts />
       {s.lastError && <p className="rounded bg-red-950 p-2 text-xs text-red-200">{s.lastError}</p>}
+      {s.partial.length > 0 && (
+        <div className="space-y-0.5 rounded bg-amber-950 p-2 text-xs text-amber-200" role="alert">
+          <p>Ficou uma parte por sincronizar (o resto está feito). Volta a tentar sozinho.</p>
+          {s.partial.map((f, i) => (
+            <p key={i}>
+              <b>{f.part}</b>: {f.message}
+            </p>
+          ))}
+        </div>
+      )}
       {s.last && !s.lastError && (
         <p className="text-xs text-slate-400">
           Última sincronização às {time(s.last.at)}: {s.last.applied + s.last.refs.applied} enviadas, {s.last.received + s.last.refs.received} recebidas
@@ -270,7 +280,7 @@ function LoginForm() {
   return (
     <form onSubmit={submit} className="space-y-2">
       <h3 className="font-semibold">Entrar na base central</h3>
-      <p className="text-xs text-slate-400">As contas são criadas pelo administrador do projeto. Sem sessão, tudo continua a funcionar neste dispositivo.</p>
+      <p className="text-xs text-slate-400">As contas são criadas pelo administrador do projeto. Sem sessão, tudo continua a funcionar neste dispositivo. Cada conta vê só os seus dados: os da conta anterior ficam guardados e voltam quando ela entrar.</p>
       <input type="email" required autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm" />
       <input
         type="password"

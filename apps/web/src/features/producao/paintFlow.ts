@@ -5,6 +5,7 @@
  * 2 pontos, percurso GPS, ortofoto): quando uma acaba, avisa com `measured`, e o passo seguinte é
  * confirmar a área. Não importa nada do mapa, para poder ser usado por essas ferramentas.
  */
+import { scoped } from '../../store/account';
 import { create } from 'zustand';
 import type { MeasureKind, TrackMode } from '@roadmeasure/geo';
 import type { Bars, CatalogItem, Category, LinePosition } from './model';
@@ -55,7 +56,7 @@ export const usePaintFlow = create<PaintFlow>((set, get) => ({
 }));
 
 // —— percursos GPS: podem durar muito e sobreviver ao fecho da aplicação ——
-const TRACK_KEY = 'roadmeasure.pinturas.percurso';
+const TRACK_KEY = scoped('roadmeasure.pinturas.percurso');
 type TrackPending = { trackId: string; choice: Choice; tool: PaintTool };
 const readPending = (): TrackPending | null => {
   try {

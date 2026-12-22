@@ -14,14 +14,15 @@
  *    são enviadas depois de o utilizador o pedir (`allowOldRefs`): a base é partilhada pela equipa;
  *  - a classificação "oficial" e a fonte só vêm do servidor (definidas por um validador).
  */
+import { scoped } from '../../store/account';
 import { pkDb } from '../pk/db';
 import { deviceId, userName } from '../pk/identity';
 import { diff, sameContent, type PkReference, type RefHistoryEntry } from '../pk/refsModel';
 import type { OpResult, PullResult, Remote, ServerOp } from './remote';
 
 const BATCH = 50;
-const sinceKey = (userId: string) => `roadmeasure.sync.refsSince.${userId}`;
-const oldOkKey = (userId: string) => `roadmeasure.sync.refsOldOk.${userId}`;
+const sinceKey = (userId: string) => scoped(`roadmeasure.sync.refsSince.${userId}`);
+const oldOkKey = (userId: string) => scoped(`roadmeasure.sync.refsOldOk.${userId}`);
 
 /** Marca o início da sincronização de referências para esta conta neste dispositivo (1.ª vez). */
 export function refsCutoff(userId: string): string {

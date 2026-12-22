@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MeasureHistoryEntry } from './db';
-import { exportBackup, importBackup, measurementHistory, pendingOps } from './measureRepo';
+import { createBackupFile, photosSize, restoreBackupFile } from '../backup/backupFile';
+import { useElementStore } from '../elements/elementStore';
+import { usePkStore } from '../pk/pkStore';
+import { useSyncStore } from '../sync/syncStore';
+import { measurementHistory } from './measureRepo';
 import { useMeasureStore } from './measureStore';
 
 const ACTION_LABEL: Record<MeasureHistoryEntry['action'], string> = {
@@ -80,65 +84,121 @@ export function DeletedList() {
   );
 }
 
-/** Cópia de segurança local (JSON) e reposição, e estado da fila de envio. */
-export function BackupTools() {
-  const load = useMeasureStore((s) => s.load);
-  const list = useMeasureStore((s) => s.list);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, setPending] = useState<number | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    void pendingOps().then((o) => setPending(o.length));
-  }, [list]);
+const plural = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+const listText = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : (parts[0] ?? ''));
+const mb = (bytes: number) => (bytes < 1048576 ? 'menos de 1 MB' : `${Math.round(bytes / 1048576)} MB`);
 
-  const download = async () => {
-    const b = await exportBackup();
-    const blob = new Blob([JSON.stringify(b)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `roadmeasure-medicoes-${b.exportedAt.slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMsg(`Cópia criada: ${b.measurements.length} medições, ${b.tracks.length} percursos, ${b.trackPoints.length} pontos GPS.`);
-  };
-  const restore = async (f: File) => {
+/** Cópia de segurança de tudo o que está neste aparelho, e reposição. */
+export function BackupTools() {
+  const { user, counts } = useSyncStore();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<{ count: number; bytes: number } | null>(null);
+  const [withPhotos, setWithPhotos] = useState(true);
+  const input = useRef<HTMLInputElement>(null);
+  const run = async (what: string, fn: () => Promise<string>) => {
+    if (busy) return;
+    setBusy(what);
+    setMsg(null);
     try {
-      const r = await importBackup(JSON.parse(await f.text()));
-      await load();
-      setMsg(`Reposição: ${r.added} novas, ${r.updated} atualizadas, ${r.kept} mantidas (a versão local era igual ou mais recente), ${r.tracksAdded} percursos.`);
+      setMsg(await fn());
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
     }
   };
 
+  const download = () =>
+    run('A preparar a cópia…', async () => {
+      const { blob, fileName, data: d, refs, datasets } = await createBackupFile({ photos: withPhotos });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const what = [
+        ...plural(d.projects!.length, 'projeto', 'projetos'),
+        ...plural(d.measurements.length, 'medição', 'medições'),
+        ...plural(d.tracks.length, 'percurso', 'percursos'),
+        ...plural(d.prodDocs!.length, 'folha ou diário', 'folhas e diários'),
+        ...plural(d.elements!.length, 'elemento do inventário', 'elementos do inventário'),
+        ...plural(new Set(d.photoFiles!.map((f) => f.photoId)).size, 'fotografia', 'fotografias'),
+        ...plural(refs, 'referência PK', 'referências PK'),
+        ...plural(datasets, 'conjunto de PK', 'conjuntos de PK'),
+      ];
+      return `Cópia criada (${mb(blob.size)}): ${listText(what)}. Guarde o ficheiro fora deste aparelho.`;
+    });
+  const restore = (f: File) =>
+    run('A repor…', async () => {
+      const r = await restoreBackupFile(f);
+      await useSyncStore.getState().loadProjects();
+      await useMeasureStore.getState().load();
+      await useElementStore.getState().load();
+      if (r.refsAdded || r.datasetsAdded) await usePkStore.getState().refresh();
+      await useSyncStore.getState().refreshCounts();
+      const what = [
+        ...plural(r.projectsAdded, 'projeto', 'projetos'),
+        ...plural(r.added, 'medição', 'medições'),
+        ...plural(r.tracksAdded, 'percurso', 'percursos'),
+        ...plural(r.docsAdded, 'folha ou diário', 'folhas e diários'),
+        ...plural(r.elementsAdded, 'elemento do inventário', 'elementos do inventário'),
+        ...plural(r.photosAdded, 'fotografia', 'fotografias'),
+        ...plural(r.refsAdded, 'referência PK', 'referências PK'),
+        ...plural(r.datasetsAdded, 'conjunto de PK', 'conjuntos de PK'),
+      ];
+      return [
+        what.length ? `Reposto: ${listText(what)}.` : 'Já cá estava tudo: não foi preciso repor nada.',
+        r.updated ? `${r.updated} medição(ões) atualizada(s) para a versão mais recente da cópia.` : '',
+        r.projectsAdded ? 'As medições aparecem ao escolher cada projeto, em cima.' : '',
+        r.photosWithoutImage ? `${r.photosWithoutImage} fotografia(s) não reposta(s): a cópia foi feita sem as imagens.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    });
+  const btn = 'rounded border border-slate-600 px-2 py-1.5 text-slate-200 hover:bg-slate-700 disabled:opacity-50';
+
   return (
-    <div className="space-y-1.5 rounded border border-slate-700 p-2 text-xs">
-      <p className="font-semibold text-slate-200">Cópia de segurança</p>
-      <p className="text-[11px] text-slate-400">
-        As medições estão guardadas só neste navegador. Faça cópias regulares.
-        {pending !== null && pending > 0 && ` ${pending} alteração(ões) por enviar quando existir servidor.`}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <button className="rounded border border-slate-600 px-2 py-1 text-slate-200 hover:bg-slate-700" onClick={() => void download()}>
-          Descarregar cópia (JSON)
-        </button>
-        <button className="rounded border border-slate-600 px-2 py-1 text-slate-200 hover:bg-slate-700" onClick={() => input.current?.click()}>
-          Repor cópia…
-        </button>
-        <input
-          ref={input}
-          type="file"
-          accept=".json,application/json"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void restore(f);
-            e.target.value = '';
-          }}
-        />
+    <details className="rounded border border-slate-700 p-2 text-xs" onToggle={(e) => e.currentTarget.open && void photosSize().then(setPhotos)}>
+      <summary className="cursor-pointer font-semibold text-slate-200">Cópia de segurança</summary>
+      <div className="mt-1.5 space-y-1.5">
+        <p className="text-[11px] text-slate-400">
+          {user ? 'O que já foi enviado está também na base central. ' : 'Sem sessão iniciada, os dados estão só neste aparelho: faça cópias regulares. '}
+          {counts.pending > 0 && `Há ${counts.pending} alteração(ões) que ainda só existem aqui. `}
+          A cópia leva todos os projetos desta conta neste aparelho: medições, percursos, Pinturas, inventário, fotografias e PK. Repor não apaga nada.
+        </p>
+        {photos !== null && photos.count > 0 && (
+          <label className="flex items-center gap-2 py-1">
+            <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} />
+            Incluir as {photos.count} fotografias ({mb(photos.bytes)})
+          </label>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button className={btn} disabled={!!busy} onClick={() => void download()}>
+            Descarregar cópia
+          </button>
+          <button className={btn} disabled={!!busy} onClick={() => input.current?.click()}>
+            Repor cópia…
+          </button>
+          <input
+            ref={input}
+            type="file"
+            accept=".zip,.json,application/zip,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void restore(f);
+              e.target.value = '';
+            }}
+          />
+        </div>
+        {(busy || msg) && (
+          <p className="text-slate-300" role="status">
+            {busy ?? msg}
+          </p>
+        )}
       </div>
-      {msg && <p className="text-slate-300">{msg}</p>}
-    </div>
+    </details>
   );
 }

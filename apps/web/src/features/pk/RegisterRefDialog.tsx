@@ -148,6 +148,7 @@ export default function RegisterRefDialog() {
     };
   }, [candidate, engine, refs, step]);
 
+  const saving = useRef(false); // toque duplo: uma só referência
   if (!ui.open) return null;
 
   const formErrors = candidate ? validateInput({ ...candidate, user }) : ['Indique o PK e a posição.'];
@@ -162,7 +163,8 @@ export default function RegisterRefDialog() {
   };
 
   const save = async () => {
-    if (!candidate) return;
+    if (!candidate || saving.current) return;
+    saving.current = true;
     try {
       setUserName(user);
       const { id: _id, createdAt: _c, updatedAt: _u, rev: _r, deviceId: _d, conflict: _x, status: _s, ...rest } = candidate;
@@ -173,6 +175,8 @@ export default function RegisterRefDialog() {
       setNotes('');
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      saving.current = false;
     }
   };
 

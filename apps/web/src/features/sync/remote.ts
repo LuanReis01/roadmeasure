@@ -9,6 +9,9 @@ import type { SurveyMeta } from '../measure/db';
 import type { CatalogItem } from '../producao/model';
 import type { ServerDoc, ServerHistory, ServerImage, ServerSettings } from '../producao/types';
 import type { AppNotification } from '../notify/notifyStore';
+import { body, RemoteError, request, type HttpResponse } from './http';
+
+export { RemoteError };
 
 export interface ServerOp {
   op_id: string;
@@ -165,26 +168,7 @@ export function remoteConfig(): RemoteConfig | null {
   return url && anonKey ? { url: url.replace(/\/+$/, ''), anonKey } : null;
 }
 
-export class RemoteError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly code?: string,
-  ) {
-    super(message);
-  }
-}
-
 const encodePath = (p: string) => p.split('/').map(encodeURIComponent).join('/');
-
-async function json(res: Response) {
-  const text = await res.text();
-  try {
-    return text ? JSON.parse(text) : null;
-  } catch {
-    return text;
-  }
-}
 
 function authMessage(status: number, body: { error_description?: string; msg?: string; message?: string; error_code?: string } | null): string {
   const code = body?.error_code ?? '';
@@ -192,6 +176,11 @@ function authMessage(status: number, body: { error_description?: string; msg?: s
   if (code === 'email_not_confirmed') return 'O email ainda não foi confirmado.';
   if (status === 429) return 'Demasiadas tentativas. Aguarde um pouco.';
   return body?.error_description ?? body?.msg ?? body?.message ?? `Erro de autenticação (${status}).`;
+}
+
+function fileError(what: string, res: HttpResponse) {
+  const b = body(res);
+  return new RemoteError(`${what}: ${b?.message ?? b?.error ?? res.status}`, res.status);
 }
 
 function toSession(b: { access_token: string; refresh_token: string; expires_at?: number; expires_in?: number; user: { id: string; email: string } }): Session {
@@ -203,17 +192,41 @@ function toSession(b: { access_token: string; refresh_token: string; expires_at?
   };
 }
 
+/** Sessão guardada neste aparelho: é a mesma para todas as janelas da aplicação. */
+export function storedSession(): Session | null {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+/** Uma janela de cada vez a renovar a sessão (onde o navegador o permite). */
+const oneWindow = <T>(fn: () => Promise<T>): Promise<T> => {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  return locks ? (locks.request(SESSION_KEY, fn) as Promise<T>) : fn();
+};
+const fresh = (s: Session) => s.expiresAt - Date.now() / 1000 > 60;
+
 /** Cliente Supabase mínimo: sessão (email + palavra-passe) e chamadas às funções rm.sync_*. */
 export class SupabaseRemote implements Remote, ProjectAdmin {
   private session: Session | null;
-  private refreshing: Promise<Session | null> | null = null;
+  private refreshing: Promise<Session> | null = null;
+  /** Durante uma sincronização: a única conta em nome de quem se pode pedir ou enviar. */
+  onlyUser: string | null = null;
+  /** Chamado quando outra janela entra, sai ou muda de conta. */
+  onOtherWindow: (() => void) | null = null;
 
   constructor(private cfg: RemoteConfig) {
-    try {
-      this.session = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null');
-    } catch {
-      this.session = null;
-    }
+    this.session = storedSession();
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    window.addEventListener('storage', (e) => {
+      // key null: o armazenamento foi todo limpo
+      if (e.key !== SESSION_KEY && e.key !== null) return;
+      const before = this.session?.user.id;
+      this.session = storedSession();
+      if (before !== this.session?.user.id) this.onOtherWindow?.();
+    });
   }
 
   get user() {
@@ -227,12 +240,12 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
   }
 
   async signIn(email: string, password: string): Promise<Session> {
-    const res = await fetch(`${this.cfg.url}/auth/v1/token?grant_type=password`, {
+    const res = await request(`${this.cfg.url}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: { apikey: this.cfg.anonKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email.trim(), password }),
     });
-    const b = await json(res);
+    const b = body(res);
     if (!res.ok) throw new RemoteError(authMessage(res.status, b), res.status, b?.error_code);
     const s = toSession(b);
     this.save(s);
@@ -243,37 +256,55 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
     const s = this.session;
     this.save(null);
     if (s) {
-      await fetch(`${this.cfg.url}/auth/v1/logout`, { method: 'POST', headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${s.accessToken}` } }).catch(() => undefined);
+      await request(`${this.cfg.url}/auth/v1/logout`, { method: 'POST', headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${s.accessToken}` } }).catch(() => undefined);
     }
   }
 
   /** Token válido (renova-o se faltar menos de 1 minuto). */
   private async token(): Promise<string> {
+    if (this.session && !fresh(this.session)) {
+      this.refreshing ??= oneWindow(() => this.refresh()).finally(() => (this.refreshing = null));
+      await this.refreshing;
+    }
     const s = this.session;
     if (!s) throw new RemoteError('Sem sessão iniciada.', 401);
-    if (s.expiresAt - Date.now() / 1000 > 60) return s.accessToken;
-    this.refreshing ??= (async () => {
-      const res = await fetch(`${this.cfg.url}/auth/v1/token?grant_type=refresh_token`, {
-        method: 'POST',
-        headers: { apikey: this.cfg.anonKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: s.refreshToken }),
-      });
-      const b = await json(res);
-      if (!res.ok) {
-        // sessão revogada/expirada: é preciso entrar de novo (os dados locais ficam intactos)
-        if (res.status === 400 || res.status === 401) this.save(null);
-        throw new RemoteError('A sessão expirou. Entre de novo.', 401);
-      }
-      const ns = toSession(b);
+    if (this.onlyUser && s.user.id !== this.onlyUser) throw new RemoteError('A conta mudou: a sincronização da conta anterior foi interrompida.', 401);
+    return s.accessToken;
+  }
+
+  /**
+   * Renova a sessão. Cada código de renovação só serve uma vez, e a aplicação pode estar aberta em mais
+   * de uma janela: antes de renovar (e se o servidor recusar) vê-se se outra janela já o fez.
+   */
+  private async refresh(): Promise<Session> {
+    const other = storedSession();
+    if (other && other.refreshToken !== this.session?.refreshToken) this.session = other;
+    const s = this.session;
+    if (!s) throw new RemoteError('Sem sessão iniciada.', 401);
+    if (fresh(s)) return s;
+    const res = await request(`${this.cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { apikey: this.cfg.anonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: s.refreshToken }),
+    });
+    if (res.ok) {
+      const ns = toSession(body(res));
+      // saiu-se da conta enquanto se renovava: não se volta a entrar
+      if (this.session?.user.id !== s.user.id) throw new RemoteError('Sem sessão iniciada.', 401);
       this.save(ns);
       return ns;
-    })().finally(() => (this.refreshing = null));
-    const ns = await this.refreshing;
-    return ns!.accessToken;
+    }
+    const now = storedSession();
+    if (now && now.refreshToken !== s.refreshToken && fresh(now)) return (this.session = now);
+    // falha do servidor (não da sessão): continua-se com a sessão e tenta-se na próxima vez
+    if (res.status !== 400 && res.status !== 401) throw new RemoteError(`A base central não respondeu bem (${res.status}). Tente de novo.`, res.status);
+    // sessão revogada/expirada: é preciso entrar de novo (os dados locais ficam intactos)
+    if (!now || now.refreshToken === s.refreshToken) this.save(null);
+    throw new RemoteError('A sessão expirou. Entre de novo.', 401);
   }
 
   private async rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-    const res = await fetch(`${this.cfg.url}/rest/v1/rpc/${fn}`, {
+    const res = await request(`${this.cfg.url}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: {
         apikey: this.cfg.anonKey,
@@ -284,7 +315,7 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
       },
       body: JSON.stringify(args),
     });
-    const b = await json(res);
+    const b = body(res);
     if (!res.ok) throw new RemoteError(b?.message ?? `Erro do servidor (${res.status}).`, res.status, b?.code);
     return b as T;
   }
@@ -329,49 +360,37 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
   /** Supabase Storage (contentores privados; permissões pelas políticas da migração 0005). */
   readonly files: FileStore = {
     put: async (bucket, path, bytes, contentType) => {
-      const res = await fetch(`${this.cfg.url}/storage/v1/object/${bucket}/${encodePath(path)}`, {
+      const res = await request(`${this.cfg.url}/storage/v1/object/${bucket}/${encodePath(path)}`, {
         method: 'POST',
         headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}`, 'Content-Type': contentType, 'x-upsert': 'true' },
         body: bytes as BodyInit,
       });
-      if (!res.ok) {
-        const b = await json(res);
-        throw new RemoteError(`Ficheiro não enviado: ${b?.message ?? b?.error ?? res.status}`, res.status);
-      }
+      if (!res.ok) throw fileError('Ficheiro não enviado', res);
     },
     get: async (bucket, path) => {
-      const res = await fetch(`${this.cfg.url}/storage/v1/object/authenticated/${bucket}/${encodePath(path)}`, {
+      const res = await request(`${this.cfg.url}/storage/v1/object/authenticated/${bucket}/${encodePath(path)}`, {
         headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}` },
       });
-      if (!res.ok) {
-        const b = await json(res);
-        throw new RemoteError(`Ficheiro não recebido: ${b?.message ?? b?.error ?? res.status}`, res.status);
-      }
-      return new Uint8Array(await res.arrayBuffer());
+      if (!res.ok) throw fileError('Ficheiro não recebido', res);
+      return res.bytes;
     },
     remove: async (bucket, path) => {
-      const res = await fetch(`${this.cfg.url}/storage/v1/object/${bucket}/${encodePath(path)}`, {
+      const res = await request(`${this.cfg.url}/storage/v1/object/${bucket}/${encodePath(path)}`, {
         method: 'DELETE',
         headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}` },
       });
-      if (!res.ok) {
-        const b = await json(res);
-        throw new RemoteError(`Ficheiro não apagado: ${b?.message ?? b?.error ?? res.status}`, res.status);
-      }
+      if (!res.ok) throw fileError('Ficheiro não apagado', res);
     },
     list: async (bucket, folder) => {
       const out: { name: string; updatedAt: string | null }[] = [];
       for (let offset = 0; ; offset += 1000) {
-        const res = await fetch(`${this.cfg.url}/storage/v1/object/list/${bucket}`, {
+        const res = await request(`${this.cfg.url}/storage/v1/object/list/${bucket}`, {
           method: 'POST',
           headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ prefix: folder, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }),
         });
-        if (!res.ok) {
-          const b = await json(res);
-          throw new RemoteError(`Lista de ficheiros não recebida: ${b?.message ?? b?.error ?? res.status}`, res.status);
-        }
-        const page = (await res.json()) as { name: string; updated_at?: string | null }[];
+        if (!res.ok) throw fileError('Lista de ficheiros não recebida', res);
+        const page = body(res) as { name: string; updated_at?: string | null }[];
         for (const o of page) out.push({ name: o.name, updatedAt: o.updated_at ?? null });
         if (page.length < 1000) return out;
       }

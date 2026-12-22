@@ -4,6 +4,7 @@ import type { LonLat } from '@roadmeasure/geo';
 import type { ElementRow } from '../measure/db';
 import { activeProjectId } from '../measure/projects';
 import { measureDb } from '../measure/db';
+import { singleFlight } from '../../store/singleFlight';
 import { findPlace } from '../photos/photoStore';
 import { deleteVertex, insertVertex, moveVertex, sameLine } from './vertexEdit';
 import { archiveElement, createElement, listElements, restoreElement, updateElement, type ElementInput } from './elementRepo';
@@ -165,14 +166,14 @@ export const useElementStore = create<ElementState>((set, get) => {
     setPicked(picked) {
       set({ picked });
     },
-    async create(input) {
+    create: singleFlight(async (input: Parameters<ElementState['create']>[0]) => {
       let row: ElementRow | null = null;
       const ok = await run(async () => {
         row = await createElement(activeProjectId(), input, findPlace);
       }, 'Elemento guardado neste dispositivo.');
       if (ok && row) set({ picked: null, selectedId: (row as ElementRow).id });
       return row;
-    },
+    }),
     async update(id, patch, reason) {
       await run(() => updateElement(id, patch, findPlace, reason), 'Alteração guardada.');
     },

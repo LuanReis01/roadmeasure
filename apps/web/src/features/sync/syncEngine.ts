@@ -15,6 +15,7 @@
  *  - percursos: o resumo (estado, filtros, contagens) vai para a base; as posições completas vão
  *    num ficheiro gzip para o Storage privado `gps-percursos` (uploadRawTracks/downloadRawTracks).
  */
+import { scoped } from '../../store/account';
 import { isUsed } from '@roadmeasure/geo';
 import { quantities, measureDb, LOCAL_PROJECT_ID, type ElementRow, type LocalProject, type Measurement, type MeasureHistoryEntry, type OutboxOp, type SurveyMeta, type TrackRow } from '../measure/db';
 import { applyElementChange, elementToServer, keepMineElement, useServerElement } from '../elements/elementSync';
@@ -27,6 +28,8 @@ import { syncCalibrations, type CalibReport } from './calibSync';
 import { emptyDatasetReport, syncDatasets, type DatasetReport } from './datasetShare';
 import { applyRefChanges, pushRefs, refCounts, type RefReport } from './refSync';
 import { emptyProdReport, prodCounts, syncProduction, type ProdReport } from '../producao/prodSync';
+import { detachForeignLocal } from './accounts';
+import { isConnectionError, RemoteError } from './http';
 import type { OpResult, PullResult, Remote, ServerOp } from './remote';
 
 export interface SyncReport {
@@ -60,8 +63,45 @@ export interface SyncReport {
   at: string;
 }
 
+/** Parte essencial: sem ela não há ligação útil à base central. */
+export const RECEIVING = 'Receção de alterações';
+/** A sincronização acabou com partes por fazer; o que correu bem está em `report`. */
+export class SyncIncomplete extends Error {
+  constructor(
+    readonly report: SyncReport,
+    readonly failures: { part: string; message: string }[],
+    /** sem ligação ou sem sessão: nem se tentou o resto */
+    readonly stopped: boolean,
+  ) {
+    super(failures[0].message);
+  }
+}
+
+/**
+ * Partes independentes da sincronização: uma que falha não impede as outras. Só se pára quando não vale
+ * a pena continuar: sem sessão, ou à segunda falha de ligação (cada uma pode demorar até ao limite de tempo).
+ */
+class Parts {
+  readonly failures: { part: string; message: string }[] = [];
+  stopped = false;
+  private lost = 0;
+  /** Devolve false se a parte falhou (ou se já se tinha parado). */
+  async run(part: string, fn: () => Promise<unknown>): Promise<boolean> {
+    if (this.stopped) return false;
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      this.failures.push({ part, message: (e as Error).message ?? String(e) });
+      if (e instanceof RemoteError && e.status === 401) this.stopped = true;
+      if (isConnectionError(e) && ++this.lost > 1) this.stopped = true;
+      return false;
+    }
+  }
+}
+
 const BATCH = 50;
-const cursorKey = (userId: string) => `roadmeasure.sync.cursor.${userId}`;
+const cursorKey = (userId: string) => scoped(`roadmeasure.sync.cursor.${userId}`);
 const who = () => userName() || '—';
 
 const UNIT: Record<string, 'm' | 'm2' | 'un'> = { m: 'm', 'm²': 'm2', un: 'un' };
@@ -210,15 +250,42 @@ function surveyData(p: LocalProject): Record<string, unknown> {
   return { ...(p.description !== undefined ? { description: p.description } : {}), ...(p.survey ? { survey: p.survey } : {}) };
 }
 
-/** Garante que o projeto local existe no servidor (cria-o na primeira sincronização). */
+/**
+ * Garante que o projeto local existe no servidor (cria-o na primeira sincronização). O id e a operação
+ * ficam guardados ANTES do envio: se a resposta se perder, repete-se o mesmo pedido (o servidor
+ * reconhece-o) em vez de criar outro projeto.
+ */
 async function ensureRemoteProject(remote: Remote, p: LocalProject): Promise<string> {
   if (p.remoteId) return p.remoteId;
-  const remoteId = p.id === LOCAL_PROJECT_ID ? crypto.randomUUID() : p.id;
-  const [r] = await remote.push([{ op_id: crypto.randomUUID(), entity: 'project', id: remoteId, base_rev: null, data: { name: p.name, deviceId: deviceId(), createdAt: p.createdAt, ...surveyData(p) } }]);
-  if (r?.status !== 'aplicada') throw new Error(`O servidor recusou criar o projeto "${p.name}": ${r?.error ?? r?.status}`);
-  await measureDb.projects.update(p.id, { remoteId, remoteRev: r.rev ?? 1, role: 'dono', revoked: false });
+  const saved = await measureDb.transaction('rw', measureDb.projects, async () => {
+    const cur = (await measureDb.projects.get(p.id)) ?? p;
+    if (cur.remoteId || cur.creating) return cur;
+    const creating = { id: p.id === LOCAL_PROJECT_ID ? crypto.randomUUID() : p.id, op: crypto.randomUUID() };
+    await measureDb.projects.update(p.id, { creating });
+    return { ...cur, creating };
+  });
+  let role = saved.role;
+  let remoteId = saved.remoteId;
+  if (!remoteId) {
+    const c = saved.creating!;
+    const [r] = await remote.push([{ op_id: c.op, entity: 'project', id: c.id, base_rev: null, data: { name: saved.name, deviceId: deviceId(), createdAt: saved.createdAt, ...surveyData(saved) } }]);
+    let rev = r?.rev ?? 1;
+    role = 'dono';
+    if (r?.status === 'conflito' || r?.duplicada) {
+      // já lá estava: foi criado numa sincronização anterior cuja resposta não chegou
+      const mine = (await remote.myProjects()).find((x) => x.id === c.id);
+      if (!mine) throw new Error(`O projeto "${saved.name}" já existe na base central, mas não pertence a esta conta.`);
+      role = mine.role;
+      rev = mine.rev;
+      // o nome e os dados podem ter mudado aqui entretanto
+      if (saved.nameUnknown) await measureDb.projects.update(p.id, { name: mine.name, nameUnknown: false, pullPending: true });
+      else if (role === 'dono') rev = await pushProjectDeleted(remote, { ...saved, remoteId: c.id, remoteRev: rev }, saved.deletedAt ?? null);
+    } else if (r?.status !== 'aplicada') throw new Error(`O servidor recusou criar o projeto "${saved.name}": ${r?.error ?? r?.status ?? 'sem resposta'}`);
+    remoteId = c.id;
+    await measureDb.projects.update(p.id, { remoteId, remoteRev: rev, role, revoked: false, creating: null });
+  }
   p.remoteId = remoteId;
-  p.role = 'dono';
+  p.role = role;
   return remoteId;
 }
 
@@ -383,8 +450,15 @@ export async function restoreProject(remote: Remote | null, localId: string): Pr
   for (const t of (await measureDb.tracks.toArray()).filter((x) => x.projectId === localId && x.syncRev == null)) await enqueue('track', t.id, t.rev);
 }
 
-/** Envia a fila de medições e percursos. */
-async function pushOutbox(remote: Remote, report: SyncReport) {
+/** Envia a fila de medições e percursos; os projetos em `blocked` ficam para a próxima vez. */
+async function pushOutbox(remote: Remote, report: SyncReport, blocked: Set<string>, parts: Parts) {
+  // um projeto que o servidor não aceita não prende as alterações dos outros
+  const remoteOf = async (p: LocalProject): Promise<string | null> => {
+    if (!blocked.has(p.id) && (await parts.run(`Projeto "${p.name}"`, () => ensureRemoteProject(remote, p)))) return p.remoteId!;
+    blocked.add(p.id);
+    report.skipped++;
+    return null;
+  };
   const ops = await measureDb.outbox.orderBy('seq').toArray();
   const ready: { op: OutboxOp; server: ServerOp }[] = [];
   const sending = new Set<string>();
@@ -408,7 +482,8 @@ async function pushOutbox(remote: Remote, report: SyncReport) {
         report.skipped++;
         continue;
       }
-      const rp = await ensureRemoteProject(remote, p);
+      const rp = await remoteOf(p);
+      if (!rp) continue;
       sending.add(m.id);
       ready.push({ op, server: { op_id: op.opId, entity: 'measurement', id: m.id, base_rev: m.syncRev ?? null, data: toServer(m, rp) } });
     } else if (op.entity === 'track') {
@@ -424,7 +499,8 @@ async function pushOutbox(remote: Remote, report: SyncReport) {
         report.skipped++;
         continue;
       }
-      const rp = await ensureRemoteProject(remote, p);
+      const rp = await remoteOf(p);
+      if (!rp) continue;
       ready.push({ op, server: { op_id: op.opId, entity: 'track', id: t.id, base_rev: t.syncRev ?? null, data: await trackToServer(t, rp) } });
     } else if (op.entity === 'element') {
       const e = await measureDb.elements.get(op.entityId);
@@ -434,7 +510,8 @@ async function pushOutbox(remote: Remote, report: SyncReport) {
         report.skipped++;
         continue;
       }
-      const rp = await ensureRemoteProject(remote, p);
+      const rp = await remoteOf(p);
+      if (!rp) continue;
       // a ação e o motivo da última alteração ficam no histórico do servidor (ex.: "arquivado")
       const last = (await measureDb.elementHistory.where('elementId').equals(e.id).toArray()).filter((h) => h.rev === e.rev).at(-1);
       const action = last && ['arquivado', 'reposto', 'conflito'].includes(last.action) ? last.action : undefined;
@@ -466,14 +543,14 @@ function photoUploadError(e: unknown): string {
  * contentor privado `fotografias`. O original fica só no dispositivo. Volta a enviar os dados
  * quando a fotografia é alterada; uma falha não impede o resto da sincronização.
  */
-async function uploadPhotos(remote: Remote, report: SyncReport) {
+async function uploadPhotos(remote: Remote, report: SyncReport, blocked: Set<string>) {
   if (!remote.files) return;
   const projects = new Map((await measureDb.projects.toArray()).map((p) => [p.id, p]));
   for (const ph of await measureDb.photos.toArray()) {
     if (ph.uploadedAt) continue;
     if (ph.received && !(await measureDb.photoFiles.get(`${ph.id}:reduzida`))) continue;
     const p = projects.get(ph.projectId);
-    if (!p || !canWrite(p)) continue;
+    if (!p || !canWrite(p) || blocked.has(p.id)) continue;
     const small = await measureDb.photoFiles.get(`${ph.id}:reduzida`);
     if (!small) continue; // sem cópia reduzida (imagem que o navegador não leu): fica só no aparelho
     try {
@@ -491,6 +568,7 @@ async function uploadPhotos(remote: Remote, report: SyncReport) {
       report.photosFailed++;
       report.photoError = photoUploadError(e);
       await measureDb.photos.update(ph.id, { uploadError: report.photoError });
+      if (isConnectionError(e)) throw e; // sem ligação não vale a pena tentar as outras
     }
   }
 }
@@ -500,13 +578,13 @@ async function uploadPhotos(remote: Remote, report: SyncReport) {
  * Uma falha (ex.: sem armazenamento configurado) não impede o resto da sincronização: o percurso
  * continua completo neste dispositivo e volta a ser tentado na próxima vez.
  */
-async function uploadRawTracks(remote: Remote, report: SyncReport) {
+async function uploadRawTracks(remote: Remote, report: SyncReport, blocked: Set<string>) {
   if (!remote.files) return;
   const projects = new Map((await measureDb.projects.toArray()).map((p) => [p.id, p]));
   for (const t of await measureDb.tracks.where('status').equals('terminado').toArray()) {
     if (t.rawUploadedRev === t.rev || t.rawPending) continue;
     const p = projects.get(t.projectId);
-    if (!p || !canWrite(p)) continue;
+    if (!p || !canWrite(p) || blocked.has(p.id)) continue;
     try {
       const path = rawPath(await ensureRemoteProject(remote, p), t.id);
       const points = await measureDb.trackPoints.where('trackId').equals(t.id).toArray();
@@ -522,6 +600,7 @@ async function uploadRawTracks(remote: Remote, report: SyncReport) {
     } catch (e) {
       report.rawFailed++;
       report.rawError = (e as Error).message;
+      if (isConnectionError(e)) throw e;
     }
   }
 }
@@ -546,6 +625,7 @@ async function downloadRawTracks(remote: Remote, report: SyncReport) {
     } catch (e) {
       report.rawFailed++;
       report.rawError = (e as Error).message;
+      if (isConnectionError(e)) throw e;
     }
   }
 }
@@ -558,27 +638,38 @@ function remoteSurvey(d: { description?: unknown; survey?: unknown }): Partial<L
   };
 }
 
-/** Atualiza a lista local de projetos a partir do servidor; devolve os projetos novos. */
-async function reconcileProjects(remote: Remote): Promise<string[]> {
+/**
+ * Atualiza a lista local de projetos a partir do servidor; devolve quantos são novos. Os novos (e aqueles
+ * a que se voltou a ter acesso) ficam com `pullPending` até terem sido recebidos por inteiro.
+ */
+async function reconcileProjects(remote: Remote): Promise<number> {
   const mine = await remote.myProjects();
   const locals = await measureDb.projects.toArray();
   const byRemote = new Map(locals.filter((p) => p.remoteId).map((p) => [p.remoteId!, p]));
-  const fresh: string[] = [];
+  let added = 0;
   for (const rp of mine) {
     const lp = byRemote.get(rp.id);
-    if (!lp) {
-      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, ...remoteSurvey(rp) });
-      fresh.push(rp.id);
+    const unsent = lp ? undefined : locals.find((p) => !p.remoteId && (p.creating?.id ?? p.id) === rp.id);
+    if (unsent) {
+      // criado aqui, sem se saber que chegou ao servidor. Eliminado aqui entretanto: não volta a aparecer
+      const rev = unsent.deletedAt && !rp.deletedAt && rp.role === 'dono' ? await pushProjectDeleted(remote, { ...unsent, remoteId: rp.id, remoteRev: rp.rev }, unsent.deletedAt) : rp.rev;
+      await measureDb.projects.update(unsent.id, { remoteId: rp.id, remoteRev: rev, role: rp.role, revoked: false, creating: null, ...(unsent.nameUnknown ? { name: rp.name, nameUnknown: false, pullPending: true } : {}) });
+    } else if (!lp) {
+      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, pullPending: true, ...remoteSurvey(rp) });
+      added++;
     } else {
       // eliminado/reposto pelo dono noutro dispositivo
-      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, ...remoteSurvey(rp) });
+      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, ...(lp.revoked ? { pullPending: true } : {}), ...remoteSurvey(rp) });
     }
   }
   const ids = new Set(mine.map((p) => p.id));
   for (const lp of locals) {
     if (lp.remoteId && !ids.has(lp.remoteId) && !lp.revoked) await measureDb.projects.update(lp.id, { revoked: true });
   }
-  return fresh;
+  // o "Projeto local" é sempre de quem o usa: se está ligado a um projeto que esta conta não tem, é de outra conta
+  const local = locals.find((p) => p.id === LOCAL_PROJECT_ID);
+  if (local?.remoteId && !ids.has(local.remoteId)) await detachForeignLocal(local);
+  return added;
 }
 
 /** Aplica as alterações recebidas do servidor (nunca sobrepõe alterações locais por enviar). */
@@ -587,7 +678,7 @@ async function applyChanges(changes: PullResult['changes'], report: SyncReport) 
   const localProject = async (rp: string) => {
     let lp = byRemote.get(rp);
     if (!lp) {
-      lp = { id: rp, name: 'Projeto partilhado', createdAt: new Date().toISOString(), remoteId: rp, remoteRev: null, role: null };
+      lp = { id: rp, name: 'Projeto partilhado', createdAt: new Date().toISOString(), remoteId: rp, remoteRev: null, role: null, pullPending: true };
       await measureDb.projects.put(lp);
       byRemote.set(rp, lp);
     }
@@ -654,7 +745,10 @@ async function applyChanges(changes: PullResult['changes'], report: SyncReport) 
   await applyRefChanges(changes, report.refs);
 }
 
-/** Uma ronda completa: envia, atualiza os projetos e recebe as alterações dos outros. */
+/**
+ * Uma ronda completa: envia, atualiza os projetos e recebe as alterações dos outros. Lança
+ * `SyncIncomplete` no fim se alguma parte falhou; as outras ficam feitas.
+ */
 export async function syncOnce(remote: Remote, userId: string): Promise<SyncReport> {
   const report: SyncReport = {
     sent: 0,
@@ -681,32 +775,44 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
 
   // —— envio ——
   // projetos criados neste dispositivo (mesmo vazios, para poderem ser partilhados)
+  const parts = new Parts();
+  const blocked = new Set<string>();
   for (const p of await measureDb.projects.toArray()) {
-    if (!p.remoteId && p.id !== LOCAL_PROJECT_ID && canWrite(p)) await ensureRemoteProject(remote, p);
+    if (p.remoteId || p.id === LOCAL_PROJECT_ID || !canWrite(p)) continue;
+    if (!(await parts.run(`Projeto "${p.name}"`, () => ensureRemoteProject(remote, p)))) blocked.add(p.id);
   }
-  await uploadRawTracks(remote, report); // antes do resumo, que passa a indicar o ficheiro
-  await uploadPhotos(remote, report);
-  await pushOutbox(remote, report);
-  await pushRefs(remote, userId, report.refs);
+  await parts.run('Posições dos percursos', () => uploadRawTracks(remote, report, blocked)); // antes do resumo, que passa a indicar o ficheiro
+  await parts.run('Medições', () => pushOutbox(remote, report, blocked, parts));
+  await parts.run('Referências PK', () => pushRefs(remote, userId, report.refs));
 
-  // —— projetos (partilhas novas, papéis, remoções) ——
-  const since = localStorage.getItem(cursorKey(userId)) ?? '0';
-  const fresh = await reconcileProjects(remote);
-  report.projectsAdded = fresh.length;
-  if (since !== '0') {
-    // projeto partilhado entretanto: recebe-o por inteiro (as alterações antigas não vêm no cursor)
-    for (const id of fresh) await applyChanges((await remote.pull('0', id)).changes, report);
-  }
-
-  // —— receção ——
-  const pulled = await remote.pull(since);
-  await applyChanges(pulled.changes, report);
-  localStorage.setItem(cursorKey(userId), pulled.cursor);
-  await syncCalibrations(remote, userId, report.calibrations);
-  await syncDatasets(remote, report.datasets);
-  await syncProduction(remote, userId, report.production, (id) => publishProject(remote, id));
-  await downloadRawTracks(remote, report);
-  if (remote.files) await receivePhotos(remote.files, PHOTO_BUCKET, await measureDb.projects.toArray(), report);
+  // —— projetos (partilhas novas, papéis, remoções) e receção ——
+  // juntos: sem a lista de projetos em dia, o que se recebesse ficava num projeto por conhecer
+  await parts.run(RECEIVING, async () => {
+    const since = localStorage.getItem(cursorKey(userId)) ?? '0';
+    report.projectsAdded = await reconcileProjects(remote);
+    const incomplete = await measureDb.projects.filter((p) => !!p.pullPending && !p.revoked && !!p.remoteId).toArray();
+    if (since !== '0') {
+      // projeto partilhado entretanto: recebe-o por inteiro (as alterações antigas não vêm no cursor)
+      for (const p of incomplete) {
+        await applyChanges((await remote.pull('0', p.remoteId)).changes, report);
+        await measureDb.projects.update(p.id, { pullPending: false });
+      }
+    }
+    const pulled = await remote.pull(since);
+    await applyChanges(pulled.changes, report);
+    localStorage.setItem(cursorKey(userId), pulled.cursor);
+    if (since === '0') for (const p of incomplete) await measureDb.projects.update(p.id, { pullPending: false });
+  });
+  await parts.run('Calibrações de PK', () => syncCalibrations(remote, userId, report.calibrations));
+  await parts.run('Conjuntos de PK', () => syncDatasets(remote, report.datasets));
+  await parts.run('Pinturas', () => syncProduction(remote, userId, report.production, (id) => publishProject(remote, id)));
+  // os ficheiros grandes ficam para o fim: numa rede fraca, primeiro passam os dados
+  await parts.run('Posições dos percursos', () => downloadRawTracks(remote, report));
+  await parts.run('Fotografias', () => uploadPhotos(remote, report, blocked));
+  await parts.run('Fotografias', async () => {
+    if (remote.files) await receivePhotos(remote.files, PHOTO_BUCKET, await measureDb.projects.toArray(), report);
+  });
+  if (parts.failures.length) throw new SyncIncomplete(report, parts.failures, parts.stopped);
   return report;
 }
 

@@ -3,9 +3,10 @@
  * Um projeto só de leitura (papel "leitor") ou de que o utilizador foi removido não aceita
  * alterações neste dispositivo: o servidor recusá-las-ia e ficariam presas na fila.
  */
+import { scoped } from '../../store/account';
 import { LOCAL_PROJECT_ID, measureDb, type LocalProject, type SurveyMeta, type SurveyState } from './db';
 
-const ACTIVE_KEY = 'roadmeasure.activeProject';
+const ACTIVE_KEY = scoped('roadmeasure.activeProject');
 
 export function activeProjectId(): string {
   try {

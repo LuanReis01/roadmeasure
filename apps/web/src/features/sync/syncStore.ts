@@ -1,8 +1,11 @@
 /**
  * Estado da ligação à base central. Sem configuração (VITE_SUPABASE_*) a aplicação fica em modo local.
  * Sincroniza ao entrar, ao voltar a ter rede, a cada 2 minutos e pouco depois de cada alteração local.
+ * Cada conta tem os seus dados neste aparelho (store/account.ts): nunca se sincroniza com os de outra.
  */
 import { create } from 'zustand';
+import { accountChanged, isAccountKey, isAccountOpen, planAccount } from '../../store/account';
+import { singleFlight } from '../../store/singleFlight';
 import { measureDb, type LocalProject, type SurveyMeta } from '../measure/db';
 import { useMeasureStore } from '../measure/measureStore';
 import { useElementStore } from '../elements/elementStore';
@@ -10,16 +13,18 @@ import { activeProjectId, createProject, listProjects, setActiveProjectId } from
 import { pkDb } from '../pk/db';
 import { setUserName, userName } from '../pk/identity';
 import { usePkStore } from '../pk/pkStore';
+import { useTrackStore } from '../track/trackStore';
+import { firstBaseBelongs, rescueUnsent } from './accounts';
 import { emptyDatasetReport, shareDataset, syncDatasets, unshareDataset } from './datasetShare';
 import { allowOldRefs, retryRef } from './refSync';
 import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
-import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, syncCounts, syncOnce, updateSurvey, type SyncReport } from './syncEngine';
+import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, RECEIVING, syncCounts, SyncIncomplete, syncOnce, updateSurvey, type SyncReport } from './syncEngine';
 
 export type SyncStatus = 'local' | 'sem-sessao' | 'a-sincronizar' | 'sincronizado' | 'pendente' | 'erro';
 
 export interface RefusedItem {
   key: string;
-  kind: 'medição' | 'percurso' | 'referência PK';
+  kind: 'medição' | 'percurso' | 'elemento' | 'referência PK';
   name: string;
   message: string;
   /** referências: id para "tentar de novo" */
@@ -34,6 +39,8 @@ interface SyncState {
   online: boolean;
   last: SyncReport | null;
   lastError: string | null;
+  /** Partes que falharam na última sincronização (o resto ficou feito). */
+  partial: { part: string; message: string }[];
   counts: Awaited<ReturnType<typeof syncCounts>>;
   conflictList: Awaited<ReturnType<typeof conflicts>>;
   refusedList: RefusedItem[];
@@ -75,12 +82,20 @@ export const centralRemote = remote;
 /** A fazer antes de terminar a sessão, enquanto ainda há autorização (ex.: desligar o push). */
 export const beforeSignOut = new Set<() => Promise<unknown>>();
 
-function statusOf(s: Pick<SyncState, 'configured' | 'user' | 'counts' | 'lastError'>): SyncStatus {
+/** Conta com sessão, só se os dados abertos nesta página forem os dela. */
+const openUser = () => (remote?.user && isAccountOpen(remote.user.id) ? remote.user : null);
+/** Trocar de conta recarrega a página: não a meio de um percurso ou de um desenho. */
+const working = () => !!useTrackStore.getState().session || !!useMeasureStore.getState().draft;
+/** Sincronização em curso, e se entretanto houve mais alterações para enviar. */
+let running: Promise<void> | null = null;
+let again = false;
+
+function statusOf(s: Pick<SyncState, 'configured' | 'user' | 'counts' | 'lastError' | 'partial'>): SyncStatus {
   if (!s.configured) return 'local';
   if (!s.user) return 'sem-sessao';
   if (s.lastError) return 'erro';
   const c = s.counts;
-  return c.pending + c.conflicts + c.refused + c.refConflicts > 0 ? 'pendente' : 'sincronizado';
+  return c.pending + c.conflicts + c.refused + c.refConflicts + s.partial.length > 0 ? 'pendente' : 'sincronizado';
 }
 
 function needRemote() {
@@ -102,12 +117,13 @@ async function refreshShares() {
 
 export const useSyncStore = create<SyncState>((set, get) => ({
   configured: !!remote,
-  user: remote?.user ?? null,
+  user: openUser(),
   status: 'local',
   busy: false,
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
   last: null,
   lastError: null,
+  partial: [],
   counts: { pending: 0, conflicts: 0, refused: 0, refConflicts: 0, refsWaiting: 0 },
   conflictList: [],
   refusedList: [],
@@ -119,12 +135,13 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     const [counts, conflictList, ops, refs] = await Promise.all([syncCounts(uid), conflicts(), measureDb.outbox.toArray(), pkDb.refs.toArray()]);
     const refusedOps = ops.filter((o) => o.error && !o.conflict);
     const refusedList: RefusedItem[] = await Promise.all(
-      refusedOps.map(async (o) => ({
-        key: `op-${o.seq}`,
-        kind: o.entity === 'track' ? ('percurso' as const) : ('medição' as const),
-        name: (o.entity === 'track' ? (await measureDb.tracks.get(o.entityId))?.name : (await measureDb.measurements.get(o.entityId))?.name) ?? o.entityId,
-        message: o.error!.message,
-      })),
+      refusedOps.map(async (o) => {
+        const base = { key: `op-${o.seq}`, message: o.error!.message };
+        if (o.entity === 'track') return { ...base, kind: 'percurso' as const, name: (await measureDb.tracks.get(o.entityId))?.name ?? o.entityId };
+        if (o.entity === 'measurement') return { ...base, kind: 'medição' as const, name: (await measureDb.measurements.get(o.entityId))?.name ?? o.entityId };
+        const e = await measureDb.elements.get(o.entityId);
+        return { ...base, kind: 'elemento' as const, name: e ? `${e.type}${e.road ? ` · ${e.road}` : ''}` : o.entityId };
+      }),
     );
     for (const r of refs) {
       if (r.syncError && r.syncError.rev === r.rev) refusedList.push({ key: `ref-${r.id}`, kind: 'referência PK', name: `${r.road} PK ${(r.pk / 1000).toFixed(3).replace('.', '+')}`, message: r.syncError.message, refId: r.id });
@@ -135,7 +152,21 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   async signIn(email, password) {
     if (!remote) throw new Error('Base central não configurada.');
+    await running?.catch(() => undefined); // uma sincronização da conta anterior ainda a acabar
     const s = await remote.signIn(email, password);
+    try {
+      const plan = await planAccount(s.user.id, () => firstBaseBelongs(remote));
+      if (plan.reload && working()) throw new Error('Termine primeiro o percurso ou a medição que tem aberta: pertence à conta usada antes neste aparelho.');
+      plan.commit();
+      if (plan.reload) {
+        // outra conta: a página recarrega com os dados dela (os da anterior ficam guardados)
+        location.reload();
+        return new Promise(() => undefined);
+      }
+    } catch (e) {
+      await remote.signOut();
+      throw e;
+    }
     if (!userName()) setUserName(s.user.email.split('@')[0]);
     set({ user: s.user, lastError: null });
     await get().syncNow();
@@ -145,30 +176,52 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     // no máximo 4 s: sair da conta não pode ficar preso por falta de rede
     if (get().user) await Promise.race([Promise.all([...beforeSignOut].map((f) => f())), new Promise((r) => setTimeout(r, 4000))]);
     await remote?.signOut();
-    set({ user: null, last: null, lastError: null });
+    set({ user: null, last: null, lastError: null, partial: [] });
     await get().refreshCounts();
   },
 
   async syncNow() {
-    const { user, busy } = get();
-    if (!remote || !user || busy) return;
-    set({ busy: true, status: 'a-sincronizar' });
-    try {
-      const last = await syncOnce(remote, user.id);
-      set({ last, lastError: null });
-      if (last.received || last.conflicts || last.projectsAdded) {
-        await useMeasureStore.getState().load();
-        await useElementStore.getState().load();
-      }
-      if (last.refs.received || last.refs.conflicts || last.refs.applied || last.calibrations.received || last.calibrations.sent || last.datasets.changed) await usePkStore.getState().refresh();
-    } catch (e) {
-      const msg = (e as Error).message;
-      set({ lastError: navigator.onLine ? msg : 'Sem rede — as alterações ficam guardadas neste dispositivo.', user: remote.user });
-    } finally {
-      set({ busy: false });
-      await get().loadProjects();
-      await get().refreshCounts();
+    const { user } = get();
+    if (!remote || !user || !isAccountOpen(user.id)) return;
+    if (running) {
+      again = true; // as alterações feitas entretanto vão logo a seguir
+      return;
     }
+    running = (async () => {
+      set({ busy: true, status: 'a-sincronizar' });
+      remote.onlyUser = user.id;
+      try {
+        let last: SyncReport | null = null;
+        try {
+          last = await syncOnce(remote, user.id);
+          set({ last, lastError: null, partial: [] });
+          if (await rescueUnsent()) {
+            await useMeasureStore.getState().load();
+            again = true;
+          }
+        } catch (e) {
+          const inc = e instanceof SyncIncomplete ? e : null;
+          last = inc?.report ?? null;
+          // o essencial passou e só falhou uma parte: não é "sem ligação"
+          if (inc && navigator.onLine && !inc.stopped && !inc.failures.some((f) => f.part === RECEIVING)) set({ last, lastError: null, partial: inc.failures });
+          else set({ lastError: navigator.onLine ? (e as Error).message : 'Sem rede — as alterações ficam guardadas neste dispositivo.', partial: [], user: openUser() });
+        }
+        if (last && (last.received || last.conflicts || last.projectsAdded)) {
+          await useMeasureStore.getState().load();
+          await useElementStore.getState().load();
+        }
+        if (last && (last.refs.received || last.refs.conflicts || last.refs.applied || last.calibrations.received || last.calibrations.sent || last.datasets.changed)) await usePkStore.getState().refresh();
+      } finally {
+        remote.onlyUser = null;
+        set({ busy: false });
+        await get().loadProjects();
+        await get().refreshCounts();
+      }
+    })().finally(() => (running = null));
+    await running;
+    const more = again && !get().lastError;
+    again = false;
+    if (more) await get().syncNow();
   },
 
   async keepMine(seq) {
@@ -263,12 +316,12 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     await useMeasureStore.getState().load();
   },
 
-  async newProject(name) {
+  newProject: singleFlight(async (name: string) => {
     const p = await createProject(name);
     await get().loadProjects();
     await get().setActive(p.id);
     void get().syncNow();
-  },
+  }),
 
   async members(projectId) {
     const p = await measureDb.projects.get(projectId);
@@ -305,7 +358,20 @@ export function startSync() {
     void st().syncNow();
   });
   window.addEventListener('offline', () => useSyncStore.setState({ online: false }));
-  setInterval(() => void st().syncNow(), 120_000);
+  // a aplicação aberta noutra janela: entrar, sair ou trocar de conta lá vale também aqui
+  const follow = () => {
+    if (accountChanged()) return void (working() || location.reload());
+    if (st().user?.id === openUser()?.id) return;
+    useSyncStore.setState({ user: openUser(), lastError: null, partial: [] });
+    void st().refreshCounts();
+    void st().syncNow();
+  };
+  remote.onOtherWindow = follow;
+  window.addEventListener('storage', (e) => isAccountKey(e.key) && follow());
+  setInterval(() => {
+    follow();
+    if (!running) void st().syncNow();
+  }, 120_000);
   // alterações locais: sincroniza ~5 s depois da última
   let timer: ReturnType<typeof setTimeout> | undefined;
   const soon = () => {

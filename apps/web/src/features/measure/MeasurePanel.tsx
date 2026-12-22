@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { bboxOfLines, formatLength, formatPk, isOrthoKind, normalizeRoadRef, parsePkValue } from '@roadmeasure/geo';
 import { useMapStore } from '../../store/mapStore';
 import { formatValue } from '../../map/measureLayer';
@@ -6,7 +6,7 @@ import { usePkStore } from '../pk/pkStore';
 import { QualityBadge } from '../pk/PkInfo';
 import { LOCAL_PROJECT_ID, isOrthoMeta, isRouteMeta, measureDb, quantities, type Measurement } from './db';
 import RolePicker from './RolePicker';
-import { ROLE_LABEL, canHaveRole, roleOf, withRole } from './lineRole';
+import { ROLE_LABEL, canHaveRole, hasEixo, hasGuias, roleOf, withRole } from './lineRole';
 import { useMeasureStore } from './measureStore';
 import { useTrackStore } from '../track/trackStore';
 import { BackupTools, DeletedList, HistoryList } from './MeasureExtras';
@@ -17,6 +17,7 @@ import { linksByMeasurement } from '../producao/docRepo';
 import { POSITION_LABEL, fmt as fmtArea, fmtFactor, lineArea, lineName, qtyText } from '../producao/model';
 import { usePaintFlow } from '../producao/paintFlow';
 import { useProdUi } from '../producao/prodUi';
+import { askOutdated, outdated } from '../producao/sheetFollow';
 import { useLive } from '../producao/useLive';
 import { useSyncStore } from '../sync/syncStore';
 
@@ -183,6 +184,7 @@ function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Meas
   }, [m.id, m.name, m.width, m.multiplier, m.notes]);
 
   const roadTrack = useLive(async () => (m.trackId && (await measureDb.tracks.get(m.trackId))?.road ? m.trackId : null), [m.trackId]);
+  const stale = useLive(async () => (await outdated(m)).length > 0, [m]);
   const q = quantities(m);
   const g = q.geo;
   const reviewBusy = useTrackStore((s) => !!s.session || s.reviewing);
@@ -220,6 +222,14 @@ function MeasureDetail({ m, paint, busy, onEdit, onUpdate, onRemove }: { m: Meas
             </span>
           </p>
         ))}
+        {stale && (
+          <p className="text-amber-200">
+            A folha tem outra quantidade. <button className="py-1 underline" onClick={() => void askOutdated(m)}>Acertar pela do mapa</button>
+          </p>
+        )}
+        {roleOf(m) && paint.some(({ line }) => line.position && !(line.position === 'guias' ? hasGuias : hasEixo)(roleOf(m))) && (
+          <p className="text-amber-200">A folha tem outra posição (eixo ou guias), com o seu tipo de linha. Se for engano, corrija em Pinturas.</p>
+        )}
         {!paint.length && <p className="text-amber-200">Só está no mapa: ainda não entrou na folha de medições.</p>}
         <div className="flex flex-wrap gap-2">
           <button className="rounded bg-amber-700 px-2 py-1.5 font-semibold text-white hover:bg-amber-600 disabled:opacity-40" disabled={busy} onClick={() => usePaintFlow.getState().open(q.main.unit === 'm' ? 'linhas' : q.main.unit === 'un' ? 'setas' : 'transversais', { measurementId: m.id })}>
@@ -410,7 +420,19 @@ function PkMeasureForm() {
   const [msg, setMsg] = useState<string | null>(null);
   const hasPk = !!engine && engine.routes.length > 0;
 
+  const working = useRef(false); // toque duplo: uma só medição
   const submit = async () => {
+    if (working.current) return;
+    working.current = true;
+    try {
+      await measurePk();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      working.current = false;
+    }
+  };
+  const measurePk = async () => {
     setMsg(null);
     const ref = normalizeRoadRef(road);
     const pa = parsePkValue(a, 'km');

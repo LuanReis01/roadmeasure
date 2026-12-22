@@ -237,7 +237,7 @@ export default function MeasureTool() {
         )}
         {(!compact || nPoints === 0 || r.errors.length > 0) && (
         <div className="px-3 py-1.5 text-slate-400">
-          {r.errors.length && draft.coords.length >= (draft.kind === 'area' || ortho ? 3 : 2) && !twoPoints ? <span className="text-red-300">{r.errors.join(' ')}</span> : hint}
+          {r.errors.length && draft.coords.length >= (draft.kind === 'area' || ortho ? 3 : 2) && !twoPoints ? <span className="text-red-300">{r.errors.join(' ')}{draft.kind === 'area' && draft.coords.length > 3 && ' Arraste os pontos para corrigir.'}</span> : hint}
         </div>
         )}
         {twoPoints && !draft.editingId && (
