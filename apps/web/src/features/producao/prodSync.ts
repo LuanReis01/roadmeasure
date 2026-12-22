@@ -10,8 +10,9 @@ import { measureDb } from '../measure/db';
 import { readOnlyReason } from '../measure/projects';
 import { isConnectionError } from '../sync/http';
 import { RemoteError, type ProductionApi, type Remote } from '../sync/remote';
-import { applyCatalog, ensureCatalog, imageFromServer, missingImages } from './catalogRepo';
+import { applyCatalog, CATALOG_CURSOR, ensureCatalog, imageFromServer, missingImages } from './catalogRepo';
 import { fromServer } from './docRepo';
+import type { CatalogItem, ProdLine } from './model';
 import type { ProdDoc, ServerDoc } from './types';
 
 export interface ProdReport {
@@ -27,7 +28,6 @@ export interface ProdReport {
 }
 export const emptyProdReport = (): ProdReport => ({ sent: 0, submitted: 0, received: 0, conflicts: 0, refused: 0, catalog: 0, images: 0, unavailable: false });
 
-const CATALOG_CURSOR = scoped('roadmeasure.producao.catalogo');
 const MANAGER_KEY = scoped('roadmeasure.producao.gestor');
 const UNAVAILABLE_KEY = 'roadmeasure.producao.sem0015';
 const cursorKey = (user: string, project: string) => scoped(`roadmeasure.producao.cursor.${user}.${project}`);
@@ -85,6 +85,22 @@ async function pushDoc(api: ProductionApi, d: ProdDoc, remoteProject: string, re
   });
 }
 
+/**
+ * Medições feitas antes da primeira sincronização: se o elemento é igual ao da base central mas lá tem outro
+ * número de versão, passam a indicar esse número. Nenhum valor muda; se o elemento for diferente, nada se
+ * toca e o servidor diz porquê.
+ */
+async function alignVersions(items: CatalogItem[]) {
+  const of = new Map(items.map((c) => [c.id, c]));
+  const same = (l: ProdLine, c: CatalogItem) => l.factor === c.factor && l.unit === c.unit && l.type === c.type && l.name === c.name && l.code === c.code && l.group === c.group;
+  await measureDb.prodDocs.filter((d) => d.opId !== null).modify((d) => {
+    for (const l of d.data.lines) {
+      const c = of.get(l.elementId);
+      if (c && l.catalogVersion !== c.version && same(l, c)) l.catalogVersion = c.version;
+    }
+  });
+}
+
 async function attempt(d: ProdDoc, rep: ProdReport, fn: () => Promise<void>) {
   try {
     await fn();
@@ -113,7 +129,8 @@ export async function syncProduction(remote: Remote, userId: string, rep: ProdRe
     await ensureCatalog();
     const since = Number(localStorage.getItem(CATALOG_CURSOR) ?? 0);
     const cat = await api.catalogPull(since);
-    rep.catalog = await applyCatalog(cat.items);
+    rep.catalog = await applyCatalog(cat.items, since === 0);
+    if (since === 0) await alignVersions(cat.items);
     localStorage.setItem(CATALOG_CURSOR, String(cat.cursor));
     if (cat.manager) localStorage.setItem(MANAGER_KEY, userId);
     else if (isManagerOf(userId)) localStorage.removeItem(MANAGER_KEY);
