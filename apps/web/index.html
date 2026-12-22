@@ -15,7 +15,22 @@
     <title>RoadMeasure</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Só se vê enquanto a aplicação não arranca (o React substitui-o). Ao fim de 20 s, sugere recarregar. -->
+    <div id="root">
+      <style>
+        #rm-boot { padding: 35vh 1.5rem 0; text-align: center; font: 16px system-ui, sans-serif; color: #e2e8f0; }
+        #rm-boot-slow { visibility: hidden; animation: rm-boot-slow 0s 20s forwards; }
+        #rm-boot-slow a { display: inline-block; margin-top: 0.5rem; padding: 0.75rem 1.25rem; border-radius: 0.5rem; background: #0284c7; color: #fff; font-weight: 600; text-decoration: none; }
+        @keyframes rm-boot-slow { to { visibility: visible; } }
+      </style>
+      <div id="rm-boot">
+        <p>A abrir o RoadMeasure…</p>
+        <div id="rm-boot-slow">
+          <p>Está a demorar mais do que o normal. O que já estava guardado continua neste aparelho.</p>
+          <a href="./">Recarregar</a>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

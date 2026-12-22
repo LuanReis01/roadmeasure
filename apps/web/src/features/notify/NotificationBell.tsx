@@ -1,3 +1,4 @@
+import { TOUCH, TOUCH_CLOSE } from '../../components/touch';
 import { useEffect, useState } from 'react';
 import { ROLE_LABEL } from '../measure/projects';
 import { HEADER_MENU } from '../sync/ProjectMenu';
@@ -36,7 +37,7 @@ export default function NotificationBell() {
     <div className="relative shrink-0">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative rounded p-1.5 text-slate-300 hover:bg-slate-700"
+        className={`${TOUCH} relative rounded p-1.5 text-slate-300 hover:bg-slate-700`}
         aria-expanded={open}
         aria-label={unread ? `Notificações: ${unread} por ler` : 'Notificações'}
         title="Notificações"
@@ -64,7 +65,7 @@ function Center({ onClose }: { onClose: () => void }) {
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-semibold">Notificações</h3>
-        <button onClick={onClose} className="px-1 text-slate-400 hover:text-slate-200" aria-label="Fechar">
+        <button onClick={onClose} className={`${TOUCH_CLOSE} px-1 text-slate-400 hover:text-slate-200`} aria-label="Fechar">
           ✕
         </button>
       </div>

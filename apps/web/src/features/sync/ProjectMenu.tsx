@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { LocalProject, SurveyState } from '../measure/db';
 import { canManageDeletion, readOnlyReason, ROLE_LABEL, SURVEY_STATE_LABEL, SURVEY_TYPES, surveySummary } from '../measure/projects';
 import type { Member, Role } from './remote';
+import { TOUCH, TOUCH_CLOSE } from '../../components/touch';
 import { useSyncStore } from './syncStore';
 import { useMeasureStore } from '../measure/measureStore';
 import { useTrackStore } from '../track/trackStore';
 
-const btn = 'rounded px-2 py-1 text-xs';
+const btn = 'rounded px-2 py-1 text-xs pointer-coarse:min-h-11';
 const input = 'w-full rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm';
 /** Menu do cabeçalho: no telemóvel ocupa a largura do ecrã (não sai pela esquerda); no computador fica ancorado ao botão. */
 export const HEADER_MENU =
@@ -31,11 +32,11 @@ export default function ProjectMenu() {
     <div className="relative min-w-0 shrink">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex max-w-[6.5rem] items-center gap-1.5 rounded px-1.5 py-1 text-xs text-slate-300 hover:bg-slate-700 sm:max-w-[11rem] sm:px-2"
+        className={`${TOUCH} max-w-[6.5rem] gap-1.5 rounded px-1.5 py-1 text-xs text-slate-300 hover:bg-slate-700 sm:max-w-[11rem] sm:px-2`}
         aria-expanded={open}
         title="Projeto ativo: as medições e os percursos novos entram neste projeto"
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0">
           <path d="M3 7h6l2 2h10v10H3z" />
         </svg>
         {/* R3: em ecrãs muito estreitos só o ícone (o nome fica no título e no menu), para a pesquisa ter espaço */}
@@ -117,7 +118,7 @@ function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => 
     <div className="space-y-3">
       <div className="flex items-start justify-between">
         <h3 className="font-semibold">Projetos</h3>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-200" aria-label="Fechar">
+        <button onClick={onClose} className={`${TOUCH_CLOSE} text-slate-400 hover:text-slate-200`} aria-label="Fechar">
           ✕
         </button>
       </div>

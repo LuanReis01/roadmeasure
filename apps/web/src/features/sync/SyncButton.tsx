@@ -1,3 +1,4 @@
+import { TOUCH, TOUCH_CLOSE } from '../../components/touch';
 import { useEffect, useState, type FormEvent } from 'react';
 import { prodCounts } from '../producao/prodSync';
 import { useProdUi } from '../producao/prodUi';
@@ -34,7 +35,7 @@ export default function SyncButton() {
     <div className="relative shrink-0">
       <button
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs hover:bg-slate-700 sm:px-2 ${
+        className={`${TOUCH} gap-1.5 whitespace-nowrap rounded px-1.5 py-1 text-xs hover:bg-slate-700 sm:px-2 ${
           s.status === 'sem-sessao' ? 'border border-sky-600 font-semibold text-sky-200' : 'text-slate-300'
         }`}
         aria-expanded={open}
@@ -74,7 +75,7 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
           <h3 className="font-semibold">Base central</h3>
           <p className="text-xs text-slate-400">{s.user.email}</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-200" aria-label="Fechar">
+        <button onClick={onClose} className={`${TOUCH_CLOSE} text-slate-400 hover:text-slate-200`} aria-label="Fechar">
           ✕
         </button>
       </div>

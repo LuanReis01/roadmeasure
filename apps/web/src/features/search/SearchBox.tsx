@@ -82,7 +82,7 @@ export default function SearchBox() {
           if (results?.length && results[active]) go(results[active]);
           else void run();
         }}
-        className="flex items-center rounded border border-slate-600 bg-slate-800 focus-within:border-sky-500"
+        className="flex items-stretch rounded border border-slate-600 bg-slate-800 focus-within:border-sky-500 pointer-coarse:min-h-10"
       >
         <input
           value={query}
@@ -114,7 +114,7 @@ export default function SearchBox() {
           type="submit"
           disabled={busy || !query.trim()}
           aria-label="Pesquisar"
-          className="shrink-0 border-l border-slate-600 px-2 py-1.5 text-sm text-sky-300 hover:bg-slate-700 disabled:text-slate-500 sm:px-3"
+          className="flex shrink-0 items-center justify-center border-l border-slate-600 px-2 py-1.5 text-sm text-sky-300 hover:bg-slate-700 disabled:text-slate-500 pointer-coarse:min-w-11 sm:px-3"
         >
           {busy ? (
             '…'

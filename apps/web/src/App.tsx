@@ -5,6 +5,8 @@ import LayersPanel from './features/layers/LayersPanel';
 import IdentifyCard from './features/pk/IdentifyCard';
 import GpsControl from './features/gps/GpsControl';
 import StatusBar from './components/StatusBar';
+import ErrorBoundary from './components/ErrorBoundary';
+import { TOUCH } from './components/touch';
 import { usePkStore } from './features/pk/pkStore';
 import { useMapStore } from './store/mapStore';
 import MeasureTool from './features/measure/MeasureTool';
@@ -105,10 +107,10 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-slate-700 bg-slate-900 px-2 sm:gap-3 sm:px-3">
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-slate-700 bg-slate-900 px-2 pointer-coarse:max-sm:gap-0.5 pointer-coarse:max-sm:px-1 sm:gap-3 sm:px-3">
         <button
           onClick={() => setPanelOpen((o) => !o)}
-          className="shrink-0 rounded p-1.5 text-slate-300 hover:bg-slate-700"
+          className={`${TOUCH} shrink-0 rounded p-1.5 text-slate-300 hover:bg-slate-700`}
           aria-label={panelOpen ? 'Fechar painel' : 'Abrir painel'}
           aria-expanded={panelOpen}
         >
@@ -118,7 +120,7 @@ export default function App() {
         </button>
         <div className="hidden shrink-0 items-baseline gap-2 sm:flex">
           <span className="font-semibold tracking-tight text-slate-100">RoadMeasure</span>
-          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.46.0 · inventário e produção</span>
+          <span className="hidden text-[10px] uppercase tracking-wider text-slate-500 lg:inline">v0.47.0 · inventário e produção</span>
         </div>
         <div className="flex min-w-0 flex-1 justify-center">
           <SearchBox />
@@ -139,14 +141,16 @@ export default function App() {
                   key={t}
                   role="tab"
                   aria-selected={tab === t}
-                  className={`flex-1 whitespace-nowrap px-0.5 py-2 text-[10px] font-semibold uppercase tracking-normal sm:text-xs sm:tracking-wider ${tab === t ? 'border-b-2 border-sky-500 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
+                  className={`flex-1 whitespace-nowrap px-0.5 py-2 pointer-coarse:min-h-11 text-[10px] font-semibold uppercase tracking-normal sm:text-xs sm:tracking-wider ${tab === t ? 'border-b-2 border-sky-500 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
                   onClick={() => setTab(t)}
                 >
                   {TAB_LABEL[t]}
                 </button>
               ))}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">{tab === 'camadas' ? <LayersPanel /> : tab === 'pk' ? <PkRefsPanel /> : tab === 'fotos' ? <PhotosPanel /> : tab === 'inventario' ? <ElementsPanel /> : <MeasurePanel />}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              <ErrorBoundary key={tab}>{tab === 'camadas' ? <LayersPanel /> : tab === 'pk' ? <PkRefsPanel /> : tab === 'fotos' ? <PhotosPanel /> : tab === 'inventario' ? <ElementsPanel /> : <MeasurePanel />}</ErrorBoundary>
+            </div>
             {/* versão sempre visível (no telemóvel o cabeçalho não tem espaço): confirma se a atualização foi aplicada */}
             <div className="shrink-0 border-t border-slate-700 px-2 pb-1 pt-1.5">
               <div className="flex gap-1.5">
@@ -182,18 +186,22 @@ export default function App() {
           <ElementPickBanner />
           <NotificationToast />
           {painting && (
-            <Suspense fallback={null}>
-              <PaintFlow />
-            </Suspense>
+            <ErrorBoundary full onClose={() => usePaintFlow.getState().close()}>
+              <Suspense fallback={null}>
+                <PaintFlow />
+              </Suspense>
+            </ErrorBoundary>
           )}
         </main>
       </div>
 
       <StatusBar />
       {prodOpen && (
-        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 text-sm text-slate-300">A abrir…</div>}>
-          <ProductionScreen />
-        </Suspense>
+        <ErrorBoundary full onClose={() => useProdUi.getState().close()}>
+          <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 text-sm text-slate-300">A abrir…</div>}>
+            <ProductionScreen />
+          </Suspense>
+        </ErrorBoundary>
       )}
       <SheetFollowCard />
       {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
