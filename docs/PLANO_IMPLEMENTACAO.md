@@ -397,3 +397,5 @@ v0.45.0: medições avulsas (Projeto local) apagadas com um só toque, com Desfa
 v0.46.0: corrigidos os 11 erros da análise geral (percurso GPS, sincronização, toque duplo, duas contas, cópia de segurança, sessão, folha que acompanha o mapa, falhas isoladas, rede fraca, nomes repetidos, áreas cruzadas) e os fatores do catálogo que vem na aplicação. Sem migração. Feito; falta a V61 no telemóvel.
 
 v0.47.0: "Apagar todas" as medições avulsas no fim das duas listas (mapa e Pinturas), com os desenhos e a folha por submeter; ecrã de erro com "Recarregar"; botões do topo com 44 pontos; listas longas por partes. Sem migração. Feito; falta a V62 no telemóvel.
+
+v0.48.0: em "Outras marcações" a área contornada mostra o desenho da marcação escolhida (Yellow Box quadriculada a amarelo, raias oblíquas), à escala, ao marcar e depois de guardada. Sem migração. Feito; falta a V63 no telemóvel.

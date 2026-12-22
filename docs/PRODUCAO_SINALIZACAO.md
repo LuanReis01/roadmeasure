@@ -69,6 +69,12 @@ Decisão do utilizador (2026-12-19): o que se mede com Linha, 2 pontos e Área v
 - Continuam a pedir confirmação: o percurso Eixo + guias (os troços podem ser corrigidos antes) e as quantidades escritas à mão.
 - Código: `toolMark.ts` (tipos lembrados), `autoSheet.ts` (entrada na folha), `ToolMarkPicker.tsx`. Sem migração.
 
+### Desenho da marcação no mapa (v0.48.0)
+
+- Em **Outras marcações**, a área contornada mostra o desenho da marcação, ao marcar (a partir do 3.º ponto) e depois de guardada: Yellow Box quadriculada a amarelo, raias oblíquas de 0,30 e 0,50 m a branco e, nas realmente pintadas, branco cheio. A ferramenta Área faz o mesmo com estas marcações.
+- É à escala (cotas do quadro L do RST), mas é só representação: não entra nas contas. O sentido das raias não é o real; desenham-se a 45° do lado maior.
+- Abaixo do zoom 17 vê-se só a cor. Retirar da folha tira o desenho.
+
 ### Linha pela estrada (v0.39.1)
 
 A ferramenta Linha tem **À mão** (retas entre os pontos, como antes) e **Pela estrada**. A escolha fica lembrada no aparelho.
