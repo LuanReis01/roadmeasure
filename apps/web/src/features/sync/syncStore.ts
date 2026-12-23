@@ -9,6 +9,7 @@ import { singleFlight } from '../../store/singleFlight';
 import { measureDb, type LocalProject, type SurveyMeta } from '../measure/db';
 import { useMeasureStore } from '../measure/measureStore';
 import { isMissing } from '../producao/prodSync';
+import type { CreatedPerson, NewPerson } from '../empresa/account';
 import { myCargo, type Cargo, type CompanyPerson } from '../empresa/cargo';
 import { useElementStore } from '../elements/elementStore';
 import { usePhotoStore } from '../photos/photoStore';
@@ -21,7 +22,7 @@ import { firstBaseBelongs, rescueUnsent } from './accounts';
 import { emptyDatasetReport, shareDataset, syncDatasets, unshareDataset } from './datasetShare';
 import { fileOrder } from './fileOrder';
 import { allowOldRefs, retryRef } from './refSync';
-import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
+import { remoteConfig, SupabaseRemote, type Member, type Role, type SessionUser } from './remote';
 import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, RECEIVING, syncCounts, SyncIncomplete, syncOnce, updateSurvey, type SyncReport } from './syncEngine';
 
 export type SyncStatus = 'local' | 'sem-sessao' | 'a-sincronizar' | 'sincronizado' | 'pendente' | 'erro';
@@ -37,7 +38,7 @@ export interface RefusedItem {
 
 interface SyncState {
   configured: boolean;
-  user: { id: string; email: string } | null;
+  user: SessionUser | null;
   status: SyncStatus;
   busy: boolean;
   online: boolean;
@@ -78,6 +79,10 @@ interface SyncState {
   /** Contas da empresa (administradores e coordenadores). */
   people(): Promise<CompanyPerson[]>;
   setCargo(userId: string, cargo: Cargo): Promise<CompanyPerson[]>;
+  /** Cria a conta de uma pessoa nova; devolve a palavra-passe provisória, que não fica guardada. */
+  createPerson(p: NewPerson): Promise<CreatedPerson>;
+  /** `current`: palavra-passe atual, para confirmar (null = acabou de entrar com a provisória). */
+  changePassword(next: string, current: string | null): Promise<void>;
   members(projectId: string): Promise<Member[]>;
   addMember(projectId: string, email: string, role: Exclude<Role, 'dono'>): Promise<void>;
   setMemberRole(projectId: string, userId: string, role: Exclude<Role, 'dono'>): Promise<void>;
@@ -352,6 +357,17 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     const list = await needRemote().company.setCargo(userId, cargo);
     void get().syncNow();
     return list;
+  },
+
+  createPerson: singleFlight((p: NewPerson) => needRemote().createPerson(p)),
+
+  async changePassword(next, current) {
+    const r = needRemote();
+    try {
+      await r.changePassword(next, current);
+    } finally {
+      set({ user: openUser() });
+    }
   },
 
   async members(projectId) {

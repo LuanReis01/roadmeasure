@@ -1,14 +1,19 @@
 /** Pessoas e cargos da empresa: só o administrador os muda (o servidor verifica e regista). */
 import { useEffect, useState } from 'react';
 import { useSyncStore } from '../sync/syncStore';
+import AddPerson from './AddPerson';
 import { CARGOS, CARGO_LABEL, CARGO_TEXT, type Cargo, type CompanyPerson } from './cargo';
 
 export default function CompanyPanel({ onBack }: { onBack: () => void }) {
   const { people, setCargo, user } = useSyncStore();
   const [list, setList] = useState<CompanyPerson[] | null>(null);
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => void people().then(setList, (e: Error) => setMsg({ ok: false, text: e.message })), [people]);
+  // volta a ler a lista ao abrir e depois de adicionar alguém
+  useEffect(() => {
+    if (!adding) void people().then(setList, (e: Error) => setMsg({ ok: false, text: e.message }));
+  }, [people, adding]);
 
   const change = async (p: CompanyPerson, cargo: Cargo) => {
     const me = p.userId === user?.id;
@@ -35,6 +40,7 @@ export default function CompanyPanel({ onBack }: { onBack: () => void }) {
         <h3 className="min-w-0 flex-1 truncate font-semibold">Pessoas e cargos</h3>
       </div>
       {msg && <p role="status" className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+      {adding ? <AddPerson onDone={() => setAdding(false)} /> : <button onClick={() => { setMsg(null); setAdding(true); }} className="w-full rounded bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 pointer-coarse:min-h-11">+ Adicionar pessoa</button>}
       {!list && !msg && <p className="text-xs text-slate-400">A carregar…</p>}
       {list && (
         <ul className="space-y-1.5">
@@ -54,7 +60,7 @@ export default function CompanyPanel({ onBack }: { onBack: () => void }) {
       <dl className="space-y-1.5 border-t border-slate-700 pt-2 text-xs">
         {CARGOS.map((c) => <div key={c}><dt className="font-semibold">{CARGO_LABEL[c]}</dt><dd className="text-slate-400">{CARGO_TEXT[c]}</dd></div>)}
       </dl>
-      <p className="text-[11px] leading-snug text-slate-500">Uma conta nova aparece aqui como Utilizador e não vê nenhum projeto até ser adicionada a um. O “Projeto local” de cada pessoa é só dela.</p>
+      <p className="text-[11px] leading-snug text-slate-500">Um coordenador ou utilizador não vê nenhum projeto até ser adicionado a um. O “Projeto local” de cada pessoa é só dela.</p>
     </div>
   );
 }

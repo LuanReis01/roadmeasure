@@ -7,6 +7,7 @@
  */
 import type { SurveyMeta } from '../measure/db';
 import type { DocumentsApi } from '../documentos/types';
+import { ACCOUNT_FN, NOT_INSTALLED, passwordMessage, type CreatedPerson, type NewPerson } from '../empresa/account';
 import type { Cargo, CompanyApi } from '../empresa/cargo';
 import type { CatalogItem } from '../producao/model';
 import type { ServerDoc, ServerHistory, ServerImage, ServerSettings } from '../producao/types';
@@ -146,12 +147,19 @@ export interface ProjectAdmin {
   removeMember(project: string, user: string): Promise<{ changed: boolean }>;
 }
 
+export interface SessionUser {
+  id: string;
+  email: string;
+  /** Entrou com a palavra-passe provisória, dada por quem lhe criou a conta. */
+  provisional?: boolean;
+}
+
 export interface Session {
   accessToken: string;
   refreshToken: string;
   /** segundos desde 1970 */
   expiresAt: number;
-  user: { id: string; email: string };
+  user: SessionUser;
 }
 
 export interface RemoteConfig {
@@ -196,12 +204,12 @@ function fileError(what: string, res: HttpResponse) {
   return new RemoteError(`${what}: ${b?.message ?? b?.error ?? res.status}`, res.status);
 }
 
-function toSession(b: { access_token: string; refresh_token: string; expires_at?: number; expires_in?: number; user: { id: string; email: string } }): Session {
+function toSession(b: { access_token: string; refresh_token: string; expires_at?: number; expires_in?: number; user: { id: string; email: string; user_metadata?: { provisoria?: unknown } } }): Session {
   return {
     accessToken: b.access_token,
     refreshToken: b.refresh_token,
     expiresAt: b.expires_at ?? Math.floor(Date.now() / 1000) + (b.expires_in ?? 3600),
-    user: { id: b.user.id, email: b.user.email },
+    user: { id: b.user.id, email: b.user.email, ...(b.user.user_metadata?.provisoria === true ? { provisional: true } : {}) },
   };
 }
 
@@ -271,6 +279,46 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
     if (s) {
       await request(`${this.cfg.url}/auth/v1/logout`, { method: 'POST', headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${s.accessToken}` } }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Muda a palavra-passe desta conta. Com `current`, confirma-a primeiro (entra de novo: o Supabase pode
+   * recusar a mudança numa sessão antiga). A sessão deste aparelho continua aberta.
+   */
+  async changePassword(next: string, current: string | null): Promise<void> {
+    const before = this.session?.user;
+    if (!before) throw new RemoteError('Sem sessão iniciada.', 401);
+    if (current !== null) {
+      await this.signIn(before.email, current).catch((e) => {
+        throw e instanceof RemoteError && e.code === 'invalid_credentials' ? new RemoteError('A palavra-passe atual não está certa.', e.status, e.code) : e;
+      });
+    }
+    const res = await request(`${this.cfg.url}/auth/v1/user`, {
+      method: 'PUT',
+      headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: next, data: { provisoria: false } }),
+    });
+    const code = body(res)?.error_code as string | undefined;
+    if (!res.ok) throw new RemoteError(passwordMessage(code, res.status), res.status, code);
+    if (this.session?.user.id === before.id) this.save({ ...this.session, user: { id: before.id, email: before.email } });
+  }
+
+  /** Cria a conta de uma pessoa nova (só administradores: a função e a base verificam). */
+  async createPerson(p: NewPerson): Promise<CreatedPerson> {
+    const url = `${this.cfg.url}/functions/v1/${ACCOUNT_FN}`;
+    let res: HttpResponse;
+    try {
+      res = await request(url, { method: 'POST', headers: { apikey: this.cfg.anonKey, Authorization: `Bearer ${await this.token()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+    } catch (e) {
+      // sem a função instalada o navegador bloqueia o pedido, como se não houvesse rede: um pedido simples distingue
+      if (e instanceof TypeError && (await request(url, { method: 'GET' }).catch(() => null))?.status === 404) throw new RemoteError(NOT_INSTALLED, 404);
+      if (e instanceof TypeError) throw new RemoteError('Sem ligação à base central. Se a conta chegou a ser criada, repita com o mesmo e-mail: recebe outra palavra-passe provisória.', 0);
+      throw e;
+    }
+    const b = body(res);
+    if (res.status === 404) throw new RemoteError(NOT_INSTALLED, 404);
+    if (!res.ok) throw new RemoteError(b?.message ?? `Erro do servidor (${res.status}).`, res.status, b?.code);
+    return b as CreatedPerson;
   }
 
   /** Token válido (renova-o se faltar menos de 1 minuto). */

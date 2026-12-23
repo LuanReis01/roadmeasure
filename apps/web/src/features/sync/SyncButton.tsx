@@ -2,6 +2,7 @@ import { TOUCH, TOUCH_CLOSE } from '../../components/touch';
 import { useEffect, useState, type FormEvent } from 'react';
 import { docsCounts } from '../documentos/docsSync';
 import { CARGO_LABEL } from '../empresa/cargo';
+import PasswordForm from '../empresa/PasswordForm';
 import { prodCounts } from '../producao/prodSync';
 import { useProdUi } from '../producao/prodUi';
 import { HEADER_MENU } from './ProjectMenu';
@@ -29,7 +30,8 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString('pt-PT', { hour: 
 /** Botão de estado da sincronização (cabeçalho) + painel com conta, contagens e conflitos. */
 export default function SyncButton() {
   const s = useSyncStore();
-  const [open, setOpen] = useState(false);
+  // com a palavra-passe provisória, abre sozinho para se escolher a definitiva
+  const [open, setOpen] = useState(!!s.user?.provisional);
   useEffect(() => startSync(), []);
   const attention = s.counts.conflicts + s.counts.refused + s.counts.refConflicts;
 
@@ -81,6 +83,7 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
           ✕
         </button>
       </div>
+      <PasswordForm />
       <Counts />
       {s.lastError && <p className="rounded bg-red-950 p-2 text-xs text-red-200">{s.lastError}</p>}
       {s.partial.length > 0 && (
