@@ -1,4 +1,4 @@
-# Pinturas: sinalização horizontal (v0.37.0)
+# Pinturas: sinalização horizontal (v0.49.0)
 
 Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com duas entradas: **Medições** e **Registo Diário**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
 
@@ -22,13 +22,14 @@ Código em `apps/web/src/features/producao/`, carregado só quando se abre o ecr
 | `prodStats.ts`, `Dashboard.tsx` | Painel |
 | `ProductionScreen.tsx`, `DocEditor.tsx`, `DocParts.tsx`, `DiarySections.tsx`, `MeasurePicker.tsx`, `LinesTable.tsx`, `CatalogTab.tsx`, `SettingsTab.tsx`, `ui.tsx` | Ecrãs |
 
-| `paintFlow.ts`, `paintTools.ts`, `PaintScreens.tsx`, `PaintStrip.tsx` | Escolher a marcação em Medir, medir, confirmar e adicionar |
+| `paintFlow.ts`, `paintTools.ts`, `PaintScreens.tsx`, `PaintStrip.tsx` | Dar uma marcação a uma medida, confirmar e adicionar |
+| `tools.ts`, `ToolSetup.tsx`, `MarkCards.tsx` | Formas de medir do menu Medir e o ecrã de cada uma. A unidade do catálogo decide onde aparece cada marcação (ml, m², un) |
 | `Measures.tsx`, `sheetExport.ts` | Pinturas → Medições e a Folha de Medição exportada |
 
-### Do mapa às Pinturas (v0.34.0)
+### Do mapa às Pinturas (v0.34.0; menu refeito na v0.49.0)
 
-1. **Medir** → categoria (linhas longitudinais, marcas transversais, símbolos, setas, inscrições, outras marcações). Nas linhas: tipo, largura e traço/espaço.
-2. Medir com as ferramentas que já existiam (linha, 2 pontos, percurso, rotunda, meia rotunda, contar) ou escrever a quantidade.
+1. **Medir** → a forma de medir: **Eixo + guias em percurso** no topo; **Linhas** (linha, 2 pontos, rotunda, meia rotunda, percurso a pé ou de carro); **Marcações** (área, contar, passadeiras e barras).
+2. Um só ecrã pede o que essa forma mede (`ToolSetup.tsx`). Linhas: eixo, guias, os dois ou só medir, e depois tipo, espessura e traço/espaço. Área e contar: a marcação, pelo desenho, ou só medir. Passadeiras e barras: quantidade × comprimento. A última escolha fica lembrada no aparelho. Para uma medida já conhecida: **Escrever sem usar o mapa**.
 3. A medição entra sozinha na folha do dia (desde a v0.39.0). Só se confirma à mão quando há algo a decidir: quantidade escrita, medida com multiplicador ou projeto só de leitura.
 
 Uma medição de pintura é uma linha de uma folha (`ProdLine`), com `measurementId` (a medida no mapa) e `config` (largura e traço/espaço). Vai para a folha do dia, criada sozinha **por aparelho e empreitada**, para duas pessoas não escreverem na mesma. Não há tabelas, catálogo nem cálculo novos, e **não foi precisa migração**: o servidor guarda estes campos no mesmo registo.
@@ -71,13 +72,13 @@ Decisão do utilizador (2026-12-19): o que se mede com Linha, 2 pontos e Área v
 
 ### Desenho da marcação no mapa (v0.48.0)
 
-- Em **Outras marcações**, a área contornada mostra o desenho da marcação, ao marcar (a partir do 3.º ponto) e depois de guardada: Yellow Box quadriculada a amarelo, raias oblíquas de 0,30 e 0,50 m a branco e, nas realmente pintadas, branco cheio. A ferramenta Área faz o mesmo com estas marcações.
+- Na **Área** com Yellow Box ou raias, a área contornada mostra o desenho da marcação, ao marcar (a partir do 3.º ponto) e depois de guardada: Yellow Box quadriculada a amarelo, raias oblíquas de 0,30 e 0,50 m a branco e, nas realmente pintadas, branco cheio.
 - É à escala (cotas do quadro L do RST), mas é só representação: não entra nas contas. O sentido das raias não é o real; desenham-se a 45° do lado maior.
 - Abaixo do zoom 17 vê-se só a cor. Retirar da folha tira o desenho.
 
 ### Linha pela estrada (v0.39.1)
 
-A ferramenta Linha tem **À mão** (retas entre os pontos, como antes) e **Pela estrada**. A escolha fica lembrada no aparelho.
+A ferramenta Linha tem **À mão** (retas entre os pontos; é sempre a que vem escolhida) e **Ajustar à estrada**.
 
 - Entre cada dois pontos usa-se o mesmo cálculo dos 2 pontos: caminho mais curto no eixo da Rede Rodoviária Nacional, com pontos a menos de 40 m. O traçado vê-se antes de concluir.
 - Troço sem caminho (rua municipal, por exemplo): fica em linha reta, com aviso. A medida só se chama "Pela estrada" se todos os troços o forem.

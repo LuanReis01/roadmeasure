@@ -399,3 +399,5 @@ v0.46.0: corrigidos os 11 erros da análise geral (percurso GPS, sincronização
 v0.47.0: "Apagar todas" as medições avulsas no fim das duas listas (mapa e Pinturas), com os desenhos e a folha por submeter; ecrã de erro com "Recarregar"; botões do topo com 44 pontos; listas longas por partes. Sem migração. Feito; falta a V62 no telemóvel.
 
 v0.48.0: em "Outras marcações" a área contornada mostra o desenho da marcação escolhida (Yellow Box quadriculada a amarelo, raias oblíquas), à escala, ao marcar e depois de guardada. Sem migração. Feito; falta a V63 no telemóvel.
+
+v0.49.0: menu Medir simplificado. Ficam "Eixo + guias em percurso" e as formas de medir; o tipo de linha e a espessura, ou a marcação, escolhem-se depois, num só ecrã. Sem migração. Feito; falta a V64 no telemóvel.
