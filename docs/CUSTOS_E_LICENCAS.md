@@ -20,6 +20,7 @@ Data: 2026-12-12. Limites dos planos gratuitos: ver [PLANO_CLOUD_GRATUITA.md](PL
 | @tmcw/togeojson | 7.1 | BSD-2-Clause | ✅ | KML |
 | sql.js | 1.17 | MIT | ✅ | GeoPackage |
 | qrcode-generator | 2.0.4 | MIT | ✅ | QR de partilha da aplicação (gerado no aparelho) |
+| pdfjs-dist (Mozilla) | 6.5 | Apache-2.0 | ✅ | Ler a lista de preços em PDF, no aparelho; só é carregado ao abrir um PDF |
 | osmium-tool / pyosmium | — | GPL-3.0 / BSD-2-Clause | ✅ | Só no GitHub Actions; não são distribuídos com a app |
 | jsqr (só testes) | 1.4.0 | Apache-2.0 | ✅ | Ler o QR de volta nos testes |
 | fake-indexeddb (testes) | 6.2 | Apache-2.0 | ✅ | |

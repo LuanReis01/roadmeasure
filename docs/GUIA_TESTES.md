@@ -198,6 +198,13 @@ Só depois da 0012 e da 0015. Não é destrutiva e pode ser aplicada mais de uma
 2. Verificar: `select count(*) from pg_trigger where tgname = 'registo_notificar';` → **1**.
 3. Sem a 0021 tudo funciona como antes; só não há aviso de registo à espera.
 
+### 0.21 Aplicar a migração 0022 no Supabase (documentos do projeto: LPU e auto de medições) — **por aplicar**
+Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0022_documentos.sql`](../db/migrations/0022_documentos.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) from pg_tables where schemaname = 'rm' and tablename in ('project_docs', 'project_doc_revisions', 'project_files');` → **3**.
+3. Sem a 0022 a lista de preços e o auto funcionam, mas ficam só no aparelho onde foram criados.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -384,6 +391,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V62** Apagar todas e botões do topo (v0.47.0) | 1) No topo, escolher **Projeto local**. 2) Medir uma **Linha** e uma **Área** com marcação. 3) Abrir **Medições**, descer até ao fim da lista e tocar em **Apagar todas**. 4) Tocar em **Desfazer**. 5) Abrir **Pinturas → Medições**, descer e tocar em **Apagar todas**. 6) Escolher um projeto e abrir **Medições**. 7) Tocar nos botões do topo com o polegar | 3) Sem perguntas: a lista fica vazia e as linhas e áreas saem do mapa e da folha. 4) Volta tudo. 5) As medições de pintura e os seus desenhos no mapa saem (uma medida que não tinha marcação fica no mapa). 6) As medições dos projetos estão todas lá e não há "Apagar todas". 7) Acerta-se à primeira |
 | **V63** Desenho da marcação no mapa (v0.48.0) | 1) **Medir → Área → Yellow Box → Contornar no mapa**. 2) Marcar 3 ou 4 pontos numa zona aproximada. 3) **Concluir**. 4) Afastar e aproximar o mapa. 5) Repetir com **Raias oblíquas 0,50 m**. 6) Tocar em **Retirar da folha** | 2) A partir do 3.º ponto, a área aparece quadriculada a amarelo. 3) O desenho fica. 4) Ao longe vê-se só a cor; ao perto, o quadriculado. 5) Aparecem as raias brancas. 6) O desenho sai e fica a área simples |
 | **V64** Menu Medir simplificado (v0.49.0; telemóvel ou tablet) | 1) Tocar em **Medir**. 2) **Linha** → **Eixo + guias** → escolher as guias e o eixo → **Marcar no mapa** → 2 pontos → **Concluir**. 3) **Medir → 2 pontos → Eixo → Iniciar**. 4) **Medir → Área → Yellow Box → Contornar no mapa**. 5) **Medir → Contar** → uma seta → marcar 2 no mapa → **Concluir**. 6) **Medir → Passadeiras e barras**: 6 de 4 m. | 1) O menu cabe todo no ecrã: "Eixo + guias em percurso" em cima e, por baixo, as formas de medir. 2) O tipo e a espessura pedem-se depois de escolher a forma; a medida entra na folha com as guias × 2. 3) O último tipo usado já vem escolhido. 4) O mapa abre logo para marcar. 5) 2 × o fator da seta. 6) 12,00 m². Em todos os ecrãs, **‹** volta ao menu. |
+| **V65** LPU e auto de medições (v0.50.0; telemóvel ou tablet; de preferência depois da migração 0022) | 1) **Pinturas → Documentos** com "Projeto local" escolhido em cima. 2) Criar um projeto e escolher o ficheiro da LPU. 3) Conferir os artigos e tocar em **Está certo, continuar**. 4) Conferir as marcações de cada artigo e tocar em **Guardar e criar o auto de medições**. 5) No mapa, **Medir** uma linha de um tipo que esteja na lista. 6) **Pinturas → Auto de medições**. 7) **Exportar em Excel**. 8) Com outra conta, membro do projeto mas sem função de gestão, abrir **Documentos**. | 1) Pede para criar primeiro um projeto. 2) Lê o ficheiro e mostra os artigos. 3) Números, unidades e preços iguais aos do ficheiro. 4) Abre o auto. 5) O cartão diz em que artigo entrou. 6) A quantidade e o valor estão no artigo certo. 7) O total do Excel é igual ao do ecrã. 8) Não vê preços, só a explicação. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 

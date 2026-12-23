@@ -1,6 +1,6 @@
-# Pinturas: sinalização horizontal (v0.49.0)
+# Pinturas: sinalização horizontal (v0.50.0)
 
-Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com duas entradas: **Medições** e **Registo Diário**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
+Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com as entradas **Medições**, **Registo Diário**, **Documentos** e, quando o projeto tem lista de preços, **Auto de medições**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
 
 > Estado (2026-12-19): funciona no aparelho, com e sem rede. O utilizador confirmou as migrações **0015 e 0016** aplicadas; falta a prova com contas reais (V39, V45). As linhas não levam imagem (decisão do utilizador). As outras 29 marcações têm desenho à escala, que vem com a aplicação (§7).
 
@@ -94,6 +94,24 @@ A ferramenta Linha tem **À mão** (retas entre os pontos; é sempre a que vem e
 - Entram em Pinturas uma medição de guias e uma por tipo de eixo, todas ou nenhuma. `partOf` guarda o comprimento total do percurso; `route.eixoM` guarda o eixo pintado quando não é o comprimento todo. Sem migração.
 - Motor GPS, regras adaptativas versão 2: um carro parado com posições a chegar deixa de abrir uma lacuna. Antes, parar mais de 15 s perdia o troço até ao ponto seguinte. Percursos já gravados mantêm as decisões.
 
+### Lista de preços e auto de medições (v0.50.0, migração 0022)
+
+Código em `apps/web/src/features/documentos/`. Só dentro de um projeto criado.
+
+1. **Pinturas → Documentos → Escolher o ficheiro da LPU** (Excel, CSV ou PDF com texto).
+2. Conferir os artigos; tocar numa linha corrige-a.
+3. Conferir as marcações de cada artigo (vêm sugeridas) e guardar.
+4. A partir daí, cada medição entra no artigo da sua marcação. O auto está em **Pinturas → Auto de medições**, por mês ou desde o início, e exporta-se em Excel.
+
+| Unidade do artigo | O que conta |
+|---|---|
+| ml | Comprimento da folha (guias × 2); passadeiras e barras: quantas × comprimento |
+| m² | Área pintada da folha |
+| un | Quantidade; cada passadeira medida ou cada barra de paragem conta 1 |
+| vg, dia, hora… | Quantidade escrita à mão, com data |
+
+O auto não se guarda: calcula-se sempre das folhas em vigor, aprovadas ou não (diz quantas estão aprovadas). Canceladas, rejeitadas e eliminadas não contam. Valor = quantidade acumulada × preço, ao cêntimo; o do período é a diferença entre acumulados.
+
 ## 3. Cálculo
 
 **Área efetiva = fator do catálogo × quantidade.** A aplicação não calcula fatores a partir da largura, do traço/espaço ou da geometria: usa o valor do catálogo.
@@ -176,6 +194,8 @@ Os papéis do projeto (dono, editor, leitor) continuam iguais. A cada pessoa o d
 | Cancelar depois de submetido, abrir revisão | Responsável de obra ou direção de produção |
 | Definições, passos e funções | Dono |
 | Catálogo e imagens | Gestores do catálogo (permissão à parte) |
+| Ver a lista de preços e o auto | Dono, Administrativo, Responsável de obra, Direção de produção |
+| Carregar ou alterar a lista e o auto | Os mesmos, se não forem só leitores do projeto |
 
 O primeiro gestor do catálogo é definido no SQL Editor: `select rm.set_catalog_manager('e-mail');`.
 
@@ -242,6 +262,8 @@ Tudo grava primeiro no aparelho. O registo mostra sempre se está por enviar. Re
 
 Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destrutiva: só cria tabelas e funções novas. Tabelas: `paint_catalog`, `paint_catalog_versions`, `paint_images`, `catalog_managers`, `prod_settings`, `prod_functions`, `prod_docs`, `prod_lines`, `prod_links`, `prod_revisions`, `prod_events`, `prod_approvals`. Nenhuma tem acesso direto; tudo passa pelas funções.
 
+Migração [`0022_documentos.sql`](../db/migrations/0022_documentos.sql): `project_docs`, `project_doc_revisions` e `project_files`, com as mesmas regras.
+
 ## 11. Testes
 
 - 16 testes com a base de dados real em memória (catálogo, cálculo, permissões, passos, revisões, duplicações).
@@ -252,6 +274,8 @@ Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destr
 - v0.34.0 vista em 375×812, 768×1024 e computador, com medidas de ensaio em localhost (já apagadas).
 
 ## 12. Limitações
+
+- A leitura da LPU foi afinada só com listas fictícias. Um formato muito diferente pode obrigar a escolher as colunas à mão. PDF digitalizado e Excel antigo (.xls) não se leem.
 
 - A mudança do tipo do eixo a meio do percurso foi testada só com GPS simulado; falta no carro (V48). Um aparelho que deixe de enviar posições quando está parado continua a abrir uma lacuna; o resumo avisa quantos metros ficaram por contar.
 - **Por provar na base verdadeira:** envio, submissão e validação com contas reais (V38 a V41, V45).
