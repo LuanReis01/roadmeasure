@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 
 /** As duas primeiras são as áreas principais; as outras abrem-se em "Mais opções". */
-export type ProdView = 'inicio' | 'medicoes' | 'diarios' | 'registos' | 'painel' | 'catalogo' | 'empreitada';
+export type ProdView = 'inicio' | 'medicoes' | 'diarios' | 'registos' | 'painel' | 'catalogo' | 'empreitada' | 'documentos' | 'auto';
 
 interface ProdUi {
   open: boolean;

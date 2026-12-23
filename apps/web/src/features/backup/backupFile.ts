@@ -8,7 +8,7 @@ import type { SyncPackage } from '../pk/refsModel';
 import { readZip, ZipBuilder } from '../report/zip';
 import { decodeDataset, encodeDataset } from '../sync/datasetShare';
 import { measureDb } from '../measure/db';
-import { exportBackup, importBackup, type MeasureBackup, type PhotoFileInfo, type RestoreResult } from './backup';
+import { exportBackup, importBackup, type MeasureBackup, type PhotoFileInfo, type ProjFileInfo, type RestoreResult } from './backup';
 
 const DATA = 'dados.json';
 const REFS = 'referencias-pk.json';
@@ -16,6 +16,7 @@ const DATASETS = /^conjuntos-pk\/(.+)\.json\.gz$/;
 const DATASET_STATE = 'conjuntos-pk/estado.json';
 const originalName = (id: string) => `conjuntos-pk/${id}.original`;
 const photoName = (f: Pick<PhotoFileInfo, 'photoId' | 'kind' | 'mime'>) => `fotografias/${f.photoId}-${f.kind}.${f.mime === 'image/png' ? 'png' : f.mime === 'image/jpeg' ? 'jpg' : 'img'}`;
+const docName = (f: Pick<ProjFileInfo, 'projectId' | 'hash'>) => `documentos/${f.projectId}-${f.hash}`;
 const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
 const parse = <T>(b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) as T;
 
@@ -55,6 +56,10 @@ export async function createBackupFile(o: { photos: boolean }): Promise<BackupSu
     const row = await measureDb.photoFiles.get(f.id);
     if (row) add(photoName(f), row.bytes);
   }
+  for (const f of data.projFiles ?? []) {
+    const row = await measureDb.projFiles.get(f.id);
+    if (row) add(docName(f), row.bytes);
+  }
   parts.push(new Blob([zip.end() as BlobPart]));
   return { blob: new Blob(parts, { type: 'application/zip' }), fileName: `roadmeasure-copia-${data.exportedAt.slice(0, 10)}.zip`, data, refs: refs.refs.length, datasets: datasets.length };
 }
@@ -79,7 +84,7 @@ export async function restoreBackupFile(file: Blob): Promise<RestoreSummary> {
   const zip = await readZip(file);
   const data = await zip.get(DATA)?.();
   if (!data) throw new Error('O ficheiro não é uma cópia de segurança do RoadMeasure.');
-  const r = await importBackup(parse(data), async (f) => (await zip.get(photoName(f))?.()) ?? null);
+  const r = await importBackup(parse(data), async (f) => (await zip.get(photoName(f))?.()) ?? null, { docBytes: async (f) => (await zip.get(docName(f))?.()) ?? null });
   const refs = await zip.get(REFS)?.();
   const merged = refs ? await importPackage(parse<SyncPackage>(refs)) : null;
   const states = await zip.get(DATASET_STATE)?.();

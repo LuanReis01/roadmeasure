@@ -31,9 +31,9 @@ export const emptyProdReport = (): ProdReport => ({ sent: 0, submitted: 0, recei
 const MANAGER_KEY = scoped('roadmeasure.producao.gestor');
 const UNAVAILABLE_KEY = 'roadmeasure.producao.sem0015';
 const cursorKey = (user: string, project: string) => scoped(`roadmeasure.producao.cursor.${user}.${project}`);
-const isMissing = (e: unknown) => e instanceof RemoteError && (e.status === 404 || e.code === 'PGRST202') && !/^RM/.test(e.code ?? '');
+export const isMissing = (e: unknown) => e instanceof RemoteError && (e.status === 404 || e.code === 'PGRST202') && !/^RM/.test(e.code ?? '');
 /** Recusa do servidor (permissão ou validação), por oposição a uma falha de rede. */
-const isRefusal = (e: unknown): e is RemoteError => e instanceof RemoteError && (/^RM/.test(e.code ?? '') || ['42501', '22P02', '23514', '23503', '22007', '22008', '23505', '23502'].includes(e.code ?? ''));
+export const isRefusal = (e: unknown): e is RemoteError => e instanceof RemoteError && (/^RM/.test(e.code ?? '') || ['42501', '22P02', '23514', '23503', '22007', '22008', '23505', '23502'].includes(e.code ?? ''));
 
 export const isManagerOf = (user: string | undefined) => !!user && localStorage.getItem(MANAGER_KEY) === user;
 export const isProdUnavailable = () => localStorage.getItem(UNAVAILABLE_KEY) === '1';

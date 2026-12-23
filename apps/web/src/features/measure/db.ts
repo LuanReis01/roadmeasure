@@ -21,6 +21,7 @@ import { roleFactor, roleOf, type LineRole } from './lineRole';
 import type { CatalogItem } from '../producao/model';
 import type { RoadPlan } from '../producao/roadPlan';
 import type { PaintImage, ProdDoc, ProdLogRow, ProdSettings } from '../producao/types';
+import type { ProjDoc, ProjDocLog, ProjFile } from '../documentos/types';
 import { CALC_VERSION, measure, type LonLat, type MeasureKind, type MeasureResult, type PkQuality, type TrackFilterOptions, type TrackMode, type TrackPoint } from '@roadmeasure/geo';
 
 /**
@@ -423,6 +424,9 @@ export class MeasureDb extends Dexie {
   prodSettings!: EntityTable<ProdSettings, 'projectId'>;
   paintCatalog!: EntityTable<CatalogItem, 'id'>;
   paintImages!: EntityTable<PaintImage, 'hash'>;
+  projDocs!: EntityTable<ProjDoc, 'id'>;
+  projFiles!: EntityTable<ProjFile, 'id'>;
+  projDocLog!: EntityTable<ProjDocLog, 'id'>;
   elements!: EntityTable<ElementRow, 'id'>;
   elementHistory!: EntityTable<ElementHistoryRow, 'id'>;
   measurements!: EntityTable<Measurement, 'id'>;
@@ -500,6 +504,8 @@ export class MeasureDb extends Dexie {
     this.version(6).stores({ elements: 'id, projectId, category, updatedAt', elementHistory: 'id, elementId, at', photos: 'id, projectId, takenAt, measurementId, refId, trackId, elementId' });
     // v7 (Fase 2): produção de sinalização horizontal (só tabelas novas)
     this.version(7).stores({ prodDocs: 'id, projectId, kind, status', prodLog: 'id, docId, at', prodSettings: 'projectId', paintCatalog: 'id, type', paintImages: 'hash' });
+    // v8: documentos do projeto (lista de preços unitários e auto de medições; só tabelas novas)
+    this.version(8).stores({ projDocs: 'id, projectId', projFiles: 'id, projectId', projDocLog: 'id, docId, at' });
     this.on('populate', (tx) => {
       void tx.table('projects').add({ id: LOCAL_PROJECT_ID, name: 'Projeto local', createdAt: new Date().toISOString() });
     });

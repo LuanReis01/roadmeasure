@@ -9,6 +9,7 @@ import { useMeasureStore } from '../measure/measureStore';
 import { readOnlyReason } from '../measure/projects';
 import { userName } from '../pk/identity';
 import { useSyncStore } from '../sync/syncStore';
+import AutoHint from '../documentos/AutoHint';
 import { ensureCatalog, listCatalog } from './catalogRepo';
 import { addToSheet, removeLines } from './docRepo';
 import BarsForm from './BarsForm';
@@ -281,6 +282,7 @@ function Joined({ stage }: { stage: At<'junto'> }) {
         </div>
         <button className="rounded px-2 py-0.5 text-slate-400 hover:bg-slate-700" onClick={close} aria-label="Fechar">✕</button>
       </div>
+      <AutoHint docId={stage.docId} lineIds={stage.lineIds} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <button className={`${btnMain} flex-1`} onClick={again}>Medir outra igual</button>
         <button className={`${btn} flex-1`} onClick={() => (close(), useProdUi.getState().show('medicoes'))}>Ver medições</button>
@@ -309,6 +311,7 @@ function Done({ stage }: { stage: At<'feito'> }) {
         </p>
         <button className="rounded px-2 py-0.5 text-slate-400 hover:bg-slate-700" onClick={close} aria-label="Fechar">✕</button>
       </div>
+      <AutoHint docId={stage.docId} lineIds={[stage.lineId]} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <button className={`${btnMain} flex-1`} onClick={() => (tool ? void runTool(choice, tool) : back(choice))}>Medir outra igual</button>
         <button className={`${btn} flex-1`} onClick={() => back()}>Outra marcação</button>

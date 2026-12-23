@@ -12,12 +12,14 @@ import type { Table } from 'dexie';
 import { LOCAL_PROJECT_ID, measureDb, type ElementHistoryRow, type ElementRow, type LocalProject, type MeasureDb, type MeasureHistoryEntry, type Measurement, type OutboxOp, type PhotoFileRow, type PhotoRow, type TrackEditRow, type TrackPointRow, type TrackRow } from '../measure/db';
 import { diffMeasurement, enqueue, historyEntry } from '../measure/measureRepo';
 import { deviceId, userName } from '../pk/identity';
+import type { ProjDoc, ProjDocLog, ProjFile } from '../documentos/types';
 import type { ProdDoc, ProdLogRow, ProdSettings } from '../producao/types';
 
 export const BACKUP_FORMAT = 'roadmeasure-medicoes';
 export const BACKUP_VERSION = 3;
 
 export type PhotoFileInfo = Omit<PhotoFileRow, 'bytes'>;
+export type ProjFileInfo = Omit<ProjFile, 'bytes'>;
 
 export interface MeasureBackup {
   format: typeof BACKUP_FORMAT;
@@ -41,6 +43,10 @@ export interface MeasureBackup {
   prodDocs?: ProdDoc[];
   prodLog?: ProdLogRow[];
   prodSettings?: ProdSettings[];
+  projDocs?: ProjDoc[];
+  projDocLog?: ProjDocLog[];
+  /** Ficheiros originais dos documentos (os bytes vão em ficheiros à parte). */
+  projFiles?: ProjFileInfo[];
   /** Registos com alterações por enviar quando a cópia foi feita. */
   unsent?: Pick<OutboxOp, 'entity' | 'entityId'>[];
 }
@@ -61,6 +67,7 @@ export async function exportBackup(o: { db?: MeasureDb; only?: (p: LocalProject)
     const elements = mine(await db.elements.toArray());
     const photos = mine(await db.photos.toArray());
     const prodDocs = mine(await db.prodDocs.toArray());
+    const projDocs = mine(await db.projDocs.toArray());
     const photoFiles: PhotoFileInfo[] = [];
     // uma a uma: todas as imagens juntas não cabem na memória de um telemóvel
     if (o.photos !== false)
@@ -90,6 +97,9 @@ export async function exportBackup(o: { db?: MeasureDb; only?: (p: LocalProject)
       prodDocs,
       prodLog: of(await db.prodLog.toArray(), prodDocs, (l) => l.docId),
       prodSettings: mine(await db.prodSettings.toArray()),
+      projDocs,
+      projDocLog: of(await db.projDocLog.toArray(), projDocs, (l) => l.docId),
+      projFiles: mine(await db.projFiles.toArray()).map(({ bytes: _b, ...f }) => f),
       unsent: outbox.filter((op) => entities.has(op.entityId)).map(({ entity, entityId }) => ({ entity, entityId })),
     };
   });
@@ -121,7 +131,7 @@ export function isNewer(copy: Versioned, cur: Versioned): boolean {
 }
 
 async function isEmpty(projectId: string): Promise<boolean> {
-  for (const t of [measureDb.measurements, measureDb.tracks, measureDb.elements, measureDb.photos, measureDb.prodDocs] as unknown as Table<{ projectId: string }>[])
+  for (const t of [measureDb.measurements, measureDb.tracks, measureDb.elements, measureDb.photos, measureDb.prodDocs, measureDb.projDocs] as unknown as Table<{ projectId: string }>[])
     if (await t.filter((r) => r.projectId === projectId).first()) return false;
   return true;
 }
@@ -176,7 +186,7 @@ async function matchProjects(b: Partial<MeasureBackup>, r: RestoreResult): Promi
  * imagens). `keepUnsent`: o que estava por enviar entra mesmo que a base central já tenha uma versão mais
  * recente (o envio deteta o conflito e a pessoa escolhe).
  */
-export async function importBackup(data: unknown, photoBytes?: (f: PhotoFileInfo) => Promise<Uint8Array | null>, o: { keepUnsent?: boolean } = {}): Promise<RestoreResult> {
+export async function importBackup(data: unknown, photoBytes?: (f: PhotoFileInfo) => Promise<Uint8Array | null>, o: { keepUnsent?: boolean; docBytes?: (f: ProjFileInfo) => Promise<Uint8Array | null> } = {}): Promise<RestoreResult> {
   const b = data as Partial<MeasureBackup>;
   if (!b || b.format !== BACKUP_FORMAT || !Array.isArray(b.measurements)) throw new Error('O ficheiro não é uma cópia de segurança do RoadMeasure.');
   if ((b.version ?? 0) > BACKUP_VERSION) throw new Error('Cópia criada por uma versão mais recente do RoadMeasure.');
@@ -247,7 +257,27 @@ export async function importBackup(data: unknown, photoBytes?: (f: PhotoFileInfo
       const projectId = localOf(s.projectId);
       if (!(await db.prodSettings.get(projectId))) await db.prodSettings.add({ ...s, projectId });
     }
+    // documentos do projeto: a chave leva o projeto deste aparelho
+    const docIds = new Map<string, string>();
+    for (const row of b.projDocs ?? []) {
+      const projectId = localOf(row.projectId);
+      const d = { ...row, projectId, id: `${projectId}|${row.key}` };
+      docIds.set(row.id, d.id);
+      const cur = await db.projDocs.get(d.id);
+      if (cur && !(isNewer(d, cur) && !cur.opId)) continue;
+      await db.projDocs.put(d);
+      if (!cur) r.docsAdded++;
+    }
+    for (const l of b.projDocLog ?? []) if (!(await db.projDocLog.get(l.id))) await db.projDocLog.add({ ...l, docId: docIds.get(l.docId) ?? l.docId });
   });
+
+  for (const f of b.projFiles ?? []) {
+    const projectId = localOf(f.projectId);
+    const id = `${projectId}|${f.hash}`;
+    if (await db.projFiles.get(id)) continue;
+    const bytes = await o.docBytes?.(f);
+    if (bytes) await db.projFiles.add({ ...f, id, projectId, bytes });
+  }
 
   // fotografias: uma de cada vez, fora da transação (as imagens leem-se do ficheiro)
   for (const row of b.photos ?? []) {

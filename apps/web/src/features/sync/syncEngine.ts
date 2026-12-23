@@ -28,6 +28,7 @@ import { syncCalibrations, type CalibReport } from './calibSync';
 import { emptyDatasetReport, syncDatasets, type DatasetReport } from './datasetShare';
 import { applyRefChanges, pushRefs, refCounts, type RefReport } from './refSync';
 import { emptyProdReport, prodCounts, syncProduction, type ProdReport } from '../producao/prodSync';
+import { docsCounts, emptyDocsReport, syncDocuments, type DocsReport } from '../documentos/docsSync';
 import { detachForeignLocal } from './accounts';
 import { isConnectionError, RemoteError } from './http';
 import type { OpResult, PullResult, Remote, ServerOp } from './remote';
@@ -47,6 +48,8 @@ export interface SyncReport {
   datasets: DatasetReport;
   /** Fase 2: folhas, diários e catálogo de pintura */
   production: ProdReport;
+  /** documentos do projeto (lista de preços e auto de medições) */
+  documents: DocsReport;
   /** ficheiros de posições GPS enviados / recebidos / com falha (a falha não impede o resto) */
   rawUploaded: number;
   rawDownloaded: number;
@@ -762,6 +765,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
     calibrations: { sent: 0, received: 0, unavailable: false },
     datasets: emptyDatasetReport(),
     production: emptyProdReport(),
+    documents: emptyDocsReport(),
     rawUploaded: 0,
     rawDownloaded: 0,
     rawFailed: 0,
@@ -806,6 +810,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
   await parts.run('Calibrações de PK', () => syncCalibrations(remote, userId, report.calibrations));
   await parts.run('Conjuntos de PK', () => syncDatasets(remote, report.datasets));
   await parts.run('Pinturas', () => syncProduction(remote, userId, report.production, (id) => publishProject(remote, id)));
+  await parts.run('Documentos do projeto', () => syncDocuments(remote, report.documents, (id) => publishProject(remote, id)));
   // os ficheiros grandes ficam para o fim: numa rede fraca, primeiro passam os dados
   await parts.run('Posições dos percursos', () => downloadRawTracks(remote, report));
   await parts.run('Fotografias', () => uploadPhotos(remote, report, blocked));
@@ -904,11 +909,12 @@ export async function resolveUseServer(seq: number) {
 export async function syncCounts(userId?: string | null) {
   const ops = await measureDb.outbox.toArray();
   const prod = await prodCounts();
+  const docs = await docsCounts();
   const r = userId ? await refCounts(userId) : { pending: 0, waiting: 0, conflicts: 0, refused: 0 };
   return {
-    pending: ops.filter((o) => !o.conflict && !o.error).length + r.pending + prod.pending,
-    conflicts: ops.filter((o) => o.conflict).length + prod.conflicts,
-    refused: ops.filter((o) => o.error && !o.conflict).length + r.refused + prod.refused,
+    pending: ops.filter((o) => !o.conflict && !o.error).length + r.pending + prod.pending + docs.pending,
+    conflicts: ops.filter((o) => o.conflict).length + prod.conflicts + docs.conflicts,
+    refused: ops.filter((o) => o.error && !o.conflict).length + r.refused + prod.refused + docs.refused,
     refConflicts: r.conflicts,
     refsWaiting: r.waiting,
   };

@@ -230,7 +230,7 @@ describe('E7: migração Dexie v4 → v5', () => {
     old.close();
     const v5 = new MeasureDb(name);
     await v5.open();
-    expect(v5.verno).toBe(7); // + v6 (E9: tabelas novas)
+    expect(v5.verno).toBe(8); // + v6 (E9: tabelas novas)
     expect(await v5.measurements.get('m1')).toEqual(m);
     expect(await v5.photos.count()).toBe(0);
     expect(await v5.backups.count()).toBe(0);

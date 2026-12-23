@@ -59,7 +59,7 @@ async function lineImages(lines: ProdLine[], jpeg: boolean): Promise<Map<string,
   return out;
 }
 
-function download(bytes: Uint8Array, name: string, type: string) {
+export function download(bytes: Uint8Array, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const a = document.createElement('a');
   a.href = url;
@@ -67,8 +67,8 @@ function download(bytes: Uint8Array, name: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const clean = (s: string) => s.replace(/[^\p{L}\p{N}-]+/gu, '_').slice(0, 100);
+export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const clean = (s: string) => s.replace(/[^\p{L}\p{N}-]+/gu, '_').slice(0, 100);
 
 async function photosOf(docs: ProdDoc[]): Promise<ExportInput['photos']> {
   const photos: ExportInput['photos'] = new Map();

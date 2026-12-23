@@ -116,7 +116,7 @@ describe('E9: migração Dexie v5 → v6', () => {
     old.close();
     const v6 = new MeasureDb(name);
     await v6.open();
-    expect(v6.verno).toBe(7);
+    expect(v6.verno).toBe(8);
     expect(await v6.photos.get('f1')).toEqual({ id: 'f1', projectId: 'local', takenAt: '2026-01-01', sha256: 'x' });
     expect(await v6.measurements.get('m1')).toMatchObject({ name: 'Antiga' });
     expect(await v6.elements.count()).toBe(0);

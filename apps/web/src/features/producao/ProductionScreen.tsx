@@ -7,6 +7,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { measureDb } from '../measure/db';
 import { readOnlyReason } from '../measure/projects';
 import { useSyncStore } from '../sync/syncStore';
+import { seesPrices } from '../documentos/access';
+import AutoScreen from '../documentos/AutoScreen';
+import DocumentsScreen from '../documentos/DocumentsScreen';
+import { getLpu } from '../documentos/docsRepo';
+import { articles } from '../documentos/lpuParse';
 import CatalogTab from './CatalogTab';
 import { ensureCatalog } from './catalogRepo';
 import Dashboard from './Dashboard';
@@ -20,7 +25,7 @@ import SettingsTab from './SettingsTab';
 import type { ProdDoc } from './types';
 import { Note, StatusBadge, btn, btnMain, input, useLive } from './ui';
 
-const TITLE: Record<ProdView, string> = { inicio: 'Pinturas', medicoes: 'Medições', diarios: 'Registo Diário', registos: 'Folhas e validação', painel: 'Painel', catalogo: 'Catálogo', empreitada: 'Empreitada' };
+const TITLE: Record<ProdView, string> = { inicio: 'Pinturas', medicoes: 'Medições', diarios: 'Registo Diário', registos: 'Folhas e validação', painel: 'Painel', catalogo: 'Catálogo', empreitada: 'Empreitada', documentos: 'Documentos', auto: 'Auto' };
 type StatusFilter = DocStatus | 'por-validar' | 'para-mim' | 'por-enviar' | 'eliminados' | '';
 
 export default function ProductionScreen() {
@@ -80,6 +85,10 @@ export default function ProductionScreen() {
           }} />
         ) : tab === 'catalogo' ? (
           <CatalogTab />
+        ) : tab === 'documentos' ? (
+          <DocumentsScreen docs={docs ?? []} project={project} onProject={setProject} />
+        ) : tab === 'auto' ? (
+          <AutoScreen docs={docs ?? []} project={project} />
         ) : (
           <SettingsTab key={project} project={usable.find((p) => p.id === project)} />
         )}
@@ -88,15 +97,19 @@ export default function ProductionScreen() {
   );
 }
 
-/** As duas áreas de Pinturas e, à parte, o que só se usa de vez em quando. */
+/** As áreas de Pinturas e, à parte, o que só se usa de vez em quando. */
 function Home({ docs, project, go }: { docs: ProdDoc[]; project: string; go: (v: ProdView) => void }) {
   const mine = docs.filter((d) => !d.deletedAt && (!project || d.projectId === project));
   const t = totals(mine.filter((d) => !isVoid(d.status)).flatMap((d) => d.data.lines));
   const diaries = mine.filter((d) => d.kind === 'diario').length;
-  const cards = [
+  const p = useSyncStore((s) => s.projects.find((x) => x.id === project));
+  const lpu = useLive(async () => (project && seesPrices(p, await measureDb.prodSettings.get(project)) ? ((await getLpu(project)) ?? null) : null), [project, p]);
+  const cards: [ProdView, string, string, string][] = [
     ['medicoes', 'Medições', 'Sinalização medida no mapa: Manual e Spray', `${fmt(t.total)} m² em ${t.lines} medição(ões)`],
     ['diarios', 'Registo Diário', 'Trabalhadores, viaturas, materiais e produção do dia', `${diaries} registo(s)`],
-  ] as const;
+    ...(lpu ? ([['auto', 'Auto de medições', 'A lista de preços, preenchida pelas medições do projeto', `${articles(lpu.data.items).length} artigo(s)`]] as [ProdView, string, string, string][]) : []),
+    ['documentos', 'Documentos', 'Lista de preços unitários (LPU) do projeto', lpu ? lpu.data.file.name : 'Carregar um ficheiro'],
+  ];
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-3 pb-24">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -104,7 +117,7 @@ function Home({ docs, project, go }: { docs: ProdDoc[]; project: string; go: (v:
           <button key={v} onClick={() => go(v)} className="min-h-32 rounded-2xl border border-sky-800 bg-slate-900 p-4 text-left hover:border-sky-500">
             <span className="block text-xl font-semibold">{title} <span aria-hidden className="text-sky-400">›</span></span>
             <span className="mt-1 block text-sm text-slate-400">{hint}</span>
-            <span className="mt-3 block text-sm font-semibold text-sky-300">{info}</span>
+            <span className="mt-3 block truncate text-sm font-semibold text-sky-300">{info}</span>
           </button>
         ))}
       </div>

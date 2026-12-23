@@ -70,7 +70,7 @@ describe('E5: migração Dexie v3 → v4', () => {
 
     const v4 = new MeasureDb(name);
     await v4.open();
-    expect(v4.verno).toBe(7); // + v5 (E7) e v6 (E9): só tabelas novas
+    expect(v4.verno).toBe(8); // + v5 (E7) e v6 (E9): só tabelas novas
     const all = new Map((await v4.measurements.toArray()).map((m) => [m.id, m]));
     expect(all.get('estrada-1')).toMatchObject({ origin: 'estrada', route: { metodo: 'rrn-caminho-mais-curto', legado: true, origemAnterior: 'desenho' }, rev: 2, coords: LINE, notes: ROAD_NOTES });
     expect(all.get('estrada-gps')).toMatchObject({ origin: 'estrada', route: { origemAnterior: 'gps' }, gpsAccuracy: 6 });

@@ -1,5 +1,6 @@
 import { TOUCH, TOUCH_CLOSE } from '../../components/touch';
 import { useEffect, useState, type FormEvent } from 'react';
+import { docsCounts } from '../documentos/docsSync';
 import { prodCounts } from '../producao/prodSync';
 import { useProdUi } from '../producao/prodUi';
 import { HEADER_MENU } from './ProjectMenu';
@@ -131,6 +132,7 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
       <OldRefs />
       <RefusedList />
       <ProductionIssues />
+      <DocumentIssues />
       <div className="flex gap-2">
         <button disabled={s.busy} onClick={() => void s.syncNow()} className="flex-1 rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50">
           {s.busy ? 'A sincronizar…' : 'Sincronizar agora'}
@@ -179,6 +181,19 @@ function ProductionIssues() {
   return (
     <button className="w-full rounded border border-amber-800 p-2 text-left text-xs text-amber-200" onClick={() => useProdUi.getState().show('registos')}>
       {n} folha(s) de medição ou registo(s) diário(s) a precisar de atenção. Abrir ›
+    </button>
+  );
+}
+
+/** Lista de preços com duas versões ou recusada: resolve-se em Documentos. */
+function DocumentIssues() {
+  const counts = useSyncStore((s) => s.counts);
+  const [n, setN] = useState(0);
+  useEffect(() => void docsCounts().then((c) => setN(c.conflicts + c.refused)), [counts]);
+  if (!n) return null;
+  return (
+    <button className="w-full rounded border border-amber-800 p-2 text-left text-xs text-amber-200" onClick={() => useProdUi.getState().show('documentos')}>
+      {n} documento(s) do projeto a precisar de atenção. Abrir ›
     </button>
   );
 }

@@ -6,6 +6,7 @@
  * decidido pelo RLS da base com o token da sessão do utilizador. Nunca colocar aqui a service_role.
  */
 import type { SurveyMeta } from '../measure/db';
+import type { DocumentsApi } from '../documentos/types';
 import type { CatalogItem } from '../producao/model';
 import type { ServerDoc, ServerHistory, ServerImage, ServerSettings } from '../producao/types';
 import type { AppNotification } from '../notify/notifyStore';
@@ -76,6 +77,8 @@ export interface Remote {
   calibrations?: CalibrationApi;
   /** Folhas de medições, diários e catálogo de pintura (migração 0015); opcional. */
   production?: ProductionApi;
+  /** Documentos do projeto: lista de preços e auto de medições (migração 0022); opcional. */
+  documents?: DocumentsApi;
   /** Conjuntos de PK partilhados por projeto (migração 0014); opcional. */
   datasets?: DatasetApi;
 }
@@ -346,6 +349,13 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
     history: (doc) => this.rpc('prod_history', { p_doc: doc }),
     saveSettings: (project, data) => this.rpc('prod_settings_save', { p_project: project, p_data: data }),
     setFunctions: (project, user, funcs) => this.rpc('prod_set_functions', { p_project: project, p_user: user, p_funcs: funcs }),
+  };
+
+  readonly documents: DocumentsApi = {
+    pull: (have) => this.rpc('project_docs_pull', { p_have: have }),
+    save: (d, base, op) => this.rpc('project_doc_save', { p_doc: d, p_base: base, p_op: op }),
+    filePut: (project, f) => this.rpc('project_file_put', { p_project: project, p_hash: f.hash, p_name: f.name, p_mime: f.mime, p_data: f.data }),
+    fileGet: (project, hash) => this.rpc('project_file_get', { p_project: project, p_hash: hash }),
   };
 
   readonly calibrations: CalibrationApi = {

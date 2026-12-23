@@ -39,7 +39,7 @@ export async function rescueUnsent(): Promise<boolean> {
     // dono e sem acesso ao mesmo tempo: era de outra conta que não a que ficou com esses dados
     const lost = new Set((await db.projects.toArray()).filter((p) => p.revoked && p.role === 'dono' && p.remoteId && own.has(p.remoteId)).map((p) => p.id));
     if (!lost.size) return false;
-    await importBackup(await exportBackup({ db, only: (p) => lost.has(p.id) }), async (f) => (await db.photoFiles.get(f.id))?.bytes ?? null, { keepUnsent: true });
+    await importBackup(await exportBackup({ db, only: (p) => lost.has(p.id) }), async (f) => (await db.photoFiles.get(f.id))?.bytes ?? null, { keepUnsent: true, docBytes: async (f) => (await db.projFiles.get(f.id))?.bytes ?? null });
     return true;
   });
   localStorage.setItem(RESCUED, '1');
