@@ -11,6 +11,7 @@ import { useMeasureStore } from '../measure/measureStore';
 import { isMissing } from '../producao/prodSync';
 import { myCargo, type Cargo, type CompanyPerson } from '../empresa/cargo';
 import { useElementStore } from '../elements/elementStore';
+import { usePhotoStore } from '../photos/photoStore';
 import { activeProjectId, createProject, listProjects, setActiveProjectId } from '../measure/projects';
 import { pkDb } from '../pk/db';
 import { setUserName, userName } from '../pk/identity';
@@ -18,6 +19,7 @@ import { usePkStore } from '../pk/pkStore';
 import { useTrackStore } from '../track/trackStore';
 import { firstBaseBelongs, rescueUnsent } from './accounts';
 import { emptyDatasetReport, shareDataset, syncDatasets, unshareDataset } from './datasetShare';
+import { fileOrder } from './fileOrder';
 import { allowOldRefs, retryRef } from './refSync';
 import { remoteConfig, SupabaseRemote, type Member, type Role } from './remote';
 import { conflicts, deleteProject, publishProject, renameProject, resolveKeepMine, restoreProject, resolveUseServer, RECEIVING, syncCounts, SyncIncomplete, syncOnce, updateSurvey, type SyncReport } from './syncEngine';
@@ -218,6 +220,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           await useMeasureStore.getState().load();
           await useElementStore.getState().load();
         }
+        // as fotografias acabadas de chegar aparecem logo, sem trocar de projeto
+        if (last?.photosReceived) await usePhotoStore.getState().load();
         if (last && (last.refs.received || last.refs.conflicts || last.refs.applied || last.calibrations.received || last.calibrations.sent || last.datasets.changed)) await usePkStore.getState().refresh();
       } finally {
         remote.onlyUser = null;
@@ -319,10 +323,14 @@ export const useSyncStore = create<SyncState>((set, get) => ({
       ms.cancel();
       if (had) ms.setNotice('A medição por acabar foi cancelada: pertencia ao projeto anterior.');
     }
+    const missing = fileOrder(await measureDb.projects.toArray()).later.some((p) => p.id === id);
+    const openedAt = new Date().toISOString();
+    for (const p of new Set([get().activeProject, id])) await measureDb.projects.update(p, { openedAt });
     setActiveProjectId(id);
     set({ activeProject: id });
     useMeasureStore.getState().select(null);
     await useMeasureStore.getState().load();
+    if (missing) void get().syncNow(); // aberto pela primeira vez: faltam as fotografias e os percursos
   },
 
   newProject: singleFlight(async (name: string) => {

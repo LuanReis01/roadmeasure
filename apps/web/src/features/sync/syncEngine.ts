@@ -32,6 +32,7 @@ import { docsCounts, emptyDocsReport, syncDocuments, type DocsReport } from '../
 import { saveMyCargo } from '../empresa/cargo';
 import { isMissing } from '../producao/prodSync';
 import { detachForeignLocal } from './accounts';
+import { fileOrder } from './fileOrder';
 import { isConnectionError, RemoteError } from './http';
 import type { OpResult, PullResult, Remote, RemoteProject, ServerOp } from './remote';
 
@@ -64,6 +65,8 @@ export interface SyncReport {
   photosReceived: number;
   photosReceiveFailed: number;
   photosReceiveLeft: number;
+  /** Projetos ainda não abertos neste aparelho, sem os ficheiros grandes (só do administrador; ver fileOrder.ts). */
+  filesLater: number;
   photoError?: string;
   at: string;
 }
@@ -610,10 +613,14 @@ async function uploadRawTracks(remote: Remote, report: SyncReport, blocked: Set<
   }
 }
 
-/** Descarrega as posições dos percursos recebidos de colegas. */
+/** Descarrega as posições dos percursos recebidos de colegas (primeiro as do projeto aberto). */
 async function downloadRawTracks(remote: Remote, report: SyncReport) {
   if (!remote.files) return;
-  for (const t of (await measureDb.tracks.toArray()).filter((x) => x.rawPending)) {
+  const { now, later } = fileOrder(await measureDb.projects.toArray());
+  const wait = new Set(later.map((p) => p.id));
+  const first = now[0]?.id;
+  const pending = (await measureDb.tracks.toArray()).filter((x) => x.rawPending && !wait.has(x.projectId));
+  for (const t of pending.sort((a, b) => Number(b.projectId === first) - Number(a.projectId === first))) {
     try {
       const f = await decodeRaw(await remote.files.get(RAW_BUCKET, t.rawPending!));
       await measureDb.transaction('rw', [measureDb.tracks, measureDb.trackPoints, measureDb.outbox, measureDb.trackEdits], async () => {
@@ -791,6 +798,7 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
     photosReceived: 0,
     photosReceiveFailed: 0,
     photosReceiveLeft: 0,
+    filesLater: 0,
     at: new Date().toISOString(),
   };
 
@@ -832,7 +840,10 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncRepo
   await parts.run('Posições dos percursos', () => downloadRawTracks(remote, report));
   await parts.run('Fotografias', () => uploadPhotos(remote, report, blocked));
   await parts.run('Fotografias', async () => {
-    if (remote.files) await receivePhotos(remote.files, PHOTO_BUCKET, await measureDb.projects.toArray(), report);
+    if (!remote.files) return;
+    const { now, later } = fileOrder(await measureDb.projects.toArray());
+    report.filesLater = later.length;
+    await receivePhotos(remote.files, PHOTO_BUCKET, now, report);
   });
   if (parts.failures.length) throw new SyncIncomplete(report, parts.failures, parts.stopped);
   return report;

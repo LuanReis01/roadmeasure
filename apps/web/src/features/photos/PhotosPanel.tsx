@@ -40,6 +40,7 @@ export default function PhotosPanel() {
   const { list, selectedId, busy, notice, error, load, add, select } = usePhotoStore();
   const activeProject = useSyncStore((s) => s.activeProject);
   const project = useSyncStore((s) => s.projects.find((p) => p.id === s.activeProject));
+  const syncing = useSyncStore((s) => s.busy);
   const ro = readOnlyReason(project);
   const cam = useRef<HTMLInputElement>(null);
   const imp = useRef<HTMLInputElement>(null);
@@ -83,7 +84,7 @@ export default function PhotosPanel() {
       {notice && <p className="text-xs text-emerald-300">{notice}</p>}
       {error && <p className="text-xs text-red-300">{error}</p>}
       {live.length === 0 ? (
-        <p className="text-xs text-slate-400">Ainda não há fotografias neste projeto.</p>
+        <p className="text-xs text-slate-400">{syncing ? 'A sincronizar: as fotografias dos colegas podem estar a chegar.' : 'Ainda não há fotografias neste projeto.'}</p>
       ) : (
         <ul className="grid grid-cols-3 gap-1.5">
           {shown.map((p) => (

@@ -219,6 +219,8 @@ export interface LocalProject {
   deletedAt?: string | null;
   /** Criação na base central já pedida, por confirmar (repete-se com o mesmo id e a mesma operação). */
   creating?: { id: string; op: string } | null;
+  /** Aberto alguma vez neste aparelho (ver sync/fileOrder.ts). */
+  openedAt?: string;
   /** Projeto recebido há pouco: falta receber tudo o que já lá estava. */
   pullPending?: boolean;
   /** Reposto de uma cópia antiga, que não trazia os projetos: o nome verdadeiro é o da base central, se lá estiver. */

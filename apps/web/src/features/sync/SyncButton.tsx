@@ -124,6 +124,11 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
           {s.last.photosReceiveFailed > 0 ? `${s.last.photosReceiveFailed} fotografia(s) de colegas não recebida(s); volta a tentar na próxima sincronização.` : ''}
         </p>
       )}
+      {s.last && s.last.filesLater > 0 && (
+        <p className="rounded bg-slate-800 p-2 text-xs text-slate-300">
+          Para poupar dados e espaço, as fotografias e os percursos GPS de {s.last.filesLater} projeto(s) que ainda não abriu neste aparelho só chegam quando os abrir. As medições e as folhas já cá estão.
+        </p>
+      )}
       <ConflictList />
       {s.counts.refConflicts > 0 && (
         <p className="rounded border border-amber-800 p-2 text-xs text-amber-200">
