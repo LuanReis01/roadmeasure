@@ -57,13 +57,13 @@ export default function MeasureTool() {
     if (!loaded) void load();
   }, [loaded, load]);
 
-  // Linha nova: a caixa abre-se para escolher o que se mede e encolhe quando fica tudo escolhido ou no 1.º ponto,
-  // para dar lugar ao mapa (pedido do utilizador, 2026-12-21)
+  // Linha nova: o que se mede já se escolheu antes de abrir o mapa (pedido do utilizador, 2026-12-23), por isso a
+  // caixa começa pequena; "Mudar" abre as opções, que encolhem quando ficam escolhidas ou no 1.º ponto
   const lineNew = draft?.kind === 'linha' && !draft.editingId;
   const nPoints = draft?.coords.length ?? 0;
-  const [setup, setSetup] = useState(true);
+  const [setup, setSetup] = useState(false);
   useEffect(() => {
-    if (lineNew) setSetup(true);
+    if (lineNew) setSetup(false);
   }, [lineNew]);
   useEffect(() => {
     if (lineNew && nPoints === 1) setSetup(false);

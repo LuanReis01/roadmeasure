@@ -9,10 +9,11 @@
  */
 import { useEffect, useState } from 'react';
 import { formatLength } from '@roadmeasure/geo';
-import { GPS_STOPPED, useGpsStore } from '../gps/gpsStore';
+import { useGpsStore } from '../gps/gpsStore';
 import { isStale } from '../gps/follow';
 import { quantities } from './db';
 import { useMeasureStore } from './measureStore';
+import { startTwoPoint } from './twoPoint';
 import { ROAD_SNAP_M } from './roadMeasure';
 import PaintStrip from '../producao/PaintStrip';
 import { usePaintFlow } from '../producao/paintFlow';
@@ -34,13 +35,6 @@ const PLAY = 'M7 4.5v15l12-7.5z';
 const PIN_PLUS = 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z M12 7v6 M9 10h6';
 const CHECK = 'M4.5 12.5l5 5 10-11';
 
-/** Liga o GPS (ou volta a tentar, se a vigilância tinha parado). Não centra nem cria pontos. */
-function ensureGps() {
-  const g = useGpsStore.getState();
-  if (g.status === 'off') g.start();
-  else if (GPS_STOPPED.includes(g.status)) g.retryNow();
-}
-
 /**
  * Ponto final: com 1 ponto, junta a posição GPS recente como último ponto; com os 2, só conclui.
  * Sem posição recente não faz nada (não se inventam posições).
@@ -53,11 +47,6 @@ export function finalPoint() {
   if (n === 1 && fresh) s.addVertex(g.fix!.lonLat, g.fix!.accuracy);
   else if (n !== 2) return null;
   return useMeasureStore.getState().finish();
-}
-
-export function startTwoPoint() {
-  ensureGps();
-  useMeasureStore.getState().startDraw('distancia');
 }
 
 function RoadChoice({ disabled }: { disabled?: boolean }) {

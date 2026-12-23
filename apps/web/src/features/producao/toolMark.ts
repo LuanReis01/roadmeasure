@@ -4,10 +4,10 @@
  */
 import { create } from 'zustand';
 import { hasBars, lineFor, type CatalogItem, type LinePosition } from './model';
-import type { Choice } from './paintFlow';
+import type { Choice, SetupTool } from './paintFlow';
 
 const KEY = 'roadmeasure.pinturas.ferramenta';
-type Saved = Partial<Record<LinePosition, string>> & { area?: string; areaVariant?: string };
+type Saved = Partial<Record<LinePosition, string>> & { area?: string; areaVariant?: string; un?: string; unVariant?: string; barras?: string };
 const read = (): Saved => {
   try {
     return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Saved | null) ?? {};
@@ -16,6 +16,21 @@ const read = (): Saved => {
   }
 };
 const save = (p: Saved) => localStorage.setItem(KEY, JSON.stringify({ ...read(), ...p }));
+
+/** Últimos tipos de linha usados (id do catálogo). */
+export const lastLines = (): Partial<Record<LinePosition, string>> => read();
+/** Última marcação usada com esta forma de medir, se ainda se puder escolher (`list`: as que servem). */
+export function lastMark(tool: SetupTool, list: CatalogItem[]): Choice | null {
+  const s = read();
+  const [id, variant] = tool === 'area' ? [s.area, s.areaVariant] : tool === 'pontos' ? [s.un, s.unVariant] : tool === 'barras' ? [s.barras, ''] : [];
+  const item = list.find((c) => c.id === id);
+  return item ? { item, variant: variant ?? '' } : null;
+}
+/** (a da Área guarda-se em `setArea`) */
+export function rememberMark(tool: SetupTool, c: Choice) {
+  if (tool === 'pontos') save({ un: c.item.id, unVariant: c.variant });
+  else if (tool === 'barras') save({ barras: c.item.id });
+}
 
 interface ToolMark {
   eixo?: CatalogItem;

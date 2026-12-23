@@ -17,6 +17,7 @@ import { usePaintFlow } from './paintFlow';
 import { placeText } from './paintTools';
 import { useProdUi } from './prodUi';
 import { axisTotals, roadArea, roadLines, stretchesOf, tidy, type Stretch } from './roadPlan';
+import { lastLines } from './toolMark';
 import { Field, Note, btn, btnMain, input, useLive } from './ui';
 
 const LAST = 'roadmeasure.pinturas.estrada';
@@ -29,10 +30,15 @@ const readLast = (): { guia?: string; eixo?: string } => {
 };
 const shell = 'fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[var(--rm-safe-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100';
 
-export function RoadSetup() {
+/** `mode`: já se escolheu a pé ou de carro no menu Medir. */
+export function RoadSetup({ mode }: { mode?: TrackMode }) {
   const { close } = usePaintFlow.getState();
   const all = useLive(listCatalog, []);
-  const last = useMemo(readLast, []);
+  // no 1.º percurso valem os tipos já usados noutra forma de medir
+  const last = useMemo(() => {
+    const l = lastLines();
+    return { guia: l.guias, eixo: l.eixo, ...readLast() };
+  }, []);
   const [sel, setSel] = useState<{ guia?: CatalogItem | null; eixo?: CatalogItem | null }>({});
   const [open, setOpen] = useState<'guia' | 'eixo' | null>(null);
   const closePicker = useCallback(() => setOpen(null), []);
@@ -65,13 +71,19 @@ export function RoadSetup() {
           {row('guia', '1. Guias', 'Iguais em todo o percurso. Contam × 2 (lado direito e lado esquerdo).', guia, 'Sem guias')}
           {row('eixo', '2. Eixo no início', 'Pode mudar o tipo sempre que quiser durante o percurso.', eixo, 'Sem eixo')}
           {guia === null && eixo === null && <Note tone="warn">Escolha as guias ou o eixo.</Note>}
-          <p className="text-xs text-slate-400">Pare o carro em segurança antes de mudar o tipo do eixo. Não é preciso pôr o percurso em pausa.</p>
+          {mode !== 'pe' && <p className="text-xs text-slate-400">Pare o carro em segurança antes de mudar o tipo do eixo. Não é preciso pôr o percurso em pausa.</p>}
         </div>
       </div>
       <footer className="shrink-0 border-t border-slate-700 bg-slate-900 p-3">
         <div className="mx-auto flex max-w-xl gap-2">
-          <button className={`${btnMain} flex-[2] py-3`} disabled={!ready} onClick={() => start('carro')}>Iniciar de carro</button>
-          <button className={`${btn} flex-1`} disabled={!ready} onClick={() => start('pe')}>A pé</button>
+          {mode ? (
+            <button className={`${btnMain} flex-1 py-3`} disabled={!ready} onClick={() => start(mode)}>{mode === 'pe' ? 'Iniciar a pé' : 'Iniciar de carro'}</button>
+          ) : (
+            <>
+              <button className={`${btnMain} flex-[2] py-3`} disabled={!ready} onClick={() => start('carro')}>Iniciar de carro</button>
+              <button className={`${btn} flex-1`} disabled={!ready} onClick={() => start('pe')}>A pé</button>
+            </>
+          )}
         </div>
       </footer>
       {open && (

@@ -24,7 +24,7 @@ export default function AreaPicker({ value, onPick, onClose }: { value: Choice |
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-3xl space-y-2 p-3">
           <button aria-pressed={value === null} className={row(value === null)} onClick={() => onPick(null)}>Só medir (não vai para a folha)</button>
-          <p className="text-xs text-slate-400">Passadeiras e barras de paragem não se contornam: use Medir → Marcas transversais e indique a quantidade e o comprimento.</p>
+          <p className="text-xs text-slate-400">Passadeiras e barras de paragem não se contornam: use Medir → Passadeiras e barras e indique a quantidade e o comprimento.</p>
           {list?.flatMap((c) => {
             const vs = c.images.map((i) => i.label).filter(Boolean);
             return (vs.length ? vs : ['']).map((variant) => {

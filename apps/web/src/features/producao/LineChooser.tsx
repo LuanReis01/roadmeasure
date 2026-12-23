@@ -32,7 +32,7 @@ export default function LineChooser({ list, value, onPick }: { list: CatalogItem
       if (ws.length === 1) choose(t.items);
       else onPick(null);
     }}>
-      {t.hint ? <><b>{t.label}</b><span className="block text-xs text-slate-400">{t.hint}</span></> : t.label}
+      {t.hint ? <><b>{t.label}</b>{t.hint !== t.label && <span className="block text-xs text-slate-400">{t.hint}</span>}</> : t.label}
     </Chip>
   );
   return (

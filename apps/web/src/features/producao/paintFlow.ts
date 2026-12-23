@@ -1,5 +1,5 @@
 /**
- * Medir sinalização: marcação → ferramenta → resultado → Pinturas.
+ * Medir sinalização: forma de medir → marcação → resultado → Pinturas.
  *
  * Só guarda em que passo se está. As medidas são feitas pelas ferramentas que já existiam (desenho,
  * 2 pontos, percurso GPS, ortofoto): quando uma acaba, avisa com `measured`, e o passo seguinte é
@@ -11,6 +11,8 @@ import type { MeasureKind, TrackMode } from '@roadmeasure/geo';
 import type { Bars, CatalogItem, Category, LinePosition } from './model';
 
 export type PaintTool = Exclude<MeasureKind, 'percurso'> | `track-${TrackMode}`;
+/** Formas de medir do menu; as passadeiras e barras contam-se, sem desenhar no mapa. */
+export type SetupTool = PaintTool | 'barras';
 export interface Choice {
   item: CatalogItem;
   variant: string;
@@ -18,13 +20,15 @@ export interface Choice {
   position?: LinePosition;
 }
 export type Stage =
-  /** `measurementId`: medida que já existe no mapa e a que se vai dar uma marcação */
+  /** forma de medir escolhida no menu: falta dizer o que se mede com ela */
+  | { at: 'ferramenta'; tool: SetupTool; choice?: Choice }
+  /** `measurementId`: medida que já existe no mapa e a que se vai dar uma marcação; sem ela, a medida escreve-se à mão */
   | { at: 'escolher'; category: Category | null; choice?: Choice; measurementId?: string }
   | { at: 'medir'; choice: Choice; tool: PaintTool }
   /** `measurementId` null = quantidade escrita à mão */
   | { at: 'confirmar'; choice: Choice; measurementId: string | null; qty: number | null; tool: PaintTool | null; bars?: Bars }
   /** eixo + guias num percurso: escolher os tipos, e o cálculo no fim */
-  | { at: 'estrada' }
+  | { at: 'estrada'; mode?: TrackMode }
   | { at: 'estrada-resumo'; trackId: string; measurementId: string }
   /** medida feita com Linha, 2 pontos ou Área que entrou sozinha na folha */
   | { at: 'junto'; kind: 'linha' | 'distancia' | 'area'; measurementId: string; docId: string; lineIds: string[] }
@@ -32,6 +36,9 @@ export type Stage =
 
 interface PaintFlow {
   stage: Stage | null;
+  /** menu Medir aberto */
+  menu: boolean;
+  setMenu(open: boolean): void;
   open(category: Category | null, o?: { choice?: Choice; measurementId?: string }): void;
   go(stage: Stage): void;
   /** Uma ferramenta acabou de guardar uma medida; true = havia uma marcação à espera dela. */
@@ -43,6 +50,8 @@ interface PaintFlow {
 
 export const usePaintFlow = create<PaintFlow>((set, get) => ({
   stage: null,
+  menu: false,
+  setMenu: (menu) => set({ menu }),
   open: (category, o = {}) => set({ stage: { at: 'escolher', category, ...o } }),
   go: (stage) => set({ stage }),
   measured(measurementId) {

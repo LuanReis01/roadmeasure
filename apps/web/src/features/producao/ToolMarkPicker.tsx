@@ -91,13 +91,9 @@ export function LineSummary({ onOpen, disabled }: { onOpen: () => void; disabled
 }
 
 export function AreaMark({ started }: { started?: boolean }) {
-  const { area, setArea, load } = useToolMark();
+  const { area, setArea } = useToolMark();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  useEffect(() => {
-    useToolMark.setState({ area: undefined });
-    void load().catch(() => {});
-  }, [load]);
   return (
     <>
       <button type="button" className={row} onClick={() => setOpen(true)}>

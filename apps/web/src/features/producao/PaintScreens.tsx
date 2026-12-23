@@ -1,4 +1,4 @@
-/** Medir sinalização: escolher a marcação e a ferramenta, confirmar a área e juntar a Pinturas. */
+/** Medir sinalização: dar uma marcação a uma medida, confirmar a área e juntar a Pinturas. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isOrthoKind } from '@roadmeasure/geo';
 import { useGpsStore } from '../gps/gpsStore';
@@ -12,9 +12,11 @@ import { useSyncStore } from '../sync/syncStore';
 import { ensureCatalog, listCatalog } from './catalogRepo';
 import { addToSheet, removeLines } from './docRepo';
 import BarsForm from './BarsForm';
+import MarkCards, { hashOf } from './MarkCards';
+import ToolSetup from './ToolSetup';
 import { BAR_WIDTH, CATEGORIES, barsQty, POSITION_LABEL, calcText, categoryOf, choosable, configOf, fmt, fmtFactor, hasBars, hasPosition, lineArea, lineName, needsImage, newLine, parseQty, passes, positionFor, qtyText, roundQty, searchCatalog, type CatalogItem, type Category, type LinePosition, type MarkUnit } from './model';
 import { usePaintFlow, type Choice, type Stage } from './paintFlow';
-import { TOOLS, measuredQty, placeText, runTool } from './paintTools';
+import { measuredQty, placeText, runTool } from './paintTools';
 import LineChooser from './LineChooser';
 import { useProdUi } from './prodUi';
 import { RoadSetup, RoadSummary } from './RoadScreens';
@@ -23,17 +25,16 @@ import { MarkImage, Note, PositionPicker, btn, btnMain, input, useLive } from '.
 export default function PaintFlow() {
   const stage = usePaintFlow((s) => s.stage);
   useEffect(() => void ensureCatalog(), []);
+  if (stage?.at === 'ferramenta') return <ToolSetup key={stage.tool} tool={stage.tool} choice={stage.choice} />;
   if (stage?.at === 'escolher') return <Picker stage={stage} />;
   if (stage?.at === 'confirmar') return <Confirm key={stage.measurementId ?? 'mao'} stage={stage} />;
-  if (stage?.at === 'estrada') return <RoadSetup />;
+  if (stage?.at === 'estrada') return <RoadSetup mode={stage.mode} />;
   if (stage?.at === 'estrada-resumo') return <RoadSummary key={stage.trackId} trackId={stage.trackId} measurementId={stage.measurementId} />;
   if (stage?.at === 'feito') return <Done stage={stage} />;
   if (stage?.at === 'junto') return <Joined stage={stage} />;
   return null;
 }
 type At<K extends Stage['at']> = Extract<Stage, { at: K }>;
-const hashOf = ({ item, variant }: Choice) => (item.images.find((i) => i.label === variant) ?? (item.images.length === 1 ? item.images[0] : undefined))?.hash ?? null;
-const variantsOf = (c: CatalogItem) => c.images.filter((i) => i.label).map((i) => i.label);
 
 // ───────────────────────────── escolher ─────────────────────────────
 
@@ -68,7 +69,7 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
   return (
     <div role="dialog" aria-modal="true" aria-label="Escolher a marcação" className="fixed inset-0 z-50 flex flex-col bg-slate-950 [color-scheme:dark] pb-[var(--rm-safe-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-slate-100">
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
-        <h1 className="min-w-0 flex-1 truncate font-semibold">{existing ? `Marcação de “${existing.name}”` : 'O que vai medir?'}</h1>
+        <h1 className="min-w-0 flex-1 truncate font-semibold">{existing ? `Marcação de “${existing.name}”` : 'Escrever uma medida'}</h1>
         <button className={btn} onClick={close} aria-label="Fechar e voltar ao mapa">✕</button>
       </header>
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -85,7 +86,7 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
             </div>
           )}
           {all && !list.length && <Note>{unit ? `Nesta categoria não há marcações medidas em ${unit}.` : 'Nenhuma marcação corresponde à procura.'}</Note>}
-          {asLines ? <LineChooser list={list} value={choice?.item ?? null} onPick={pick} /> : <Cards list={list} choice={choice} onPick={pick} />}
+          {asLines ? <LineChooser list={list} value={choice?.item ?? null} onPick={pick} /> : <MarkCards list={list} choice={choice} onPick={pick} />}
         </div>
       </div>
       {choice && <Ready key={`${choice.item.id}|${choice.variant}`} choice={choice} onPosition={(position) => setChoice({ ...choice, position })} measurementId={stage.measurementId ?? null} />}
@@ -93,36 +94,11 @@ function Picker({ stage }: { stage: At<'escolher'> }) {
   );
 }
 
-function Cards({ list, choice, onPick }: { list: CatalogItem[]; choice: Choice | null; onPick: (c: CatalogItem, variant?: string) => void }) {
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Marcação">
-      {list.flatMap((c) => {
-        const vs = variantsOf(c);
-        // cada símbolo tem o seu cartão: escolhe-se pelo desenho
-        return (vs.length ? vs : ['']).map((v) => {
-          const on = choice?.item.id === c.id && choice.variant === v;
-          const ch = { item: c, variant: v };
-          return (
-            <button key={`${c.id}|${v}`} role="radio" aria-checked={on} onClick={() => onPick(c, v)} className={`flex flex-col gap-2 rounded-xl border p-2 text-left ${on ? 'border-sky-500 bg-sky-950' : 'border-slate-700'}`}>
-              {(needsImage(c) || hashOf(ch)) && <MarkImage hash={hashOf(ch)} of={c.id} variant={v} alt={lineName({ name: c.name, variant: v })} className="h-20 w-full" />}
-              <span>
-                <span className="block text-sm font-medium leading-tight">{v || c.name}</span>
-                <span className="mt-0.5 block text-xs text-slate-400">{[c.code || 'sem código RST', /^setas/i.test(c.group) ? c.group.replace('Sel. ', 'de ') : ''].filter(Boolean).join(' · ')}</span>
-              </span>
-            </button>
-          );
-        });
-      })}
-    </div>
-  );
-}
-
-/** Dados do elemento escolhido e como medi-lo, conforme a unidade do catálogo. */
+/** Dados do elemento escolhido e a quantidade: a da medida do mapa ou a que se escreve. */
 function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPosition: (p: LinePosition) => void; measurementId: string | null }) {
   const { item: c } = choice;
   const go = usePaintFlow((s) => s.go);
   const [t, setT] = useState('');
-  const [err, setErr] = useState('');
   const qty = parseQty(t);
   const whole = c.unit !== 'un' || qty === null || Number.isInteger(qty);
   const missing = hasPosition(c) && !choice.position;
@@ -137,7 +113,7 @@ function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPositi
         {label[c.unit]}
         <input className={`${input} mt-1`} inputMode={c.unit === 'un' ? 'numeric' : 'decimal'} value={t} onChange={(e) => setT(e.target.value)} aria-invalid={t !== '' && (qty === null || !whole)} />
       </label>
-      <button className={c.unit === 'un' ? btnMain : btn} disabled={qty === null || !whole || missing}>Continuar</button>
+      <button className={btnMain} disabled={qty === null || !whole || missing}>Continuar</button>
     </form>
   );
   return (
@@ -164,17 +140,7 @@ function Ready({ choice, onPosition, measurementId }: { choice: Choice; onPositi
         ) : bars ? (
           <BarsForm label="Continuar" onSubmit={(b) => go({ at: 'confirmar', choice, measurementId: null, qty: barsQty(b), tool: null, bars: b })} />
         ) : (
-          <>
-            {c.unit === 'un' && typed}
-            <div className={`grid gap-1.5 ${TOOLS[c.unit].length > 1 ? 'grid-cols-2 sm:grid-cols-3' : ''}`}>
-              {TOOLS[c.unit].map(({ tool, label: l }, k) => (
-                <button key={tool} disabled={missing} className={k === 0 && c.unit !== 'un' ? btnMain : btn} onClick={() => void runTool(choice, tool).catch((e: Error) => setErr(e.message))}>{l}</button>
-              ))}
-            </div>
-            {c.unit === 'm²' && c.factor === 1 && <p className="text-xs text-amber-200">O fator é 1: contorne só a superfície pintada (cada barra ou quadrado), sem os intervalos.</p>}
-            {c.unit !== 'un' && typed}
-            {err && <Note tone="error">{err}</Note>}
-          </>
+          typed
         )}
       </div>
     </section>
@@ -326,7 +292,13 @@ function Joined({ stage }: { stage: At<'junto'> }) {
 
 function Done({ stage }: { stage: At<'feito'> }) {
   const { choice, tool } = stage;
-  const { open, close } = usePaintFlow.getState();
+  const { open, go, close } = usePaintFlow.getState();
+  // volta sempre ao ecrã por onde se entrou: a forma de medir, as passadeiras ou a medida escrita
+  const back = (again?: Choice) => {
+    const setup = tool ?? (hasBars(choice.item) ? 'barras' : null);
+    if (setup) go({ at: 'ferramenta', tool: setup, ...(again ? { choice: again } : {}) });
+    else open(categoryOf(choice.item), again ? { choice: again } : {});
+  };
   const line = useLive(async () => (await measureDb.prodDocs.get(stage.docId))?.data.lines.find((l) => l.id === stage.lineId) ?? null, [stage.docId, stage.lineId]);
   return (
     <section role="region" aria-label="Medição adicionada" className={`${panel} space-y-2.5`}>
@@ -338,8 +310,8 @@ function Done({ stage }: { stage: At<'feito'> }) {
         <button className="rounded px-2 py-0.5 text-slate-400 hover:bg-slate-700" onClick={close} aria-label="Fechar">✕</button>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button className={`${btnMain} flex-1`} onClick={() => (tool ? void runTool(choice, tool) : open(categoryOf(choice.item), { choice }))}>Medir outra igual</button>
-        <button className={`${btn} flex-1`} onClick={() => open(categoryOf(choice.item))}>Outra marcação</button>
+        <button className={`${btnMain} flex-1`} onClick={() => (tool ? void runTool(choice, tool) : back(choice))}>Medir outra igual</button>
+        <button className={`${btn} flex-1`} onClick={() => back()}>Outra marcação</button>
         <button className={`${btn} flex-1`} onClick={() => (close(), useProdUi.getState().show('medicoes'))}>Ver medições</button>
         <Undo docId={stage.docId} lineIds={[stage.lineId]} />
       </div>

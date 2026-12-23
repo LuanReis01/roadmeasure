@@ -113,7 +113,7 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
         className={`${btnMain} w-full py-3`}
         onClick={() => {
           close();
-          usePaintFlow.getState().open('linhas');
+          usePaintFlow.getState().setMenu(true);
         }}
       >
         + Medir no mapa

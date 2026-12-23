@@ -1,30 +1,67 @@
 /** Liga a escolha da marcação às ferramentas de medição que já existem no mapa. */
-import { formatPk, isOrthoKind, type LonLat, type TrackMode } from '@roadmeasure/geo';
+import { formatPk, isOrthoKind, type LonLat, type MeasureKind, type TrackMode } from '@roadmeasure/geo';
 import { quantities, type Measurement } from '../measure/db';
+import type { LineRole } from '../measure/lineRole';
 import { useMeasureStore } from '../measure/measureStore';
+import { startTwoPoint } from '../measure/twoPoint';
 import { findPlace } from '../photos/photoStore';
 import { useTrackStore } from '../track/trackStore';
-import type { MarkUnit } from './model';
+import type { CatalogItem, LinePosition, MarkUnit } from './model';
 import { usePaintFlow, type Choice, type PaintTool } from './paintFlow';
+import { rememberMark, useToolMark } from './toolMark';
 
-/** Ferramentas que dão a unidade de cada elemento (a unidade vem do catálogo). */
-export const TOOLS: Record<MarkUnit, { tool: PaintTool; label: string }[]> = {
-  ml: [
-    { tool: 'linha', label: 'Linha no mapa' },
-    { tool: 'distancia', label: '2 pontos' },
-    { tool: 'track-pe', label: 'Percurso a pé' },
-    { tool: 'track-carro', label: 'Percurso de carro' },
-    { tool: 'rotunda', label: 'Rotunda' },
-    { tool: 'meia-rotunda', label: 'Meia rotunda' },
-  ],
-  'm²': [{ tool: 'area', label: 'Contornar no mapa' }],
-  un: [{ tool: 'pontos', label: 'Marcar no mapa, um a um' }],
-};
+const isTrack = (t: PaintTool): t is `track-${TrackMode}` => t === 'track-pe' || t === 'track-carro';
+const modeOf = (t: `track-${TrackMode}`) => t.slice(6) as TrackMode;
+
+/** Abre a ferramenta sem marcação: a medida fica só no mapa. */
+async function measureOnly(tool: PaintTool) {
+  usePaintFlow.getState().close();
+  const s = useMeasureStore.getState();
+  if (isTrack(tool)) {
+    s.closeTwoPoint();
+    await useTrackStore.getState().start(modeOf(tool));
+  } else if (tool === 'distancia') startTwoPoint();
+  else s.startDraw(tool as MeasureKind);
+}
+
+/**
+ * Começa a medir linhas com o que se escolheu no ecrã da ferramenta. `role` null = só medir.
+ * `road`: seguir a estrada entre os pontos (Linha e 2 pontos).
+ */
+export async function beginLine(tool: PaintTool, role: LineRole | null, types: Partial<Record<LinePosition, CatalogItem>>, road?: boolean) {
+  const need: LinePosition[] = role === 'ambos' ? ['guias', 'eixo'] : role ? [role] : [];
+  for (const p of need) {
+    const item = types[p];
+    if (!item) throw new Error('Falta escolher o tipo de linha.');
+    useToolMark.getState().setLine(p, item);
+  }
+  if (tool === 'linha' || tool === 'distancia') {
+    // antes de abrir: os 2 pontos preparam logo a rede de estradas
+    if (tool === 'distancia' && road !== undefined) useMeasureStore.getState().setFollowRoad(road);
+    await measureOnly(tool);
+    // depois de abrir: a ferramenta começa sempre à mão e sem posição
+    useMeasureStore.getState().setRole(role);
+    if (tool === 'linha' && road) useMeasureStore.getState().setFollowLine(true);
+    return;
+  }
+  if (!role) return measureOnly(tool);
+  // as duas coisas num percurso têm ecrã próprio, porque o tipo do eixo pode mudar pelo caminho
+  if (role === 'ambos') return usePaintFlow.getState().go({ at: 'estrada', ...(isTrack(tool) ? { mode: modeOf(tool) } : {}) });
+  await runTool({ item: types[role]!, variant: '', position: role }, tool);
+}
+
+/** Começa a contornar uma área ou a contar elementos. `choice` null = só medir. */
+export async function beginMark(tool: 'area' | 'pontos', choice: Choice | null) {
+  if (tool === 'area') useToolMark.getState().setArea(choice);
+  if (!choice) return measureOnly(tool);
+  rememberMark(tool, choice);
+  await runTool(choice, tool);
+}
 
 export async function runTool(choice: Choice, tool: PaintTool) {
   usePaintFlow.getState().go({ at: 'medir', choice, tool });
   if (tool === 'distancia') useMeasureStore.getState().openTwoPoint();
-  else if (tool === 'track-pe' || tool === 'track-carro') await useTrackStore.getState().start(tool.slice(6) as TrackMode);
+  else if (isTrack(tool)) await useTrackStore.getState().start(modeOf(tool));
   else useMeasureStore.getState().startDraw(tool);
 }
 

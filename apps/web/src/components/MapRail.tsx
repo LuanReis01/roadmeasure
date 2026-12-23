@@ -1,8 +1,7 @@
 /**
  * Barra flutuante na lateral direita do mapa (pensada para telemóvel e tablet):
- *  - Medir: primeiro a sinalização horizontal (por categoria, com cálculo da área pintada), depois
- *    as ferramentas só de medida (linha, 2 pontos, área, rotunda e meia rotunda na
- *    ortofoto, contar, percurso GPS);
+ *  - Medir: eixo + guias em percurso e, por baixo, as formas de medir. O tipo de linha e a espessura, ou a
+ *    marcação, escolhem-se a seguir, no ecrã de cada forma (ToolSetup.tsx);
  *  - GPS: mostrar/centrar a minha localização;
  *  - PK: registar a referência PK observada;
  *  - Pinturas: medições de sinalização horizontal e registo diário;
@@ -10,7 +9,6 @@
  * Botões grandes (≥ 44 px) em ecrãs táteis; o menu fecha ao escolher ou ao tocar fora.
  */
 import { useEffect, useRef, useState } from 'react';
-import { TRACK_MODE_LABEL, type MeasureKind, type TrackMode } from '@roadmeasure/geo';
 import { useMapStore } from '../store/mapStore';
 import { useMeasureStore } from '../features/measure/measureStore';
 import { useTrackStore } from '../features/track/trackStore';
@@ -19,8 +17,8 @@ import { openConfirmHere } from '../features/pk/confirmStore';
 import { GpsButton } from '../features/gps/GpsControl';
 import { useGpsStore } from '../features/gps/gpsStore';
 import { useProdUi } from '../features/producao/prodUi';
-import { usePaintFlow } from '../features/producao/paintFlow';
-import { CATEGORIES, type Category } from '../features/producao/model';
+import { usePaintFlow, type Stage } from '../features/producao/paintFlow';
+import { TOOL_GROUPS, TOOL_INFO } from '../features/producao/tools';
 
 const BTN =
   'flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:h-12 pointer-coarse:w-12';
@@ -36,28 +34,19 @@ function Icon({ d, w = 2, size = 20 }: { d: string; w?: number; size?: number })
 }
 
 const RULER = 'M3 17 L17 3 L21 7 L7 21 Z M7 13 l2 2 M10 10 l2 2 M13 7 l2 2';
-const TRACK_ICON = 'M5 19c3-6 4 2 7-4s5 0 7-10 M5 19h.01';
-
-interface ToolRow {
-  key: string;
-  label: string;
-  hint: string;
-  icon: string;
-  iconW?: number;
-  color: string;
-  run: () => void;
-}
-
 export default function MapRail() {
   const map = useMapStore((s) => s.map);
   const drawing = useMeasureStore((s) => s.draft !== null);
-  const followRoad = useMeasureStore((s) => s.followRoad);
   const trackBusy = useTrackStore((s) => !!s.session || s.reviewing);
   const confirming = usePaintFlow((s) => s.stage?.at === 'confirmar' || s.stage?.at === 'estrada-resumo');
   const refOpen = useRefUi((s) => s.open);
-  const [menu, setMenu] = useState(false);
+  const menuOpen = usePaintFlow((s) => s.menu);
+  const { setMenu } = usePaintFlow.getState();
   const [rotated, setRotated] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+
+  const busy = drawing || trackBusy || confirming;
+  const menu = menuOpen && !busy;
 
   // fechar o menu ao tocar fora
   useEffect(() => {
@@ -65,7 +54,7 @@ export default function MapRail() {
     const close = (e: PointerEvent) => root.current && !root.current.contains(e.target as Node) && setMenu(false);
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
-  }, [menu]);
+  }, [menu, setMenu]);
 
   // botão "repor norte" só quando o mapa está rodado ou inclinado
   useEffect(() => {
@@ -80,54 +69,23 @@ export default function MapRail() {
     };
   }, [map]);
 
-  const busy = drawing || trackBusy || confirming;
   useEffect(() => {
     if (busy) setMenu(false);
-  }, [busy]);
+  }, [busy, setMenu]);
 
-  const draw = (kind: MeasureKind) => () => {
+  const open = (stage: Stage) => {
     setMenu(false);
-    usePaintFlow.getState().close();
-    useMapStore.getState().setPicked(null);
-    useMeasureStore.getState().startDraw(kind);
-  };
-  const track = (m: TrackMode) => () => {
-    setMenu(false);
-    usePaintFlow.getState().close();
     useMapStore.getState().setPicked(null);
     useMeasureStore.getState().closeTwoPoint();
-    void useTrackStore.getState().start(m);
+    usePaintFlow.getState().go(stage);
   };
-
-  const tools: ToolRow[] = [
-    { key: 'linha', label: 'Linha', hint: 'Comprimento por vários pontos', icon: 'M4 18 L10 8 L15 14 L20 5', color: 'text-rose-300', run: draw('linha') },
-    { key: 'distancia', label: '2 pontos', hint: followRoad ? 'Do ponto 1 ao ponto 2, ajustado à estrada' : 'Do ponto 1 ao ponto 2, em linha reta', icon: 'M5 19 C9 19 9 5 19 5 M5 19h.01 M19 5h.01', iconW: 2.5, color: 'text-rose-300', run: () => {
-      // medição entre 2 pontos: abre o painel com Iniciar (não começa a desenhar logo)
-      setMenu(false);
-      usePaintFlow.getState().close();
-      useMapStore.getState().setPicked(null);
-      useMeasureStore.getState().openTwoPoint();
-    } },
-    { key: 'area', label: 'Área', hint: 'Polígono: área e perímetro', icon: 'M5 7 L17 4 L20 16 L8 20 Z', color: 'text-rose-300', run: draw('area') },
-    { key: 'rotunda', label: 'Rotunda', hint: 'Perímetro, marcando o contorno na ortofoto', icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6', color: 'text-pink-300', run: draw('rotunda') },
-    { key: 'meia-rotunda', label: 'Meia rotunda', hint: 'Comprimento do arco, na ortofoto', icon: 'M4 18a8 8 0 0 1 16 0 M4 18h.01 M20 18h.01', iconW: 2.5, color: 'text-pink-300', run: draw('meia-rotunda') },
-    { key: 'pontos', label: 'Contar', hint: 'Contar elementos (pontos)', icon: 'M6 6h.01M18 8h.01M9 17h.01M16 18h.01', iconW: 4, color: 'text-rose-300', run: draw('pontos') },
-    ...(['pe', 'carro'] as TrackMode[]).map((m) => ({
-      key: `track-${m}`,
-      label: `Percurso ${TRACK_MODE_LABEL[m].toLowerCase()}`,
-      hint: 'Grava a trajetória GPS e mede a distância',
-      icon: TRACK_ICON,
-      color: 'text-orange-300',
-      run: track(m),
-    })),
-  ];
 
   return (
     <div ref={root} className="absolute right-2 top-2 z-30 flex flex-col items-end gap-2 [@media(max-height:430px)]:flex-row-reverse [@media(max-height:430px)]:items-start">
       <div className={GROUP}>
         <button
           className={`${BTN} ${menu ? 'bg-rose-600 text-white hover:bg-rose-500' : busy ? 'text-rose-300' : 'text-slate-200'}`}
-          onClick={() => setMenu((o) => !o)}
+          onClick={() => setMenu(!menu)}
           disabled={busy}
           aria-expanded={menu}
           aria-haspopup="menu"
@@ -179,56 +137,34 @@ export default function MapRail() {
         <div
           role="menu"
           aria-label="Ferramentas de medição"
-          className="absolute right-full top-0 mr-2 max-h-[calc(100dvh-7rem)] w-72 max-w-[calc(100vw-5.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-900/97 shadow-2xl backdrop-blur"
+          className="absolute right-full top-0 mr-2 max-h-[calc(100dvh-7rem)] w-72 max-w-[calc(100vw-5.5rem)] space-y-2.5 overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-900/97 p-2 shadow-2xl backdrop-blur"
         >
-          <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sinalização horizontal</div>
-          <div className="grid grid-cols-2 gap-1.5 border-b border-slate-700 p-2">
-            <button
-              role="menuitem"
-              className="col-span-2 min-h-11 rounded-lg bg-amber-700 px-2 py-2 text-left text-white hover:bg-amber-600"
-              onClick={() => {
-                setMenu(false);
-                useMapStore.getState().setPicked(null);
-                useMeasureStore.getState().closeTwoPoint();
-                usePaintFlow.getState().go({ at: 'estrada' });
-              }}
-            >
-              <span className="block text-sm font-semibold">Eixo + guias em percurso</span>
-              <span className="block text-xs">No carro: muda o tipo do eixo pelo caminho</span>
-            </button>
-            {(Object.keys(CATEGORIES) as Category[]).map((c) => (
-              <button
-                key={c}
-                role="menuitem"
-                className="min-h-11 rounded-lg border border-amber-700/70 bg-amber-950/40 px-2 py-1.5 text-left text-xs font-semibold leading-tight text-amber-100 hover:bg-amber-900/60 pointer-coarse:text-sm"
-                onClick={() => {
-                  setMenu(false);
-                  useMapStore.getState().setPicked(null);
-                  useMeasureStore.getState().closeTwoPoint();
-                  usePaintFlow.getState().open(c);
-                }}
-              >
-                {CATEGORIES[c]}
-              </button>
-            ))}
-          </div>
-          <div className="border-b border-slate-700 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Ferramentas no mapa</div>
-          {tools.map((t) => (
-            <button
-              key={t.key}
-              role="menuitem"
-              onClick={t.run}
-              className="flex w-full items-center gap-3 border-b border-slate-800 px-3 py-2.5 text-left last:border-b-0 hover:bg-slate-800 pointer-coarse:py-3"
-            >
-              <span className={`shrink-0 ${t.color}`}>
-                <Icon d={t.icon} w={t.iconW} size={22} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-slate-100">{t.label}</span>
-                <span className="block text-xs text-slate-400">{t.hint}</span>
-              </span>
-            </button>
+          <button role="menuitem" className="w-full rounded-lg bg-amber-700 px-3 py-2.5 text-left text-white hover:bg-amber-600" onClick={() => open({ at: 'estrada' })}>
+            <span className="block text-sm font-semibold">Eixo + guias em percurso</span>
+            <span className="block text-xs">No carro: muda o tipo do eixo pelo caminho</span>
+          </button>
+          {TOOL_GROUPS.map((g) => (
+            <div key={g.title} role="group" aria-label={g.title}>
+              <p className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.title}</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {g.tools.map((t) => {
+                  const { label, hint, icon, iconW } = TOOL_INFO[t];
+                  return (
+                    <button key={t} role="menuitem" onClick={() => open({ at: 'ferramenta', tool: t })} className={`flex min-h-14 items-center gap-2 rounded-lg border border-slate-600 px-2 py-1.5 text-left hover:bg-slate-800 ${t === 'barras' ? 'col-span-2' : ''}`}>
+                      <span className="shrink-0 text-amber-300"><Icon d={icon} w={iconW} size={20} /></span>
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-semibold leading-tight text-slate-100">{label}</span>
+                        <span className="block text-[11px] leading-tight text-slate-400">{hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ))}
+          <button role="menuitem" className="min-h-11 w-full rounded-lg px-2 py-1.5 text-left text-xs text-slate-300 hover:bg-slate-800" onClick={() => open({ at: 'escolher', category: null })}>
+            Já tem a medida? <span className="text-sky-300 underline">Escrever sem usar o mapa</span>
+          </button>
         </div>
       )}
     </div>
