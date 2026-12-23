@@ -3,7 +3,7 @@ import { measureDb } from '../measure/db';
 import { readOnlyReason } from '../measure/projects';
 import { sha256Hex } from '../photos/photoRepo';
 import { userName } from '../pk/identity';
-import { isRealProject, NO_PRICES, seesPrices } from './access';
+import { isRealProject, NO_EDIT, seesPrices } from './access';
 import { carryOver, type LpuData, type LpuItem } from './lpuModel';
 import type { ProjDoc, ProjDocLog, ServerProjDoc } from './types';
 
@@ -26,8 +26,12 @@ async function guard(projectId: string) {
   if (!isRealProject(p)) throw new Error('Crie primeiro um projeto: os documentos ficam sempre dentro de um projeto.');
   const ro = readOnlyReason(p);
   if (ro) throw new Error(ro);
-  if (!seesPrices(p, await measureDb.prodSettings.get(projectId))) throw new Error(NO_PRICES);
+  if (!seesPrices(p, await measureDb.prodSettings.get(projectId))) throw new Error(NO_EDIT);
 }
+/** Uma cópia sem preços nunca se altera: gravá-la apagaria os preços de todos. */
+const whole = (d: ProjDoc) => {
+  if (d.prices === false) throw new Error('Os preços desta lista ainda não chegaram a este aparelho. Sincronize e tente outra vez.');
+};
 const undecided = (d: ProjDoc | undefined) => {
   if (d?.conflict) throw new Error('Há duas versões desta lista. Escolha primeiro, em Documentos, com qual quer ficar.');
 };
@@ -64,6 +68,7 @@ export async function saveLpu(projectId: string, n: NewLpu): Promise<{ lost: num
       ...touched(),
       data,
       deletedAt: null,
+      prices: undefined, // a lista nova traz os seus
     });
     await measureDb.projDocLog.add(cur && !cur.deletedAt ? log(id, `Lista substituída por “${n.file.name}”`, cur.data) : log(id, `Lista carregada: “${n.file.name}”`));
     return { lost };
@@ -77,6 +82,7 @@ export async function editLpu(projectId: string, what: string, change: (d: LpuDa
     const cur = await getLpu(projectId);
     if (!cur) throw new Error('Este projeto ainda não tem uma lista de preços.');
     undecided(cur);
+    whole(cur);
     const data = structuredClone(cur.data);
     change(data);
     if (JSON.stringify(data) === JSON.stringify(cur.data)) return;
@@ -92,6 +98,7 @@ export async function setLpuRemoved(projectId: string, removed: boolean): Promis
     const cur = await measureDb.projDocs.get(docId(projectId));
     if (!cur) return;
     undecided(cur);
+    whole(cur);
     await measureDb.projDocs.update(cur.id, { ...touched(), deletedAt: removed ? new Date().toISOString() : null });
     await measureDb.projDocLog.add(log(cur.id, removed ? 'Lista retirada do projeto' : 'Lista reposta'));
   });
@@ -113,6 +120,7 @@ export const docFromServer = (s: ServerProjDoc, projectId: string): ProjDoc => (
   sent: [],
   conflict: null,
   syncError: null,
+  ...(s.prices === false ? { prices: false as const } : {}),
 });
 
 /** Duas versões: fica a deste aparelho (a outra guarda-se no histórico) e volta a enviar-se. */

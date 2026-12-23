@@ -29,9 +29,11 @@ import { emptyDatasetReport, syncDatasets, type DatasetReport } from './datasetS
 import { applyRefChanges, pushRefs, refCounts, type RefReport } from './refSync';
 import { emptyProdReport, prodCounts, syncProduction, type ProdReport } from '../producao/prodSync';
 import { docsCounts, emptyDocsReport, syncDocuments, type DocsReport } from '../documentos/docsSync';
+import { saveMyCargo } from '../empresa/cargo';
+import { isMissing } from '../producao/prodSync';
 import { detachForeignLocal } from './accounts';
 import { isConnectionError, RemoteError } from './http';
-import type { OpResult, PullResult, Remote, ServerOp } from './remote';
+import type { OpResult, PullResult, Remote, RemoteProject, ServerOp } from './remote';
 
 export interface SyncReport {
   sent: number;
@@ -369,7 +371,7 @@ export async function deleteProject(remote: Remote | null, localId: string): Pro
   if (p.deletedAt) return;
   const at = new Date().toISOString();
   if (p.remoteId) {
-    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode eliminar este projeto.');
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono do projeto ou um administrador o pode eliminar.');
     if (!remote) throw new Error('Entre na base central (e com rede) para eliminar um projeto partilhado.');
     const pending = await projectOps(localId);
     if (pending.length) throw new Error(`Há ${pending.length} alteração(ões) deste projeto por enviar ou por resolver: sincronize antes de eliminar.`);
@@ -399,7 +401,7 @@ export async function renameProject(remote: Remote | null, localId: string, newN
   if (p.id === LOCAL_PROJECT_ID) throw new Error('O "Projeto local" não pode mudar de nome: crie um projeto novo.');
   if (p.name === name) return;
   if (p.remoteId) {
-    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode mudar o nome deste projeto.');
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono do projeto ou um administrador lhe pode mudar o nome.');
     if (!remote) throw new Error('Entre na base central (e com rede) para mudar o nome de um projeto partilhado.');
     const rev = await pushProjectDeleted(remote, p, p.deletedAt ?? null, name);
     await measureDb.projects.update(p.id, { name, remoteRev: rev });
@@ -422,7 +424,7 @@ export async function updateSurvey(remote: Remote | null, localId: string, input
   if (!p) throw new Error('Projeto inexistente.');
   if (p.deletedAt) throw new Error('Reponha o projeto antes de alterar o levantamento.');
   if (p.remoteId) {
-    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode alterar os dados deste levantamento.');
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono do projeto ou um administrador pode alterar os dados deste levantamento.');
     if (!remote) throw new Error('Entre na base central (e com rede) para alterar um levantamento partilhado.');
     const rev = await pushProjectDeleted(remote, { ...p, description, survey }, null);
     await measureDb.projects.update(p.id, { remoteRev: rev });
@@ -441,7 +443,7 @@ export async function restoreProject(remote: Remote | null, localId: string): Pr
   if (!p) throw new Error('Projeto inexistente.');
   if (!p.deletedAt) return;
   if (p.remoteId) {
-    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono pode repor este projeto.');
+    if (p.role !== 'dono' || p.revoked) throw new Error('Só o dono do projeto ou um administrador o pode repor.');
     if (!remote) throw new Error('Entre na base central (e com rede) para repor um projeto partilhado.');
     const rev = await pushProjectDeleted(remote, p, null);
     await measureDb.projects.update(p.id, { deletedAt: null, remoteRev: rev });
@@ -641,11 +643,26 @@ function remoteSurvey(d: { description?: unknown; survey?: unknown }): Partial<L
   };
 }
 
+/** O que a pessoa pode fazer no projeto. Sem a migração 0023 só vem o papel. */
+const rightsOf = (rp: RemoteProject): Partial<LocalProject> => ({ role: rp.role, own: rp.mine, manage: rp.manage, prices: rp.prices });
+
+/** O cargo da pessoa na empresa (sem a migração 0023 não há cargos). */
+async function receiveCargo(remote: Remote) {
+  if (!remote.company) return;
+  try {
+    saveMyCargo((await remote.company.me()).cargo);
+  } catch (e) {
+    if (!isMissing(e)) throw e;
+    saveMyCargo(null);
+  }
+}
+
 /**
  * Atualiza a lista local de projetos a partir do servidor; devolve quantos são novos. Os novos (e aqueles
  * a que se voltou a ter acesso) ficam com `pullPending` até terem sido recebidos por inteiro.
  */
 async function reconcileProjects(remote: Remote): Promise<number> {
+  await receiveCargo(remote);
   const mine = await remote.myProjects();
   const locals = await measureDb.projects.toArray();
   const byRemote = new Map(locals.filter((p) => p.remoteId).map((p) => [p.remoteId!, p]));
@@ -656,13 +673,13 @@ async function reconcileProjects(remote: Remote): Promise<number> {
     if (unsent) {
       // criado aqui, sem se saber que chegou ao servidor. Eliminado aqui entretanto: não volta a aparecer
       const rev = unsent.deletedAt && !rp.deletedAt && rp.role === 'dono' ? await pushProjectDeleted(remote, { ...unsent, remoteId: rp.id, remoteRev: rp.rev }, unsent.deletedAt) : rp.rev;
-      await measureDb.projects.update(unsent.id, { remoteId: rp.id, remoteRev: rev, role: rp.role, revoked: false, creating: null, ...(unsent.nameUnknown ? { name: rp.name, nameUnknown: false, pullPending: true } : {}) });
+      await measureDb.projects.update(unsent.id, { remoteId: rp.id, remoteRev: rev, ...rightsOf(rp), revoked: false, creating: null, ...(unsent.nameUnknown ? { name: rp.name, nameUnknown: false, pullPending: true } : {}) });
     } else if (!lp) {
-      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, pullPending: true, ...remoteSurvey(rp) });
+      await measureDb.projects.put({ id: rp.id, name: rp.name, createdAt: rp.addedAt, remoteId: rp.id, remoteRev: rp.rev, ...rightsOf(rp), revoked: false, deletedAt: rp.deletedAt ?? null, pullPending: true, ...remoteSurvey(rp) });
       added++;
     } else {
       // eliminado/reposto pelo dono noutro dispositivo
-      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, role: rp.role, revoked: false, deletedAt: rp.deletedAt ?? null, ...(lp.revoked ? { pullPending: true } : {}), ...remoteSurvey(rp) });
+      await measureDb.projects.update(lp.id, { name: rp.name, remoteRev: rp.rev, ...rightsOf(rp), revoked: false, deletedAt: rp.deletedAt ?? null, ...(lp.revoked ? { pullPending: true } : {}), ...remoteSurvey(rp) });
     }
   }
   const ids = new Set(mine.map((p) => p.id));

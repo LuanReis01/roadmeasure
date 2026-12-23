@@ -1,6 +1,7 @@
 import { TOUCH, TOUCH_CLOSE } from '../../components/touch';
 import { useEffect, useState, type FormEvent } from 'react';
 import { docsCounts } from '../documentos/docsSync';
+import { CARGO_LABEL } from '../empresa/cargo';
 import { prodCounts } from '../producao/prodSync';
 import { useProdUi } from '../producao/prodUi';
 import { HEADER_MENU } from './ProjectMenu';
@@ -74,7 +75,7 @@ function SyncPanel({ onClose }: { onClose: () => void }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold">Base central</h3>
-          <p className="text-xs text-slate-400">{s.user.email}</p>
+          <p className="text-xs text-slate-400">{s.user.email}{s.cargo && ` · ${CARGO_LABEL[s.cargo]}`}</p>
         </div>
         <button onClick={onClose} className={`${TOUCH_CLOSE} text-slate-400 hover:text-slate-200`} aria-label="Fechar">
           ✕

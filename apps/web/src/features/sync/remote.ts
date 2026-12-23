@@ -7,6 +7,7 @@
  */
 import type { SurveyMeta } from '../measure/db';
 import type { DocumentsApi } from '../documentos/types';
+import type { Cargo, CompanyApi } from '../empresa/cargo';
 import type { CatalogItem } from '../producao/model';
 import type { ServerDoc, ServerHistory, ServerImage, ServerSettings } from '../producao/types';
 import type { AppNotification } from '../notify/notifyStore';
@@ -51,7 +52,12 @@ export interface RemoteProject {
   /** E8: dados do levantamento (ausente numa base sem a migração 0007). */
   survey?: SurveyMeta;
   ownerId: string;
+  /** papel que conta, já com o cargo da pessoa */
   role: Role;
+  /** migração 0023: criado por esta conta; gere as pessoas; vê os preços */
+  mine?: boolean;
+  manage?: boolean;
+  prices?: boolean;
   rev: number;
   addedAt: string;
   deletedAt: string | null;
@@ -63,6 +69,8 @@ export interface Member {
   name: string;
   email: string | null;
   role: Role;
+  /** migração 0023 (null = cargos por usar) */
+  cargo?: Cargo | null;
   addedAt: string;
 }
 
@@ -81,6 +89,8 @@ export interface Remote {
   documents?: DocumentsApi;
   /** Conjuntos de PK partilhados por projeto (migração 0014); opcional. */
   datasets?: DatasetApi;
+  /** Cargos da empresa (migração 0023); opcional. */
+  company?: CompanyApi;
 }
 
 export interface SharedDataset {
@@ -356,6 +366,12 @@ export class SupabaseRemote implements Remote, ProjectAdmin {
     save: (d, base, op) => this.rpc('project_doc_save', { p_doc: d, p_base: base, p_op: op }),
     filePut: (project, f) => this.rpc('project_file_put', { p_project: project, p_hash: f.hash, p_name: f.name, p_mime: f.mime, p_data: f.data }),
     fileGet: (project, hash) => this.rpc('project_file_get', { p_project: project, p_hash: hash }),
+  };
+
+  readonly company: CompanyApi = {
+    me: () => this.rpc('my_company', {}),
+    people: () => this.rpc('company_people', {}),
+    setCargo: (user, cargo) => this.rpc('company_set_cargo', { p_user: user, p_cargo: cargo }),
   };
 
   readonly calibrations: CalibrationApi = {

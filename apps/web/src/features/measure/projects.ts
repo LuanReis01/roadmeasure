@@ -4,6 +4,7 @@
  * alterações neste dispositivo: o servidor recusá-las-ia e ficariam presas na fila.
  */
 import { scoped } from '../../store/account';
+import { canCreateProjects, NO_CREATE } from '../empresa/cargo';
 import { LOCAL_PROJECT_ID, measureDb, type LocalProject, type SurveyMeta, type SurveyState } from './db';
 
 const ACTIVE_KEY = scoped('roadmeasure.activeProject');
@@ -55,6 +56,7 @@ export function canManageDeletion(p: LocalProject | undefined): boolean {
 export async function createProject(name: string): Promise<LocalProject> {
   const n = name.trim();
   if (!n) throw new Error('Indique o nome do projeto.');
+  if (!canCreateProjects()) throw new Error(NO_CREATE);
   const p: LocalProject = { id: crypto.randomUUID(), name: n, createdAt: new Date().toISOString(), remoteId: null, remoteRev: null, role: 'dono' };
   await measureDb.projects.add(p);
   return p;

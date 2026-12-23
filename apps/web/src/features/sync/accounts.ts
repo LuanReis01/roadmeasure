@@ -2,6 +2,7 @@
 import type { Table } from 'dexie';
 import { hasOwnBase, scoped } from '../../store/account';
 import { exportBackup, importBackup } from '../backup/backup';
+import { isOwn } from '../empresa/cargo';
 import { FIRST_BASE, LOCAL_PROJECT_ID, MeasureDb, measureDb, type LocalProject } from '../measure/db';
 import type { Remote } from './remote';
 
@@ -21,8 +22,8 @@ export async function firstBaseBelongs(remote: Remote): Promise<boolean | null> 
   const linked = await withFirstBase(async (db) => (await db.projects.toArray()).filter((p) => p.remoteId));
   if (!linked.length) return null;
   // ser membro não chega (um projeto pode ser partilhado entre duas contas do mesmo aparelho): conta ser o dono
-  const own = linked.filter((p) => p.role === 'dono');
-  const mine = new Set((await remote.myProjects()).filter((p) => !own.length || p.role === 'dono').map((p) => p.id));
+  const own = linked.filter(isOwn);
+  const mine = new Set((await remote.myProjects()).filter((p) => !own.length || isOwn({ role: p.role, own: p.mine })).map((p) => p.id));
   return (own.length ? own : linked).some((p) => mine.has(p.remoteId!));
 }
 
@@ -34,10 +35,10 @@ const RESCUED = scoped('roadmeasure.accountRescued');
  */
 export async function rescueUnsent(): Promise<boolean> {
   if (!hasOwnBase || localStorage.getItem(RESCUED)) return false;
-  const own = new Set((await measureDb.projects.toArray()).filter((p) => p.role === 'dono' && !p.revoked && p.remoteId).map((p) => p.remoteId!));
+  const own = new Set((await measureDb.projects.toArray()).filter((p) => isOwn(p) && !p.revoked && p.remoteId).map((p) => p.remoteId!));
   const found = await withFirstBase(async (db) => {
     // dono e sem acesso ao mesmo tempo: era de outra conta que não a que ficou com esses dados
-    const lost = new Set((await db.projects.toArray()).filter((p) => p.revoked && p.role === 'dono' && p.remoteId && own.has(p.remoteId)).map((p) => p.id));
+    const lost = new Set((await db.projects.toArray()).filter((p) => p.revoked && isOwn(p) && p.remoteId && own.has(p.remoteId)).map((p) => p.id));
     if (!lost.size) return false;
     await importBackup(await exportBackup({ db, only: (p) => lost.has(p.id) }), async (f) => (await db.photoFiles.get(f.id))?.bytes ?? null, { keepUnsent: true, docBytes: async (f) => (await db.projFiles.get(f.id))?.bytes ?? null });
     return true;

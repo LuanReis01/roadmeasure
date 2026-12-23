@@ -10,12 +10,14 @@ import type { ProdDoc } from '../producao/types';
 import { Note, btn, btnDanger, btnMain, input, useLive } from '../producao/ui';
 import { centralRemote, useSyncStore } from '../sync/syncStore';
 import { useTrackStore } from '../track/trackStore';
-import { isRealProject, NO_PRICES, seesPrices } from './access';
+import { canCreateProjects, NO_CREATE } from '../empresa/cargo';
+import { isRealProject, priceViewers, seesPrices } from './access';
 import { docId, keepMyDoc, setLpuRemoved, useServerDoc as keepServerDoc } from './docsRepo';
 import { isDocsUnavailable, originalFile } from './docsSync';
 import LpuImport from './LpuImport';
 import { articles } from './lpuParse';
 import { ACCEPT } from './table';
+import type { ProjDoc } from './types';
 
 export default function DocumentsScreen({ project, docs, onProject }: { project: string; docs: ProdDoc[]; onProject: (id: string) => void }) {
   const projects = useSyncStore((s) => s.projects);
@@ -28,7 +30,8 @@ export default function DocumentsScreen({ project, docs, onProject }: { project:
 function ProjectGate({ onProject }: { onProject: (id: string) => void }) {
   const { projects, newProject, setActive } = useSyncStore();
   const busyMap = !!useTrackStore((s) => s.session) || !!useMeasureStore((s) => s.draft);
-  const usable = projects.filter((p) => isRealProject(p) && !readOnlyReason(p));
+  const usable = projects.filter((p) => isRealProject(p) && !p.revoked);
+  const create = canCreateProjects();
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,7 +42,8 @@ function ProjectGate({ onProject }: { onProject: (id: string) => void }) {
   };
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-3 pb-24">
-      <form className="space-y-3 rounded-2xl border border-sky-700 bg-slate-900 p-4" onSubmit={(e) => {
+      {!create && <Note>{usable.length ? 'Os documentos ficam sempre dentro de um projeto. Escolha em qual.' : `Os documentos ficam sempre dentro de um projeto. ${NO_CREATE}`}</Note>}
+      {create && <form className="space-y-3 rounded-2xl border border-sky-700 bg-slate-900 p-4" onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return setErr('Escreva o nome do projeto.');
         run(() => newProject(name));
@@ -50,16 +54,47 @@ function ProjectGate({ onProject }: { onProject: (id: string) => void }) {
         {busyMap && <Note tone="warn">Termine primeiro a medição ou o percurso que tem aberto no mapa.</Note>}
         {err && <Note tone="error">{err}</Note>}
         <button className={`${btnMain} w-full py-3`} disabled={busy || busyMap}>Criar projeto e continuar</button>
-      </form>
+      </form>}
+      {!create && err && <Note tone="error">{err}</Note>}
       {usable.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm text-slate-400">Ou escolha um projeto que já tem</h2>
+          <h2 className="text-sm text-slate-400">{create ? 'Ou escolha um projeto que já tem' : 'Os seus projetos'}</h2>
           {usable.map((p) => <button key={p.id} className={`${btn} w-full text-left`} disabled={busy || busyMap} onClick={() => run(async () => {
             await setActive(p.id);
             onProject(p.id); // pode já ser o ativo e estar escolhido "Todas as empreitadas"
           })}>{p.name}</button>)}
         </section>
       )}
+    </div>
+  );
+}
+
+const OpenAuto = () => (
+  <div className="space-y-2">
+    <button className={`${btnMain} w-full py-3`} onClick={() => useProdUi.getState().go('auto')}>Abrir o auto de medições</button>
+    <button className={`${btn} w-full`} onClick={() => useProdUi.getState().go('memoria')}>Memória de cálculo</button>
+  </div>
+);
+
+/** Quem não vê preços: consulta a lista e o auto, só com quantidades. */
+function Consult({ doc, waiting }: { doc: ProjDoc | undefined; waiting: boolean }) {
+  return (
+    <div className="mx-auto max-w-2xl space-y-3 p-3 pb-24">
+      <section className="space-y-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
+        <h2 className="text-lg font-semibold">Lista de preços unitários (LPU)</h2>
+        {doc ? (
+          <>
+            <p className="text-sm text-slate-300">
+              <span className="block break-words">{doc.data.file.name}</span>
+              <span className="block text-xs text-slate-400">{articles(doc.data.items).length} artigo(s) · carregada em {fmtDay(doc.data.importedAt)}</span>
+            </p>
+            <OpenAuto />
+            <p className="text-xs text-slate-400">{waiting ? 'Os preços chegam na próxima sincronização.' : `Vê os artigos e as quantidades. Só ${priceViewers()} veem os preços e alteram a lista.`}</p>
+          </>
+        ) : (
+          <p className="text-sm text-slate-300">Este projeto ainda não tem lista de preços. Quem a pode carregar: {priceViewers()}.</p>
+        )}
+      </section>
     </div>
   );
 }
@@ -74,9 +109,9 @@ function ProjectDocuments({ projectId, docs }: { projectId: string; docs: ProdDo
   const [msg, setMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   if (!data) return null;
-  if (!seesPrices(p, data.set)) return <div className="mx-auto max-w-2xl p-3"><Note>{NO_PRICES}</Note></div>;
-
   const { doc } = data;
+  if (!seesPrices(p, data.set) || doc?.prices === false) return <Consult doc={doc && !doc.deletedAt ? doc : undefined} waiting={seesPrices(p, data.set)} />;
+
   const lpu = doc && !doc.deletedAt ? doc : undefined;
   const ro = readOnlyReason(p);
   const sync = () => void useSyncStore.getState().syncNow();
@@ -114,7 +149,7 @@ function ProjectDocuments({ projectId, docs }: { projectId: string; docs: ProdDo
               <span className="block break-words">{lpu.data.file.name}</span>
               <span className="block text-xs text-slate-400">{arts.length} artigo(s), {linked} com marcações associadas · carregada em {fmtDay(lpu.data.importedAt)}{lpu.data.importedBy !== '—' && ` por ${lpu.data.importedBy}`}{lpu.opId && user ? ' · por enviar' : ''}</span>
             </p>
-            <button className={`${btnMain} w-full py-3`} onClick={() => useProdUi.getState().go('auto')}>Abrir o auto de medições</button>
+            <OpenAuto />
             <div className="grid grid-cols-2 gap-2">
               <button className={btn} onClick={() => act(async () => {
                 const f = await originalFile(lpu, centralRemote?.documents);
@@ -138,7 +173,7 @@ function ProjectDocuments({ projectId, docs }: { projectId: string; docs: ProdDo
           <>
             <p className="text-sm text-slate-300">Carregue a lista do contrato em <b>Excel, CSV ou PDF</b>. A aplicação transforma-a no auto de medições do projeto <b>{p.name}</b>, e as medições passam a preenchê-lo sozinhas.</p>
             <button className={`${btnMain} w-full py-3`} disabled={!!ro || !!doc?.conflict} onClick={choose}>Escolher o ficheiro da LPU</button>
-            <p className="text-xs text-slate-400">Só o dono e a gestão do projeto veem os preços. Um PDF digitalizado (fotografia da página) não dá para ler.</p>
+            <p className="text-xs text-slate-400">Só {priceViewers()} veem os preços; os outros membros veem as quantidades. Um PDF digitalizado (fotografia da página) não dá para ler.</p>
             {doc?.deletedAt && !doc.conflict && <button className={`${btn} w-full`} disabled={!!ro} onClick={() => act(() => setLpuRemoved(projectId, false), 'Lista reposta.')}>Repor a lista retirada ({doc.data.file.name})</button>}
           </>
         )}

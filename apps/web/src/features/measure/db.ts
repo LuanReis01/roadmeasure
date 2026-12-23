@@ -206,6 +206,10 @@ export interface LocalProject {
   remoteId?: string | null;
   remoteRev?: number | null;
   role?: 'dono' | 'editor' | 'leitor' | null;
+  /** Migração 0023: criado por esta conta; gere as pessoas; vê os preços (ausentes numa base sem ela). */
+  own?: boolean;
+  manage?: boolean;
+  prices?: boolean;
   /** Deixou de ser membro (removido pelo dono): os dados locais ficam, mas nada é enviado. */
   revoked?: boolean;
   /**

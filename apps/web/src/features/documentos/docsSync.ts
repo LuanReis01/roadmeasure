@@ -30,13 +30,17 @@ export async function applyServerProjDoc(s: ServerProjDoc, localProject: string)
   return measureDb.transaction('rw', measureDb.projDocs, async () => {
     const id = docId(localProject, s.key);
     const cur = await measureDb.projDocs.get(id);
-    if (cur && cur.syncRev !== null && (cur.syncRev > s.rev || (cur.syncRev === s.rev && !cur.conflict))) return 'igual';
+    // mudou o cargo: a mesma revisão, agora com ou sem preços
+    const same = !cur || (cur.prices === false) === (s.prices === false);
+    if (cur && same && cur.syncRev !== null && (cur.syncRev > s.rev || (cur.syncRev === s.rev && !cur.conflict))) return 'igual';
     if (cur?.opId) {
       // a nossa operação chegou lá, a resposta é que não: continua-se a partir dela
       if (cur.sent.includes(s.op)) {
         await measureDb.projDocs.update(id, { syncRev: s.rev, conflict: null, ...(cur.opId === s.op ? { opId: null, sent: [] } : {}) });
         return 'aplicado';
       }
+      // já não vê os preços: o que tinha por enviar fica aqui (o servidor recusa-o e diz porquê)
+      if (s.prices === false) return 'igual';
       if (cur.conflict?.rev === s.rev) return 'igual';
       await measureDb.projDocs.update(id, { conflict: s });
       return 'conflito';
@@ -98,7 +102,7 @@ export async function syncDocuments(remote: Remote, rep: DocsReport, remoteIdOf:
     const have: Record<string, number> = {};
     for (const d of await measureDb.projDocs.toArray()) {
       const remoteId = linked.find((p) => p.id === d.projectId)?.remoteId;
-      if (remoteId && d.syncRev !== null) have[`${remoteId}|${d.key}`] = d.syncRev;
+      if (remoteId && d.syncRev !== null) have[`${remoteId}|${d.key}`] = d.prices === false ? -d.syncRev : d.syncRev;
     }
     const r = await api.pull(have);
     for (const s of r.docs) {
@@ -109,7 +113,8 @@ export async function syncDocuments(remote: Remote, rep: DocsReport, remoteIdOf:
       else if (got === 'conflito') rep.conflicts++;
     }
     const allowed = new Set(r.projects);
-    for (const p of linked) if (!allowed.has(p.remoteId!)) await forget(p.id);
+    const readers = new Set(r.readers ?? []);
+    for (const p of linked) if (!allowed.has(p.remoteId!)) await (readers.has(p.remoteId!) ? forgetPrices(p.id) : forget(p.id));
     localStorage.removeItem(UNAVAILABLE_KEY);
     if (failed) throw failed;
   } catch (e) {
@@ -126,6 +131,16 @@ async function forget(projectId: string) {
     if (docs.some((d) => d.opId)) return;
     for (const d of docs) await measureDb.projDocLog.where('docId').equals(d.id).delete();
     await measureDb.projDocs.where('projectId').equals(projectId).delete();
+    await measureDb.projFiles.where('projectId').equals(projectId).filter((f) => f.uploaded).delete();
+  });
+}
+
+/** Só vê quantidades: o ficheiro original e as versões antigas da lista, que têm preços, saem deste aparelho. */
+async function forgetPrices(projectId: string) {
+  await measureDb.transaction('rw', [measureDb.projDocs, measureDb.projFiles, measureDb.projDocLog], async () => {
+    const docs = await measureDb.projDocs.where('projectId').equals(projectId).toArray();
+    if (docs.some((d) => d.opId)) return;
+    for (const d of docs) await measureDb.projDocLog.where('docId').equals(d.id).filter((l) => !!l.discarded).modify((l) => void delete l.discarded);
     await measureDb.projFiles.where('projectId').equals(projectId).filter((f) => f.uploaded).delete();
   });
 }

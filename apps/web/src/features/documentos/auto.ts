@@ -54,12 +54,19 @@ export function monthRange(month: string): Range {
   return { from: `${month}-01`, to: `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}` };
 }
 
-interface Split {
+export interface Split {
   /** até ao período */
   before: number;
   period: number;
   /** acumulado até ao fim do período */
   total: number;
+}
+/** O período é a diferença dos acumulados: assim a soma dos meses dá sempre o total. */
+export function splitQty(parts: { date: string; qty: number | null }[], range: Range): Split {
+  const sum = (f: (date: string) => boolean) => r2(parts.filter((p) => f(p.date)).reduce((s, p) => s + (p.qty ?? 0), 0));
+  const total = sum((x) => x <= range.to);
+  const before = sum((x) => x < range.from);
+  return { before, period: minus(total, before), total };
 }
 export interface AutoRow {
   item: LpuItem;
@@ -109,17 +116,14 @@ export function computeAuto(d: LpuData, lines: DatedLine[], range: Range = ALL):
       const mine = keys.flatMap((k) => byKey.get(k) ?? []).filter((l) => l.date <= range.to).map((from) => ({ from, qty: quantityIn(kind, from.line) })).sort((a, b) => a.from.date.localeCompare(b.from.date));
       const entries = d.entries.filter((e) => e.itemId === item.id && e.date <= range.to).sort((a, b) => a.date.localeCompare(b.date));
       for (const l of mine) if (l.qty !== null) counted.set(l.from.line.id, l.from.approved);
-      const parts = [...mine.map((l) => ({ date: l.from.date, qty: l.qty ?? 0 })), ...entries];
-      const sum = (f: (date: string) => boolean) => r2(parts.filter((p) => f(p.date)).reduce((s, p) => s + p.qty, 0));
-      // o período é a diferença dos acumulados: assim a soma dos meses dá sempre o total
-      const total = sum(() => true);
-      const before = sum((x) => x < range.from);
+      const qty = splitQty([...mine.map((l) => ({ date: l.from.date, qty: l.qty })), ...entries], range);
+      const { before, total } = qty;
       const money = (q: number) => r2(q * item.price!);
       const has = item.price !== null;
       return {
         item,
         kind,
-        qty: { before, period: minus(total, before), total },
+        qty,
         value: has ? { before: money(before), period: minus(money(total), money(before)), total: money(total) } : null,
         planned: has && item.qty !== null ? money(item.qty) : null,
         lines: mine,

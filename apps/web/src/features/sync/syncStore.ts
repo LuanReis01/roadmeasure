@@ -8,6 +8,8 @@ import { accountChanged, isAccountKey, isAccountOpen, planAccount } from '../../
 import { singleFlight } from '../../store/singleFlight';
 import { measureDb, type LocalProject, type SurveyMeta } from '../measure/db';
 import { useMeasureStore } from '../measure/measureStore';
+import { isMissing } from '../producao/prodSync';
+import { myCargo, type Cargo, type CompanyPerson } from '../empresa/cargo';
 import { useElementStore } from '../elements/elementStore';
 import { activeProjectId, createProject, listProjects, setActiveProjectId } from '../measure/projects';
 import { pkDb } from '../pk/db';
@@ -47,6 +49,8 @@ interface SyncState {
   /** projetos locais e projeto ativo */
   projects: LocalProject[];
   activeProject: string;
+  /** cargo na empresa (null = cargos por usar) */
+  cargo: Cargo | null;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   syncNow(): Promise<void>;
@@ -69,6 +73,9 @@ interface SyncState {
   shareDataset(id: string, projectId: string): Promise<void>;
   /** `project`: id na base central. Devolve um aviso, se houver. */
   unshareDataset(id: string, project: string): Promise<string | null>;
+  /** Contas da empresa (administradores e coordenadores). */
+  people(): Promise<CompanyPerson[]>;
+  setCargo(userId: string, cargo: Cargo): Promise<CompanyPerson[]>;
   members(projectId: string): Promise<Member[]>;
   addMember(projectId: string, email: string, role: Exclude<Role, 'dono'>): Promise<void>;
   setMemberRole(projectId: string, userId: string, role: Exclude<Role, 'dono'>): Promise<void>;
@@ -129,6 +136,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   refusedList: [],
   projects: [],
   activeProject: activeProjectId(),
+  cargo: myCargo(),
 
   async refreshCounts() {
     const uid = get().user?.id ?? null;
@@ -265,6 +273,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
 
   async loadProjects() {
     const projects = await listProjects();
+    set({ cargo: myCargo() });
     let active = activeProjectId();
     if (!projects.some((p) => p.id === active && !p.deletedAt)) {
       // o projeto ativo foi eliminado (aqui ou pelo dono noutro dispositivo): passa para outro
@@ -322,6 +331,20 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     await get().setActive(p.id);
     void get().syncNow();
   }),
+
+  async people() {
+    try {
+      return await needRemote().company.people();
+    } catch (e) {
+      throw isMissing(e) ? new Error('A base central ainda não tem os cargos: falta aplicar a migração 0023.') : e;
+    }
+  },
+
+  async setCargo(userId, cargo) {
+    const list = await needRemote().company.setCargo(userId, cargo);
+    void get().syncNow();
+    return list;
+  },
 
   async members(projectId) {
     const p = await measureDb.projects.get(projectId);

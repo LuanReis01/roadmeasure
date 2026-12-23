@@ -18,6 +18,14 @@ import { NO_FILTER, dashRows } from './prodStats';
 import type { ProdDoc } from './types';
 import { Note, btn, btnMain, input, useLive } from './ui';
 
+/** Corrigir ou retirar uma medição de uma folha que ainda se pode alterar. */
+export const lineActions = (d: ProdDoc, run: (fn: () => Promise<unknown>) => unknown): LineActions => ({
+  update: (id, p) => void run(() => updateLine(d.id, id, p)),
+  remove: (id) => confirm('Retirar esta medição das Pinturas? Fica registado no histórico. A medida no mapa não é apagada.') && void run(() => removeLine(d.id, id)),
+  position: (id, p) => void run(() => setPosition(d.id, id, p)),
+  refresh: (id, c) => void run(() => refreshLine(d.id, id, c)),
+});
+
 export default function Measures({ docs, project }: { docs: ProdDoc[]; project: string }) {
   const projects = useSyncStore((s) => s.projects);
   const { close, openDoc } = useProdUi.getState();
@@ -59,12 +67,7 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
   const actions = (l: ProdLine): LineActions | undefined => {
     const d = docOf.get(l.id);
     if (!d || lockReason(d) || readOnlyReason(names.get(d.projectId))) return undefined;
-    return {
-      update: (id, p) => void run(() => updateLine(d.id, id, p)),
-      remove: (id) => confirm('Retirar esta medição das Pinturas? Fica registado no histórico. A medida no mapa não é apagada.') && void run(() => removeLine(d.id, id)),
-      position: (id, p) => void run(() => setPosition(d.id, id, p)),
-      refresh: (id, c) => void run(() => refreshLine(d.id, id, c)),
-    };
+    return lineActions(d, run);
   };
   const exportAs = (format: 'pdf' | 'xlsx') =>
     void run(async () => {
@@ -126,7 +129,7 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
           meta={(l) => [fmtDay(docOf.get(l.id)!.data.date), project ? '' : name(docOf.get(l.id)!.projectId)].filter(Boolean).join(' · ')}
           detail={(l) => {
             const d = docOf.get(l.id)!;
-            return <Detail l={l} doc={d} project={name(d.projectId)} item={catalog?.get(l.elementId)} canEdit={!!actions(l)} onQty={(qty) => void run(() => updateLine(d.id, l.id, { qty }))} onOpen={openDoc} />;
+            return <LineDetail l={l} doc={d} project={name(d.projectId)} item={catalog?.get(l.elementId)} canEdit={!!actions(l)} onQty={(qty) => void run(() => updateLine(d.id, l.id, { qty }))} onOpen={openDoc} />;
           }}
         />
       )}
@@ -165,7 +168,7 @@ export default function Measures({ docs, project }: { docs: ProdDoc[]; project: 
   );
 }
 
-function Detail({ l, doc, project, item, canEdit, onQty, onOpen }: { l: ProdLine; doc: ProdDoc; project: string; item?: CatalogItem; canEdit: boolean; onQty: (q: number) => void; onOpen: (id: string) => void }) {
+export function LineDetail({ l, doc, project, item, canEdit, onQty, onOpen }: { l: ProdLine; doc: ProdDoc; project: string; item?: CatalogItem; canEdit: boolean; onQty: (q: number) => void; onOpen: (id: string) => void }) {
   const m = useLive(async () => (l.measurementId ? (await measureDb.measurements.get(l.measurementId)) ?? null : null), [l.measurementId]);
   const now = m && !m.deletedAt ? roundQty(measuredQty(m).value) : null;
   const showOnMap = async () => {

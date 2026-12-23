@@ -1,4 +1,4 @@
-/** Depois de medir: em que artigo do auto entrou a medição, ou que falta associá-la. Só para quem vê o auto. */
+/** Depois de medir: em que artigo do auto entrou a medição ou, a quem gere a lista, que falta associá-la. */
 import { measureDb } from '../measure/db';
 import { usePaintFlow } from '../producao/paintFlow';
 import { useProdUi } from '../producao/prodUi';
@@ -13,11 +13,12 @@ export default function AutoHint({ docId, lineIds }: { docId: string; lineIds: s
   const r = useLive(async () => {
     const doc = await measureDb.prodDocs.get(docId);
     const lpu = doc && (await getLpu(doc.projectId));
-    if (!lpu || !seesPrices(await measureDb.projects.get(doc.projectId), await measureDb.prodSettings.get(doc.projectId))) return null;
+    if (!lpu) return null;
+    const edits = lpu.prices !== false && seesPrices(await measureDb.projects.get(doc.projectId), await measureDb.prodSettings.get(doc.projectId));
     const keys = new Set(doc.data.lines.filter((l) => ids.split('|').includes(l.id)).map(markKey));
     const into = lpu.data.items.filter((i) => lpu.data.links[i.id]?.some((k) => keys.has(k)));
     const linked = new Set(into.flatMap((i) => lpu.data.links[i.id]));
-    return { into, missing: [...keys].filter((k) => !linked.has(k) && !lpu.data.ignored.includes(k)).length };
+    return { into, missing: !edits ? 0 : [...keys].filter((k) => !linked.has(k) && !lpu.data.ignored.includes(k)).length };
   }, [docId, ids]);
   if (!r || (!r.into.length && !r.missing)) return null;
   const open = () => (usePaintFlow.getState().close(), useProdUi.getState().show('auto'));

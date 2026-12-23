@@ -11,7 +11,7 @@ import { useProdUi } from '../producao/prodUi';
 import type { ProdDoc } from '../producao/types';
 import { Note, btn, btnMain, input, useLive } from '../producao/ui';
 import { useSyncStore } from '../sync/syncStore';
-import { isRealProject, NO_PRICES, seesPrices } from './access';
+import { isRealProject, priceViewers, seesPrices } from './access';
 import { ALL, computeAuto, monthRange, monthsOf, projectLines, type Auto, type AutoRow, type Unlinked } from './auto';
 import { buildAutoXlsx } from './autoExport';
 import { docId, editLpu } from './docsRepo';
@@ -19,15 +19,12 @@ import ItemForm from './ItemForm';
 import { Chips, othersOf } from './LpuImport';
 import type { LpuData, LpuItem } from './lpuModel';
 import { eur, eurUnit } from './money';
+import { PeriodSelect, periodText } from './Period';
 import { ArticlePicker, MarkPicker, itemName } from './pickers';
 import { suggestion, type Mark } from './suggest';
 import { norm } from './units';
 import { useMarks } from './useMarks';
 
-const monthName = (m: string) => {
-  const s = new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-PT', { month: 'long', year: 'numeric' });
-  return s[0].toUpperCase() + s.slice(1);
-};
 const q = (v: number, unit: string) => `${fmt(v)} ${unit}`;
 
 export default function AutoScreen({ project, docs }: { project: string; docs: ProdDoc[] }) {
@@ -35,24 +32,25 @@ export default function AutoScreen({ project, docs }: { project: string; docs: P
   const data = useLive(async () => ({ set: await measureDb.prodSettings.get(project), doc: await measureDb.projDocs.get(docId(project)) }), [project]);
   if (!data) return null;
   const go = useProdUi.getState().go;
-  if (isRealProject(p) && !seesPrices(p, data.set)) return <div className="mx-auto max-w-2xl p-3"><Note>{NO_PRICES}</Note></div>;
+  const edits = seesPrices(p, data.set);
   if (!isRealProject(p) || !data.doc || data.doc.deletedAt)
     return (
       <div className="mx-auto max-w-2xl space-y-3 p-3">
-        <Note>{isRealProject(p) ? 'Este projeto ainda não tem auto de medições. Carregue primeiro a lista de preços unitários (LPU).' : 'O auto de medições é de um projeto. Escolha um em cima, ou crie-o em Documentos.'}</Note>
+        <Note>{isRealProject(p) ? `Este projeto ainda não tem auto de medições: falta a lista de preços unitários (LPU).${edits ? ' Carregue-a em Documentos.' : ''}` : 'O auto de medições é de um projeto. Escolha um em cima, ou crie-o em Documentos.'}</Note>
         <button className={`${btnMain} w-full py-3`} onClick={() => go('documentos')}>Abrir Documentos</button>
       </div>
     );
-  return <AutoView key={project} projectId={project} projectName={p.name} d={data.doc.data} conflict={!!data.doc.conflict} readOnly={readOnlyReason(p)} docs={docs} />;
+  return <AutoView key={project} projectId={project} projectName={p.name} d={data.doc.data} conflict={!!data.doc.conflict} readOnly={readOnlyReason(p)} prices={edits && data.doc.prices !== false} docs={docs} />;
 }
 
-function AutoView({ projectId, projectName, d, conflict, readOnly, docs }: { projectId: string; projectName: string; d: LpuData; conflict: boolean; readOnly: string | null; docs: ProdDoc[] }) {
+function AutoView({ projectId, projectName, d, conflict, readOnly, prices, docs }: { projectId: string; projectName: string; d: LpuData; conflict: boolean; readOnly: string | null; prices: boolean; docs: ProdDoc[] }) {
   const lines = useMemo(() => projectLines(docs, projectId), [docs, projectId]);
   const marks = useMarks(lines);
   const byKey = useMemo(() => new Map(marks.map((m) => [m.key, m])), [marks]);
   const now = today().slice(0, 7);
-  const months = useMemo(() => [...new Set([now, ...monthsOf(d, lines)])].sort().reverse(), [d, lines, now]);
-  const [month, setMonth] = useState<string>(now);
+  const months = useMemo(() => [now, ...monthsOf(d, lines)], [d, lines, now]);
+  const setMonth = useProdUi((s) => s.setPeriod);
+  const month = useProdUi((s) => s.period) ?? now;
   const range = useMemo(() => (month ? monthRange(month) : ALL), [month]);
   const a = useMemo(() => computeAuto(d, lines, range), [d, lines, range]);
   const [open, setOpen] = useState<string | null>(null);
@@ -62,7 +60,8 @@ function AutoView({ projectId, projectName, d, conflict, readOnly, docs }: { pro
   const [text, setText] = useState('');
   const [only, setOnly] = useState(false);
   const [err, setErr] = useState('');
-  const locked = !!readOnly || conflict;
+  // quem não vê preços consulta: alterar a lista sem eles apagava-os
+  const locked = !!readOnly || conflict || !prices;
 
   const edit = (what: string, change: (d: LpuData) => void) => {
     setErr('');
@@ -93,8 +92,7 @@ function AutoView({ projectId, projectName, d, conflict, readOnly, docs }: { pro
   const placingMark = placing && byKey.get(placing.key);
 
   const exportXlsx = () => {
-    const period = month ? `${monthName(month)} (${fmtDay(range.from)} a ${fmtDay(range.to)})` : 'Desde o início';
-    download(buildAutoXlsx(d, a, { project: projectName, period, range, by: userName() || '—', at: new Date() }), `${clean(`Auto_de_medicoes_${month || 'total'}_${projectName}`)}.xlsx`, XLSX);
+    download(buildAutoXlsx(d, a, { project: projectName, period: periodText(month, range), range, by: userName() || '—', at: new Date(), prices }), `${clean(`Auto_de_medicoes_${month || 'total'}_${projectName}`)}.xlsx`, XLSX);
   };
 
   return (
@@ -104,26 +102,24 @@ function AutoView({ projectId, projectName, d, conflict, readOnly, docs }: { pro
       {err && <Note tone="error">{err}</Note>}
       <section className="space-y-3 rounded-2xl border border-sky-800 bg-slate-900 p-4">
         <h2 className="text-lg font-semibold">Auto de medições</h2>
-        <label className="block text-xs text-slate-400">Período do auto
-          <select className={`${input} mt-1`} value={month} onChange={(e) => setMonth(e.target.value)}>
-            {months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
-            <option value="">Desde o início</option>
-          </select>
-        </label>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <PeriodSelect label="Período do auto" months={months} value={month} onChange={setMonth} />
+        {prices ? <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {month && <Figure label="Neste período" value={eur(a.value.period)} strong />}
           <Figure label="Acumulado" value={eur(a.value.total)} strong={!month} />
           {month && <Figure label="Anterior" value={eur(a.value.before)} />}
           {a.planned > 0 && <Figure label="Previsto na lista" value={eur(a.planned)} />}
-        </dl>
-        <p className="text-xs text-slate-400">{a.counted ? `${a.counted} medição(ões) contadas, ${a.approved} já aprovada(s).` : 'Ainda não há medições neste auto: as que fizer no projeto entram aqui sozinhas.'}{a.noPrice > 0 && ` ${a.noPrice} artigo(s) com quantidade mas sem preço não entram no valor.`}</p>
-        <button className={`${btnMain} w-full`} onClick={exportXlsx}>Exportar em Excel</button>
+        </dl> : <p className="text-xs text-slate-400">Quantidades, sem valores: só {priceViewers()} veem os preços.</p>}
+        <p className="text-xs text-slate-400">{a.counted ? `${a.counted} medição(ões) contadas, ${a.approved} já aprovada(s).` : 'Ainda não há medições neste auto: as que fizer no projeto entram aqui sozinhas.'}{prices && a.noPrice > 0 && ` ${a.noPrice} artigo(s) com quantidade mas sem preço não entram no valor.`}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button className={btnMain} onClick={exportXlsx}>Exportar em Excel</button>
+          <button className={btn} onClick={() => (setMonth(month), useProdUi.getState().go('memoria'))}>Memória de cálculo</button>
+        </div>
       </section>
 
       {a.unlinked.length > 0 && (
         <section className="space-y-2 rounded-2xl border border-amber-700 bg-amber-950/30 p-3">
           <h2 className="font-semibold text-amber-100">Medições por associar ({a.unlinked.length})</h2>
-          <p className="text-xs text-amber-200">Estas marcações foram medidas mas não têm artigo, por isso ainda não contam. Só é preciso escolher uma vez.</p>
+          <p className="text-xs text-amber-200">Estas marcações foram medidas mas não têm artigo, por isso ainda não contam. {prices ? 'Só é preciso escolher uma vez.' : `Quem escolhe o artigo: ${priceViewers()}.`}</p>
           <ul className="space-y-2">{a.unlinked.map((u) => <Loose key={u.key} u={u} mark={byKey.get(u.key)} items={d.items} locked={locked} onLink={(id) => link(u.key, id)} onOther={() => setPlacing(u)} />)}</ul>
         </section>
       )}
@@ -145,12 +141,12 @@ function AutoView({ projectId, projectName, d, conflict, readOnly, docs }: { pro
                   <span className="text-xs text-slate-400">
                     <b className={r.qty.total ? 'text-slate-100' : ''}>{q(r.qty.total, it.unit)}</b>{it.qty !== null && ` de ${q(it.qty, it.unit)}`}{month && r.qty.period !== 0 && <span className="block text-sky-300">+{q(r.qty.period, it.unit)} neste período</span>}
                   </span>
-                  <b className={`shrink-0 text-sm ${r.value ? (r.qty.total ? 'text-sky-300' : 'text-slate-500') : 'text-amber-300'}`}>{eur(r.value ? r.value.total : null)}</b>
+                  {prices && <b className={`shrink-0 text-sm ${r.value ? (r.qty.total ? 'text-sky-300' : 'text-slate-500') : 'text-amber-300'}`}>{eur(r.value ? r.value.total : null)}</b>}
                 </span>
                 {it.qty ? <Bar done={r.qty.total / it.qty} /> : null}
                 {r.unconverted > 0 && <span className="mt-1 block text-xs text-amber-300">{r.unconverted} medição(ões) não contam: ver porquê</span>}
               </button>
-              {open === it.id && <Detail r={r} month={!!month} marks={byKey} links={d.links[it.id] ?? []} shared={a.shared} locked={locked} edit={edit} onPick={() => setPicking(it)} />}
+              {open === it.id && <Detail r={r} prices={prices} month={!!month} marks={byKey} links={d.links[it.id] ?? []} shared={a.shared} locked={locked} edit={edit} onPick={() => setPicking(it)} />}
             </li>
           );
         })}
@@ -183,7 +179,7 @@ function AutoView({ projectId, projectName, d, conflict, readOnly, docs }: { pro
           <li>Contam todas as medições das folhas e dos registos diários deste projeto, aprovadas ou não. As canceladas, rejeitadas e eliminadas não contam.</li>
           <li>Artigo em <b>ml</b>: comprimento medido (nas guias, os dois lados). Artigo em <b>m²</b>: área efetivamente pintada. Artigo em <b>un</b>: quantidade contada.</li>
           <li>Passadeiras em ml: barras × comprimento; em un: cada passadeira. Barras de paragem em un: cada barra.</li>
-          <li>O valor é a quantidade acumulada × preço, arredondado ao cêntimo. O do período é o acumulado menos o anterior, por isso a soma dos meses dá sempre o total.</li>
+          {prices && <li>O valor é a quantidade acumulada × preço, arredondado ao cêntimo. O do período é o acumulado menos o anterior, por isso a soma dos meses dá sempre o total.</li>}
         </ul>
       </details>
 
@@ -231,7 +227,7 @@ function Loose({ u, mark, items, locked, onLink, onOther }: { u: Unlinked; mark:
   );
 }
 
-function Detail({ r, month, marks, links, shared, locked, edit, onPick }: { r: AutoRow; month: boolean; marks: Map<string, Mark>; links: string[]; shared: Auto['shared']; locked: boolean; edit: (what: string, change: (d: LpuData) => void) => Promise<boolean>; onPick: () => void }) {
+function Detail({ r, prices, month, marks, links, shared, locked, edit, onPick }: { r: AutoRow; prices: boolean; month: boolean; marks: Map<string, Mark>; links: string[]; shared: Auto['shared']; locked: boolean; edit: (what: string, change: (d: LpuData) => void) => Promise<boolean>; onPick: () => void }) {
   const { item: it, qty, value } = r;
   const [mode, setMode] = useState<'' | 'editar' | 'quantidade'>('');
   const { shown, more } = useParts(r.lines, it.id, 20);
@@ -253,8 +249,8 @@ function Detail({ r, month, marks, links, shared, locked, edit, onPick }: { r: A
     );
   return (
     <div className="space-y-3 border-t border-slate-800 p-3 text-sm">
-      <p className="text-xs text-slate-400">Preço unitário: <b className="text-slate-100">{eurUnit(it.price)}</b> / {it.unit || '—'}</p>
-      <table className="w-full text-xs"><tbody>{cells.map(([a, b, c]) => <tr key={a} className="border-t border-slate-800 first:border-0"><th scope="row" className="py-1.5 text-left font-normal text-slate-400">{a}</th><td className="py-1.5 text-right">{b}</td><td className="py-1.5 pl-3 text-right font-semibold">{c}</td></tr>)}</tbody></table>
+      {prices && <p className="text-xs text-slate-400">Preço unitário: <b className="text-slate-100">{eurUnit(it.price)}</b> / {it.unit || '—'}</p>}
+      <table className="w-full text-xs"><tbody>{cells.map(([a, b, c]) => <tr key={a} className="border-t border-slate-800 first:border-0"><th scope="row" className="py-1.5 text-left font-normal text-slate-400">{a}</th><td className="py-1.5 text-right">{b}</td>{prices && <td className="py-1.5 pl-3 text-right font-semibold">{c}</td>}</tr>)}</tbody></table>
       {r.kind ? (
         <div>
           <p className="text-xs text-slate-400">Marcações que entram neste artigo</p>

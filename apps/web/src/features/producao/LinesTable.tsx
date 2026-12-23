@@ -81,12 +81,12 @@ export default function LinesTable({ lines, actions, catalog, photos, meta, deta
   );
 }
 
-const newer = (l: ProdLine, c?: Map<string, CatalogItem>) => {
+export const newer = (l: ProdLine, c?: Map<string, CatalogItem>) => {
   const x = c?.get(l.elementId);
   return x && x.version > l.catalogVersion ? x : undefined;
 };
 
-function EditLine({ l, a, newer: c }: { l: ProdLine; a: LineActions; newer?: CatalogItem }) {
+export function EditLine({ l, a, newer: c }: { l: ProdLine; a: LineActions; newer?: CatalogItem }) {
   const [bad, setBad] = useState(false);
   const bar = (label: string, k: keyof Bars, b: Bars) => (
     <Field label={label} inputMode={k === 'n' ? 'numeric' : 'decimal'} value={String(b[k]).replace('.', ',')} onSave={(t) => {

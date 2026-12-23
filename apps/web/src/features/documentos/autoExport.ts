@@ -11,11 +11,16 @@ export interface AutoInfo {
   range: Range;
   by: string;
   at: Date;
+  /** false = só quantidades, para quem não vê preços */
+  prices?: boolean;
 }
 const f = (formula: string, v: number, s: number = S.num2): Cell => ({ t: 'f', f: formula, v, s });
 const HEAD = ['Artigo', 'Designação', 'Un.', 'Quant. prevista', 'Preço unitário (€)', 'Quant. anterior', 'Quant. do período', 'Quant. acumulada', 'Valor anterior (€)', 'Valor do período (€)', 'Valor acumulado (€)', '% executado', 'Quant. por executar'];
 
+const HEAD_QTY = ['Artigo', 'Designação', 'Un.', 'Quant. prevista', 'Quant. anterior', 'Quant. do período', 'Quant. acumulada', '% executado', 'Quant. por executar'];
+
 export function buildAutoXlsx(d: LpuData, a: Auto, info: AutoInfo): Uint8Array {
+  const prices = info.prices !== false;
   const byId = new Map(a.rows.map((r) => [r.item.id, r]));
   const rows: (Cell | null)[][] = [
     [str('Auto de medições', S.title)],
@@ -24,7 +29,7 @@ export function buildAutoXlsx(d: LpuData, a: Auto, info: AutoInfo): Uint8Array {
     [str('Lista de preços', S.bold), str(`${d.file.name} (carregada em ${fmtDay(d.importedAt)})`)],
     [str('Estado', S.bold), str(`${a.approved} de ${a.counted} medições aprovadas${a.unlinked.length ? `; ${a.unlinked.length} marcação(ões) por associar a um artigo, que não estão neste auto (ver a folha “Por associar”)` : ''}`)],
     [],
-    HEAD.map((h) => str(h, S.header)),
+    (prices ? HEAD : HEAD_QTY).map((h) => str(h, S.header)),
   ];
   const first = rows.length + 1;
   for (const it of d.items) {
@@ -35,6 +40,20 @@ export function buildAutoXlsx(d: LpuData, a: Auto, info: AutoInfo): Uint8Array {
     }
     const n = rows.length + 1;
     const v = r.value;
+    if (!prices) {
+      rows.push([
+        str(it.code, S.wrap),
+        str(it.text, S.wrap),
+        str(it.unit),
+        num(it.qty),
+        num(r.qty.before),
+        num(r.qty.period),
+        f(`E${n}+F${n}`, r.qty.total),
+        it.qty ? f(`100*G${n}/D${n}`, (100 * r.qty.total) / it.qty) : null,
+        it.qty ? f(`D${n}-G${n}`, it.qty - r.qty.total) : null,
+      ]);
+      continue;
+    }
     rows.push([
       str(it.code, S.wrap),
       str(it.text, S.wrap),
@@ -53,8 +72,8 @@ export function buildAutoXlsx(d: LpuData, a: Auto, info: AutoInfo): Uint8Array {
   }
   const last = rows.length;
   const sum = (c: string, v: number): Cell => f(`SUM(${c}${first}:${c}${last})`, v, S.totalNum);
-  rows.push([str('Total', S.bold), null, null, null, null, null, null, null, sum('I', a.value.before), sum('J', a.value.period), sum('K', a.value.total)]);
-  if (a.noPrice) rows.push([null, str(`${a.noPrice} artigo(s) com quantidade executada e sem preço: não entram no total.`)]);
+  if (prices) rows.push([str('Total', S.bold), null, null, null, null, null, null, null, sum('I', a.value.before), sum('J', a.value.period), sum('K', a.value.total)]);
+  if (prices && a.noPrice) rows.push([null, str(`${a.noPrice} artigo(s) com quantidade executada e sem preço: não entram no total.`)]);
   if (a.shared.size) rows.push([null, str(`${a.shared.size} marcação(ões) contam em mais do que um artigo, por decisão de quem associou.`)]);
 
   const inPeriod = (date: string) => (date < info.range.from ? 'Anterior' : 'Do período');
@@ -66,7 +85,7 @@ export function buildAutoXlsx(d: LpuData, a: Auto, info: AutoInfo): Uint8Array {
     ...r.entries.map((e) => ({ date: e.date, cells: [str(fmtDay(e.date)), str(inPeriod(e.date)), str(r.item.code), str('—'), str('Quantidade escrita à mão'), str(''), str(''), num(e.qty), str(r.item.unit), str(e.by), str(e.notes, S.wrap)] })),
   ]);
   const sheets: Sheet[] = [
-    { name: 'Auto de medições', rows, widths: [10, 60, 7, 12, 12, 12, 12, 12, 13, 13, 13, 11, 13], freezeRow: 7, fitWidth: true },
+    { name: 'Auto de medições', rows, widths: prices ? [10, 60, 7, 12, 12, 12, 12, 12, 13, 13, 13, 11, 13] : [10, 60, 7, 12, 12, 12, 12, 11, 13], freezeRow: 7, fitWidth: true },
     {
       name: 'Medições',
       rows: [['Data', 'Período', 'Artigo', 'Folha', 'Marcação', 'Localização', 'Medição', 'Quantidade no artigo', 'Un.', 'Estado / autor', 'Observações'].map((h) => str(h, S.header)), ...detail.sort((x, y) => x.date.localeCompare(y.date)).map((x) => x.cells)],

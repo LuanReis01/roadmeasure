@@ -18,6 +18,8 @@ export interface ServerProjDoc {
   createdBy: string;
   updatedAt: string;
   updatedBy: string;
+  /** false = cópia sem preços (migração 0023) */
+  prices?: false;
 }
 
 export interface ProjDoc {
@@ -40,6 +42,8 @@ export interface ProjDoc {
   sent: string[];
   conflict: ServerProjDoc | null;
   syncError: string | null;
+  /** false = cópia sem preços: só para consultar */
+  prices?: false;
 }
 
 /** Ficheiro original, tal como foi escolhido. */
@@ -75,8 +79,11 @@ export interface ServerFile {
 }
 
 export interface DocumentsApi {
-  /** `have`: revisão que já se tem de cada documento ("projeto|chave" → revisão). */
-  pull(have: Record<string, number>): Promise<{ projects: string[]; docs: ServerProjDoc[] }>;
+  /**
+   * `have`: revisão que já se tem de cada documento ("projeto|chave" → revisão; negativa numa cópia sem
+   * preços). `projects`: onde vê os preços; `readers`: onde só vê quantidades (ausente sem a migração 0023).
+   */
+  pull(have: Record<string, number>): Promise<{ projects: string[]; readers?: string[]; docs: ServerProjDoc[] }>;
   save(d: { projectId: string; key: string; kind: DocumentKind; data: LpuData; deletedAt: string | null }, base: number | null, op: string): Promise<{ status: 'aplicada' | 'conflito'; doc: ServerProjDoc }>;
   filePut(project: string, f: ServerFile): Promise<unknown>;
   fileGet(project: string, hash: string): Promise<ServerFile | null>;

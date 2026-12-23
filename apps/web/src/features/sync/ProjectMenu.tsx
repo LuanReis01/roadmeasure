@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { LocalProject, SurveyState } from '../measure/db';
+import { LOCAL_PROJECT_ID, type LocalProject, type SurveyState } from '../measure/db';
 import { canManageDeletion, readOnlyReason, ROLE_LABEL, SURVEY_STATE_LABEL, SURVEY_TYPES, surveySummary } from '../measure/projects';
+import { CARGO_LABEL, NO_CREATE, canShare, myCargo, type CompanyPerson } from '../empresa/cargo';
+import CompanyPanel from '../empresa/CompanyPanel';
 import type { Member, Role } from './remote';
 import { TOUCH, TOUCH_CLOSE } from '../../components/touch';
 import { useSyncStore } from './syncStore';
@@ -15,6 +17,8 @@ export const HEADER_MENU =
 
 function roleText(p: LocalProject) {
   if (p.revoked) return 'Sem acesso';
+  const cargo = myCargo();
+  if (cargo && p.remoteId && p.role !== 'leitor') return p.id === LOCAL_PROJECT_ID && p.role === 'dono' ? 'Só seu' : `${CARGO_LABEL[cargo]}${p.own ? ' · criado por si' : ''}`;
   if (p.role) return ROLE_LABEL[p.role];
   return p.remoteId ? '' : 'Só neste dispositivo';
 }
@@ -25,6 +29,7 @@ export default function ProjectMenu() {
   const [open, setOpen] = useState(false);
   const [sharing, setSharing] = useState<string | null>(null);
   const [survey, setSurvey] = useState<string | null>(null);
+  const [company, setCompany] = useState(false);
   const active = projects.find((p) => p.id === activeProject);
   const ro = readOnlyReason(active);
 
@@ -45,12 +50,14 @@ export default function ProjectMenu() {
       </button>
       {open && (
         <div className={HEADER_MENU}>
-          {sharing ? (
+          {company ? (
+            <CompanyPanel onBack={() => setCompany(false)} />
+          ) : sharing ? (
             <MembersPanel projectId={sharing} onBack={() => setSharing(null)} />
           ) : survey ? (
             <SurveyPanel projectId={survey} onBack={() => setSurvey(null)} />
           ) : (
-            <ProjectList onShare={setSharing} onSurvey={setSurvey} onClose={() => setOpen(false)} />
+            <ProjectList onShare={setSharing} onSurvey={setSurvey} onCompany={() => setCompany(true)} onClose={() => setOpen(false)} />
           )}
         </div>
       )}
@@ -58,8 +65,8 @@ export default function ProjectMenu() {
   );
 }
 
-function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => void; onSurvey: (id: string) => void; onClose: () => void }) {
-  const { projects, activeProject, setActive, newProject, removeProject, restoreProject, renameProject, user, configured } = useSyncStore();
+function ProjectList({ onShare, onSurvey, onCompany, onClose }: { onShare: (id: string) => void; onSurvey: (id: string) => void; onCompany: () => void; onClose: () => void }) {
+  const { projects, activeProject, setActive, newProject, removeProject, restoreProject, renameProject, user, configured, cargo } = useSyncStore();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -123,42 +130,44 @@ function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => 
         </button>
       </div>
       {lock && <p role="status" className="rounded border border-amber-600/60 bg-amber-950/30 px-2 py-1.5 text-xs text-amber-100">{lock}</p>}
-      <ul className="max-h-64 space-y-1 overflow-y-auto">
+      <ul className="max-h-80 space-y-1 overflow-y-auto">
         {live.map((p) => (
-          <li key={p.id} className={`flex items-center gap-1.5 rounded p-1.5 ${p.id === activeProject ? 'bg-slate-800 ring-1 ring-sky-600' : 'hover:bg-slate-800'}`}>
-            <button className="min-w-0 flex-1 text-left disabled:opacity-50" disabled={!!lock && p.id !== activeProject} onClick={() => void setActive(p.id)}>
+          <li key={p.id} className={`flex flex-wrap items-center gap-1.5 rounded p-1.5 ${p.id === activeProject ? 'bg-slate-800 ring-1 ring-sky-600' : 'hover:bg-slate-800'}`}>
+            <button className="min-w-0 grow basis-40 text-left disabled:opacity-50" disabled={!!lock && p.id !== activeProject} onClick={() => void setActive(p.id)}>
               <span className="block truncate text-sm">{p.name}</span>
               <span className={`text-[11px] ${p.revoked ? 'text-red-300' : 'text-slate-400'}`}>{roleText(p)}</span>
               {surveySummary(p) && <span className="block truncate text-[11px] text-slate-500">{surveySummary(p)}</span>}
             </button>
-            <button className={`${btn} border border-slate-600 hover:bg-slate-700`} title="Dados do levantamento (tipo, estrada, datas, equipa, estado)" onClick={() => onSurvey(p.id)}>
-              Dados
-            </button>
-            {configured && user && (p.role === 'dono' || (!p.remoteId && !p.revoked)) && (
-              <button className={`${btn} border border-slate-600 hover:bg-slate-700`} onClick={() => onShare(p.id)}>
-                Partilhar
+            <div className="flex flex-wrap gap-1.5">
+              <button className={`${btn} border border-slate-600 hover:bg-slate-700`} title="Dados do levantamento (tipo, estrada, datas, equipa, estado)" onClick={() => onSurvey(p.id)}>
+                Dados
               </button>
-            )}
-            {canManageDeletion(p) && (
-              <button
-                disabled={busy}
-                className={`${btn} border border-slate-600 hover:bg-slate-700 disabled:opacity-50`}
-                title="Mudar o nome do projeto"
-                onClick={() => askRename(p)}
-              >
-                Nome
-              </button>
-            )}
-            {canManageDeletion(p) && (
-              <button
-                disabled={busy}
-                className={`${btn} border border-red-900 text-red-300 hover:bg-red-950 disabled:opacity-50`}
-                title="Eliminar o projeto (os dados ficam guardados e pode ser reposto)"
-                onClick={() => askDelete(p)}
-              >
-                Eliminar
-              </button>
-            )}
+              {configured && user && canShare(p) && (
+                <button className={`${btn} border border-slate-600 hover:bg-slate-700`} onClick={() => onShare(p.id)}>
+                  Partilhar
+                </button>
+              )}
+              {canManageDeletion(p) && (
+                <button
+                  disabled={busy}
+                  className={`${btn} border border-slate-600 hover:bg-slate-700 disabled:opacity-50`}
+                  title="Mudar o nome do projeto"
+                  onClick={() => askRename(p)}
+                >
+                  Nome
+                </button>
+              )}
+              {canManageDeletion(p) && (
+                <button
+                  disabled={busy}
+                  className={`${btn} border border-red-900 text-red-300 hover:bg-red-950 disabled:opacity-50`}
+                  title="Eliminar o projeto (os dados ficam guardados e pode ser reposto)"
+                  onClick={() => askDelete(p)}
+                >
+                  Eliminar
+                </button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -178,14 +187,19 @@ function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => 
                     Repor
                   </button>
                 ) : (
-                  <span className="text-[11px] text-slate-500">só o dono repõe</span>
+                  <span className="text-[11px] text-slate-500">{cargo ? 'só um administrador repõe' : 'só o dono repõe'}</span>
                 )}
               </li>
             ))}
           </ul>
         </details>
       )}
-      <form onSubmit={create} className="space-y-1.5 border-t border-slate-700 pt-2">
+      {cargo === 'administrador' && user && (
+        <button className="w-full rounded border border-sky-700 px-2 py-2 text-left text-sm text-sky-200 hover:bg-slate-800 pointer-coarse:min-h-11" onClick={onCompany}>
+          Pessoas e cargos ›
+        </button>
+      )}
+      {cargo === 'utilizador' ? <p className="border-t border-slate-700 pt-2 text-xs text-slate-400">{NO_CREATE}</p> : <form onSubmit={create} className="space-y-1.5 border-t border-slate-700 pt-2">
         <label className="text-xs text-slate-400" htmlFor="novo-projeto">
           Novo projeto
         </label>
@@ -193,10 +207,10 @@ function ProjectList({ onShare, onSurvey, onClose }: { onShare: (id: string) => 
           <input id="novo-projeto" className={input} placeholder="Nome (ex.: EN1 — marcas 2027)" value={name} onChange={(e) => setName(e.target.value)} />
           <button disabled={!!lock} className={`${btn} bg-sky-600 font-semibold text-white hover:bg-sky-500 disabled:opacity-50`}>Criar</button>
         </div>
-        {error && <p className="text-xs text-red-300">{error}</p>}
-      </form>
+      </form>}
+      {error && <p className="text-xs text-red-300">{error}</p>}
       <p className="text-[11px] leading-snug text-slate-500">
-        As medições e os percursos novos entram no projeto ativo. {configured ? 'Um projeto criado aqui é enviado para a base central na próxima sincronização, consigo como dono.' : ''}
+        As medições e os percursos novos entram no projeto ativo. {configured && cargo !== 'utilizador' ? 'Um projeto criado aqui é enviado para a base central na próxima sincronização, consigo como dono.' : ''}
       </p>
     </div>
   );
@@ -206,6 +220,14 @@ function MembersPanel({ projectId, onBack }: { projectId: string; onBack: () => 
   const s = useSyncStore();
   const project = s.projects.find((p) => p.id === projectId);
   const [members, setMembers] = useState<Member[] | null>(null);
+  // com cargos escolhe-se a pessoa da lista de contas; sem eles, escreve-se o e-mail
+  const [people, setPeople] = useState<CompanyPerson[] | null>(null);
+  const loadPeople = s.people;
+  useEffect(() => {
+    if (s.cargo) void loadPeople().then(setPeople, () => setPeople(null));
+  }, [s.cargo, loadPeople]);
+  // os administradores já têm acesso a todos os projetos
+  const free = people?.filter((p) => p.cargo !== 'administrador' && !members?.some((m) => m.userId === p.userId));
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Exclude<Role, 'dono'>>('editor');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -251,10 +273,10 @@ function MembersPanel({ projectId, onBack }: { projectId: string; onBack: () => 
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{m.name}</div>
-                  <div className="truncate text-slate-400">{m.email}</div>
+                  <div className="truncate text-slate-400">{m.cargo && `${CARGO_LABEL[m.cargo]} · `}{m.email}</div>
                 </div>
                 {m.role === 'dono' ? (
-                  <span className="text-slate-300">Dono</span>
+                  <span className="text-slate-300">{m.cargo ? 'Criou o projeto' : 'Dono'}</span>
                 ) : (
                   <>
                     <select
@@ -264,7 +286,7 @@ function MembersPanel({ projectId, onBack }: { projectId: string; onBack: () => 
                       onChange={(e) => void run(() => s.setMemberRole(projectId, m.userId, e.target.value as Exclude<Role, 'dono'>), `Papel de ${m.name} alterado.`)}
                       className="rounded border border-slate-600 bg-slate-900 px-1 py-0.5"
                     >
-                      <option value="editor">Editor</option>
+                      <option value="editor">{m.cargo ? 'Mede e altera' : 'Editor'}</option>
                       <option value="leitor">Só leitura</option>
                     </select>
                     <button
@@ -295,12 +317,19 @@ function MembersPanel({ projectId, onBack }: { projectId: string; onBack: () => 
         }}
       >
         <label className="text-xs text-slate-400" htmlFor="membro-email">
-          Adicionar colega (conta já criada pelo administrador)
+          Adicionar colega{free ? '' : ' (conta já criada pelo administrador)'}
         </label>
-        <input id="membro-email" type="email" required placeholder="email@exemplo.pt" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
+        {free ? (
+          <select id="membro-email" required className={`${input} pointer-coarse:min-h-11`} value={email} onChange={(e) => setEmail(e.target.value)}>
+            <option value="">{free.length ? 'Escolher a pessoa' : 'Já estão todos neste projeto'}</option>
+            {free.map((p) => <option key={p.userId} value={p.email}>{p.name} — {CARGO_LABEL[p.cargo]}</option>)}
+          </select>
+        ) : (
+          <input id="membro-email" type="email" required placeholder="email@exemplo.pt" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
+        )}
         <div className="flex gap-1.5">
           <select aria-label="Papel" value={role} onChange={(e) => setRole(e.target.value as Exclude<Role, 'dono'>)} className="flex-1 rounded border border-slate-600 bg-slate-800 px-2 py-1 text-xs">
-            <option value="editor">Editor — mede e altera</option>
+            <option value="editor">{s.cargo ? 'Mede e altera' : 'Editor — mede e altera'}</option>
             <option value="leitor">Só leitura — consulta</option>
           </select>
           <button disabled={busy} className={`${btn} bg-sky-600 font-semibold text-white hover:bg-sky-500 disabled:opacity-50`}>
@@ -309,7 +338,7 @@ function MembersPanel({ projectId, onBack }: { projectId: string; onBack: () => 
         </div>
       </form>
       {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
-      <p className="text-[11px] leading-snug text-slate-500">Só o dono gere os membros. Remover um membro não apaga nada do que ele criou; cada alteração fica no histórico do projeto.</p>
+      <p className="text-[11px] leading-snug text-slate-500">{s.cargo ? 'Os administradores têm acesso a todos os projetos, sem ser preciso juntá-los. O que cada pessoa pode fazer depende do cargo.' : 'Só o dono gere os membros.'} Remover um membro não apaga nada do que ele criou; cada alteração fica no histórico do projeto.</p>
     </div>
   );
 }
@@ -333,7 +362,7 @@ function SurveyPanel({ projectId, onBack }: { projectId: string; onBack: () => v
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   if (!p) return null;
-  const ro = readOnlyReason(p) ?? (p.remoteId && p.role !== 'dono' ? 'Só o dono pode alterar os dados deste levantamento.' : null);
+  const ro = readOnlyReason(p) ?? (p.remoteId && p.role !== 'dono' ? 'Só o dono do projeto ou um administrador pode alterar os dados deste levantamento.' : null);
   const upd = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   async function save(e: FormEvent) {

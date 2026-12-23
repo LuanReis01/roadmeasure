@@ -300,8 +300,14 @@ export function docLines(doc: ProdDoc, all: ProdDoc[]): { own: ProdLine[]; linke
   return { own: doc.data.lines, linked, every: uniqueLines([...doc.data.lines, ...linked.flatMap((x) => x.lines)]) };
 }
 
-/** É o dono da empreitada (pode dar a si próprio todas as funções; a base central confirma). */
-export const isOwnerIn = (set: ProdSettings | undefined) => !!set && set.people.some((p) => p.userId === set.me && p.role === 'dono');
+/**
+ * É o dono da empreitada (pode dar a si próprio todas as funções; a base central confirma). Com cargos, os
+ * administradores e coordenadores já as têm: só interessa a quem mede no seu "Projeto local".
+ */
+export function isOwnerIn(set: ProdSettings | undefined): boolean {
+  const me = set?.people.find((p) => p.userId === set.me);
+  return !!me && me.role === 'dono' && (!me.cargo || (me.cargo === 'utilizador' && !!set!.manage));
+}
 
 /** Passos que a pessoa pode decidir agora: com a função do passo ou, sendo o dono, assumindo as funções. */
 export function canDecide(doc: ProdDoc, set: ProdSettings | undefined): boolean {

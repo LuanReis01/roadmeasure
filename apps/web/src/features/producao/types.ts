@@ -1,4 +1,5 @@
 /** Formas guardadas no aparelho e trocadas com a base central (migração 0015). */
+import type { Cargo } from '../empresa/cargo';
 import type { CatalogItem, DocData, DocEvent, DocKind, DocStatus, ProdFunc, Step } from './model';
 
 /** Registo como a base central o devolve (rm.prod_json). */
@@ -72,6 +73,8 @@ export interface Person {
   userId: string;
   name: string;
   role: 'dono' | 'editor' | 'leitor';
+  /** migração 0023 (null = cargos por usar) */
+  cargo?: Cargo | null;
   funcs: ProdFunc[];
 }
 export interface ServerSettings {
@@ -81,6 +84,8 @@ export interface ServerSettings {
   centroCusto: string;
   me: string;
   mine: ProdFunc[];
+  /** gere as pessoas e as definições (migração 0023) */
+  manage?: boolean;
   people: Person[];
 }
 export type ProdSettings = ServerSettings & { projectId: string };
