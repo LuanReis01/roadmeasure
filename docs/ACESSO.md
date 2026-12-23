@@ -20,7 +20,7 @@ Cada pessoa abre o endereço **uma vez** e instala a aplicação. A partir daí 
 - **Para imprimir:** [`docs/acesso/qr-roadmeasure.svg`](acesso/qr-roadmeasure.svg). Abre-se no navegador e imprime-se. Mantém-se nítido em qualquer tamanho. Recomenda-se um tamanho mínimo de 3 × 3 cm.
 - **Outro endereço:** gerar o QR com `node scripts/qr.mjs https://novo-endereco/ docs/acesso/qr-roadmeasure.svg`.
 
-O QR e o link são gerados no aparelho, sem serviços externos. Para **sincronizar**, cada pessoa continua a precisar de uma conta criada pelo administrador. Sem conta, os dados ficam só no aparelho.
+O QR e o link são gerados no aparelho, sem serviços externos. Para **sincronizar**, cada pessoa continua a precisar de uma conta criada pelo administrador (**Pessoas e cargos → Adicionar pessoa**). Sem conta, os dados ficam só no aparelho.
 
 ## 3. Endereço próprio (sem "github")
 

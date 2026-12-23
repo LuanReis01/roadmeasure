@@ -1499,3 +1499,16 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Sem alteração.** Coordenadores e utilizadores continuam a receber tudo dos seus projetos. Limite de 60 fotografias por sincronização.
 - **Verificação.** `ficheiros-administrador.test.ts` (5, com as migrações reais). No navegador, a 375×812 e 768×1024, com base de ensaio: nenhuma fotografia antes de abrir, só as da obra aberta depois, e as novas a aparecer com o separador aberto. Dados de ensaio apagados.
 - **Por provar.** Com contas e fotografias verdadeiras (V66).
+
+### 5.71 Adicionar pessoas na aplicação e mudar a palavra-passe (2026-12-23, v0.52.0, função "criar-conta")
+
+- **Pedido.** O utilizador aceitou a proposta: um botão para criar contas de pessoas novas dentro da aplicação, só para o administrador.
+- **Ecrã.** Menu de projetos → **Pessoas e cargos** → **Adicionar pessoa**: nome, e-mail, cargo e, se se quiser, o projeto a que fica logo ligada. No fim aparece uma palavra-passe provisória, uma única vez, com **Enviar** e **Copiar**.
+- **Servidor.** Criar contas exige uma chave secreta, que não pode estar na aplicação. Corre numa função do próprio Supabase (`supabase/functions/criar-conta/index.ts`), que já lá tem essa chave: não se copia nem se escreve em lado nenhum. Um só ficheiro, sem dependências. Plano gratuito: 500 000 chamadas por mês.
+- **Segurança.** O cargo é perguntado à base com a sessão de quem pede; só o administrador passa. O registo público continua desligado. A palavra-passe provisória não fica guardada nem registada. A criação fica em `company_role_log`, com quem a fez.
+- **Conta que já existe.** Se já foi usada, nunca é alterada. Se nunca foi usada (por exemplo, a resposta perdeu-se por falta de rede), repetir com o mesmo e-mail dá outra palavra-passe provisória, sem duplicar a conta.
+- **Palavra-passe.** Quem entra com a provisória vê logo o pedido para escolher a sua. Qualquer pessoa a pode mudar no painel da base central, confirmando a atual.
+- **Sem a função instalada** o botão explica o que falta; o resto funciona como antes.
+- **Limitação.** Quem se esquecer da palavra-passe continua a precisar do painel do Supabase. O administrador não pode mudar a de uma conta em uso, para ninguém poder validar registos em nome de outra pessoa.
+- **Verificação.** `criar-conta.test.ts` (13): função verdadeira e aplicação, contra as migrações reais; só a parte de contas do Supabase é imitada. No navegador, a 375×812 e 768×1024, com base de ensaio: função por instalar, criar, entrar com a provisória, escolher a definitiva. Dados de ensaio apagados.
+- **Por provar.** A função instalada no Supabase verdadeiro (§0.23 do guia) e a V67.

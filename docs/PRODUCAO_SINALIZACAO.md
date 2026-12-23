@@ -304,7 +304,7 @@ Migração [`0023_cargos.sql`](../db/migrations/0023_cargos.sql): `company_roles
 
 ## 12. Limitações
 
-- As contas novas continuam a criar-se no Supabase; na aplicação só se define o cargo.
+- As contas novas criam-se em **Pessoas e cargos → Adicionar pessoa** (v0.52.0; precisa da função `criar-conta`, guia §0.23). Quem se esquecer da palavra-passe continua a precisar do painel do Supabase.
 - Quem deixa de ver preços só fica sem eles no aparelho quando este sincronizar.
 
 - A leitura da LPU foi afinada só com listas fictícias. Um formato muito diferente pode obrigar a escolher as colunas à mão. PDF digitalizado e Excel antigo (.xls) não se leem.
