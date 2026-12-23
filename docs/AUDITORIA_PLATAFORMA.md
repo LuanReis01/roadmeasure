@@ -1488,3 +1488,14 @@ Passam a 100 %: E1, E2, R, E4, E5, E8, E10, E12, E13 e E14. Continuam por fazer:
 - **Sem alteração.** Cálculo, fatores, GPS, PK, mapa e menu Medir. A base do aparelho mantém a versão 8.
 - **Verificação.** `db/test/cargos.test.ts` (16), `cargos.test.ts` (8, sincronização com as migrações reais) e `memoria-calculo.test.ts` (6). Versão compilada no navegador a 375×812 e 768×1024, ligada a uma base de ensaio local com as migrações reais e quatro contas fictícias: utilizador (sem euros, corrigir uma medição), administrador (cargos, recusa do último administrador, juntar pessoas) e coordenador (criar projeto, submeter e validar). Dados de ensaio apagados.
 - **Por provar.** A 0022 e a 0023 na base real; contas reais em aparelhos diferentes; V66.
+
+### 5.70 Ficheiros no telemóvel do administrador e fotografias que não apareciam (2026-12-23, v0.51.1, sem migração)
+
+- **Contexto.** 0022 e 0023 aplicadas pelo utilizador em 2026-12-23. Confirmado sem sessão: as funções novas existem na base e recusam quem não entrou.
+- **Medição.** Base em memória com 30 projetos e 6000 medições fictícias: a primeira sincronização completa do administrador demora cerca de 2,2 s no servidor (1,1 s antes dos cargos, com o dono) e cresce em proporção. Não foi preciso mexer na base.
+- **Problema 1.** O aparelho do administrador passava a descarregar as fotografias e os percursos GPS de todas as obras, sem dar prioridade à que está aberta.
+- **Correção 1** (`sync/fileOrder.ts`). O projeto aberto vem sempre primeiro, para todos os cargos. No administrador, os ficheiros de uma obra que não criou só chegam depois de a abrir nesse aparelho; ao abri-la, sincroniza logo. Medições, folhas e documentos chegam sempre. O painel da base central diz quantos projetos estão nesta situação.
+- **Problema 2.** As fotografias recebidas de colegas ficavam guardadas, mas o mapa e o separador Fotos só as mostravam depois de trocar de projeto ou reabrir a aplicação. **Correção:** a lista é lida de novo quando chegam.
+- **Sem alteração.** Coordenadores e utilizadores continuam a receber tudo dos seus projetos. Limite de 60 fotografias por sincronização.
+- **Verificação.** `ficheiros-administrador.test.ts` (5, com as migrações reais). No navegador, a 375×812 e 768×1024, com base de ensaio: nenhuma fotografia antes de abrir, só as da obra aberta depois, e as novas a aparecer com o separador aberto. Dados de ensaio apagados.
+- **Por provar.** Com contas e fotografias verdadeiras (V66).

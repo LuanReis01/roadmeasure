@@ -315,6 +315,6 @@ Migração [`0023_cargos.sql`](../db/migrations/0023_cargos.sql): `company_roles
 - As horas de cada trabalhador são calculadas (entrada, saída e pausa); não se escrevem à mão.
 - Faltam os códigos RST das linhas tracejadas, que não foram inventados, e confirmar os quatro pictogramas indicados no §7.
 - As validações exigem rede.
-- Os avisos (sino e push) não incluem ainda a produção: quem valida vê "à espera da sua validação" ao abrir o ecrã.
-- Uma fotografia de um colega só entra no PDF depois de chegar a este aparelho; caso contrário, o PDF diz que não está disponível.
+- Os avisos dizem a quem valida que há um registo à espera (desde a v0.44.0). A notificação com a aplicação fechada depende da configuração em [NOTIFICACOES](NOTIFICACOES.md).
+- Uma fotografia de um colega só entra no PDF depois de chegar a este aparelho; caso contrário, o PDF diz que não está disponível. No aparelho do administrador, as de uma obra que não criou chegam depois de a abrir.
 - Se uma folha aprovada for revista, o total visível do diário passa a seguir a folha nova. A cópia aprovada do diário mantém os valores antigos.

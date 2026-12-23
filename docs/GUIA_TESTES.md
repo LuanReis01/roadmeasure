@@ -198,14 +198,14 @@ Só depois da 0012 e da 0015. Não é destrutiva e pode ser aplicada mais de uma
 2. Verificar: `select count(*) from pg_trigger where tgname = 'registo_notificar';` → **1**.
 3. Sem a 0021 tudo funciona como antes; só não há aviso de registo à espera.
 
-### 0.21 Aplicar a migração 0022 no Supabase (documentos do projeto: LPU e auto de medições) — **por aplicar**
+### 0.21 Aplicar a migração 0022 no Supabase (documentos do projeto: LPU e auto de medições) — **aplicada em 2026-12-23**
 Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0022_documentos.sql`](../db/migrations/0022_documentos.sql) → **Run**. → "Success".
 2. Verificar: `select count(*) from pg_tables where schemaname = 'rm' and tablename in ('project_docs', 'project_doc_revisions', 'project_files');` → **3**.
 3. Sem a 0022 a lista de preços e o auto funcionam, mas ficam só no aparelho onde foram criados.
 
-### 0.22 Aplicar a migração 0023 no Supabase (cargos) — **por aplicar**
+### 0.22 Aplicar a migração 0023 no Supabase (cargos) — **aplicada em 2026-12-23**
 Só depois da 0022. Não é destrutiva e pode ser aplicada mais de uma vez.
 
 1. **SQL Editor** → novo separador → colar [`db/migrations/0023_cargos.sql`](../db/migrations/0023_cargos.sql) → **Run**. → "Success".

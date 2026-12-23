@@ -405,3 +405,5 @@ v0.49.0: menu Medir simplificado. Ficam "Eixo + guias em percurso" e as formas d
 v0.50.0: Documentos do projeto, com a lista de preços unitários (LPU, Excel ou PDF) e o auto de medições preenchido pelas medições. Precisa da migração 0022 para chegar aos outros aparelhos; sem ela fica só no aparelho. Feito; faltam a 0022 no Supabase, a V65 no telemóvel e uma LPU verdadeira para afinar a leitura.
 
 v0.51.0: cargos da empresa (administrador, coordenador, utilizador), lista e auto para todos os membros do projeto (preços só para administradores e coordenadores) e memória de cálculo do projeto. Precisa da migração 0023, depois da 0022, e de definir o administrador. Feito; faltam as duas migrações no Supabase e a V66.
+
+v0.51.1: o telemóvel do administrador só descarrega fotografias e percursos GPS das obras que abrir, com a obra aberta sempre primeiro; as fotografias de colegas aparecem assim que chegam. Sem migração. 0022 e 0023 aplicadas no Supabase (2026-12-23). Feito; falta a V66 com contas reais.
