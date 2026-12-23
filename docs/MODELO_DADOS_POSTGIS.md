@@ -273,4 +273,12 @@ A migração 0016 só cria versões novas de 24 elementos do catálogo, com os c
 
 A migração 0017 só cria versões novas de 31 elementos, com os fatores da folha de medições da empresa.
 
+## Documentos do projeto e cargos (migrações 0022 e 0023)
+
+- `project_docs` (lista de preços e auto), `project_doc_revisions` (só acrescentos) e `project_files` (ficheiro original).
+- `company_roles`: um cargo por conta (administrador, coordenador, utilizador). Sem administrador, os cargos não contam.
+- `company_role_log`: quem mudou que cargo e quando; só acrescentos.
+- `personal_projects`: o "Projeto local" de cada pessoa, que o administrador não vê.
+- `rm.role_of(projeto, pessoa)` junta o cargo e o papel no projeto; é o que as regras de acesso usam.
+
 Regras e permissões: [PRODUCAO_SINALIZACAO](PRODUCAO_SINALIZACAO.md).

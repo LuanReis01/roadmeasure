@@ -1,4 +1,4 @@
-# Pinturas: sinalização horizontal (v0.50.0)
+# Pinturas: sinalização horizontal (v0.51.0)
 
 Mede-se a sinalização em **Medir** e os resultados aparecem em **Pinturas**, à direita do mapa, com as entradas **Medições**, **Registo Diário**, **Documentos** e, quando o projeto tem lista de preços, **Auto de medições**. Folhas e validação, painel, catálogo e dados da empreitada estão em **Mais opções**.
 
@@ -112,6 +112,12 @@ Código em `apps/web/src/features/documentos/`. Só dentro de um projeto criado.
 
 O auto não se guarda: calcula-se sempre das folhas em vigor, aprovadas ou não (diz quantas estão aprovadas). Canceladas, rejeitadas e eliminadas não contam. Valor = quantidade acumulada × preço, ao cêntimo; o do período é a diferença entre acumulados.
 
+A lista e o auto são do projeto: todos os membros os veem. Os preços só chegam a quem os pode ver (§5); os outros veem quantidades.
+
+### Memória de cálculo (v0.51.0)
+
+**Pinturas → Memória de cálculo**: como se chega a cada quantidade, medição a medição, por artigo da lista (ou por marcação, em m², se não houver lista). As quantidades são as do auto. Tocar numa medição mostra o detalhe e permite corrigi-la, se a folha ainda não foi submetida. Exporta-se em Excel. Nunca tem preços.
+
 ## 3. Cálculo
 
 **Área efetiva = fator do catálogo × quantidade.** A aplicação não calcula fatores a partir da largura, do traço/espaço ou da geometria: usa o valor do catálogo.
@@ -182,7 +188,27 @@ Decisão do utilizador (2026-12-20): **quantidade × comprimento × largura**, c
 
 ## 5. Permissões (verificadas no servidor)
 
-Os papéis do projeto (dono, editor, leitor) continuam iguais. A cada pessoa o dono atribui **funções** por empreitada:
+### Cargos (v0.51.0, migração 0023)
+
+Cada conta tem um cargo na empresa. Só contam depois de se definir o primeiro administrador: `select rm.set_admin('e-mail');`.
+
+| | Administrador | Coordenador | Utilizador |
+|---|---|---|---|
+| Projetos que vê | Todos | Os que criou ou a que foi adicionado | Aqueles a que foi adicionado |
+| Criar projetos | Sim | Sim | Não |
+| Juntar e retirar pessoas | Sim | Nos seus projetos | Não |
+| Medir e corrigir medições | Sim | Sim | Sim |
+| Lista, auto e memória de cálculo | Com preços | Com preços | Só quantidades |
+| Alterar a lista e o auto | Sim | Sim | Não |
+| Validar registos | Sim | Sim | Só com uma função atribuída |
+| Mudar o nome ou eliminar o projeto | Sim | Só os que criou | Não |
+| Definir cargos | Sim | Não | Não |
+
+"Só leitura" num projeto vale para coordenadores e utilizadores. O "Projeto local" é só de cada pessoa. Se alguém tiver a função Fiscalização, esse passo é só dessa pessoa.
+
+### Funções por empreitada
+
+Sem cargos definidos, os papéis do projeto (dono, editor, leitor) mandam. A cada pessoa o dono (ou, com cargos, quem gere o projeto) pode atribuir **funções**:
 
 | Ação | Quem pode |
 |---|---|
@@ -192,10 +218,11 @@ Os papéis do projeto (dono, editor, leitor) continuam iguais. A cada pessoa o d
 | Validar, devolver, rejeitar | Só quem tem a função do passo pendente |
 | Corrigir um registo submetido (com motivo) | Administrativo, responsável de obra, direção de produção, ou quem decide o passo |
 | Cancelar depois de submetido, abrir revisão | Responsável de obra ou direção de produção |
-| Definições, passos e funções | Dono |
+| Definições, passos e funções | Dono; com cargos, administrador e coordenador |
 | Catálogo e imagens | Gestores do catálogo (permissão à parte) |
-| Ver a lista de preços e o auto | Dono, Administrativo, Responsável de obra, Direção de produção |
-| Carregar ou alterar a lista e o auto | Os mesmos, se não forem só leitores do projeto |
+| Ver a lista e o auto, sem preços | Membros da empreitada |
+| Ver os preços | Dono, Administrativo, Responsável de obra, Direção de produção; com cargos, só administrador e coordenador |
+| Carregar ou alterar a lista e o auto | Quem vê os preços, se não for só leitor do projeto |
 
 O primeiro gestor do catálogo é definido no SQL Editor: `select rm.set_catalog_manager('e-mail');`.
 
@@ -264,6 +291,8 @@ Migração [`0015_producao.sql`](../db/migrations/0015_producao.sql), não destr
 
 Migração [`0022_documentos.sql`](../db/migrations/0022_documentos.sql): `project_docs`, `project_doc_revisions` e `project_files`, com as mesmas regras.
 
+Migração [`0023_cargos.sql`](../db/migrations/0023_cargos.sql): `company_roles`, `company_role_log` e `personal_projects`, com as mesmas regras.
+
 ## 11. Testes
 
 - 16 testes com a base de dados real em memória (catálogo, cálculo, permissões, passos, revisões, duplicações).
@@ -274,6 +303,9 @@ Migração [`0022_documentos.sql`](../db/migrations/0022_documentos.sql): `proje
 - v0.34.0 vista em 375×812, 768×1024 e computador, com medidas de ensaio em localhost (já apagadas).
 
 ## 12. Limitações
+
+- As contas novas continuam a criar-se no Supabase; na aplicação só se define o cargo.
+- Quem deixa de ver preços só fica sem eles no aparelho quando este sincronizar.
 
 - A leitura da LPU foi afinada só com listas fictícias. Um formato muito diferente pode obrigar a escolher as colunas à mão. PDF digitalizado e Excel antigo (.xls) não se leem.
 

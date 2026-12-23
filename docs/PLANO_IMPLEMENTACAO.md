@@ -403,3 +403,5 @@ v0.48.0: em "Outras marcações" a área contornada mostra o desenho da marcaç�
 v0.49.0: menu Medir simplificado. Ficam "Eixo + guias em percurso" e as formas de medir; o tipo de linha e a espessura, ou a marcação, escolhem-se depois, num só ecrã. Sem migração. Feito; falta a V64 no telemóvel.
 
 v0.50.0: Documentos do projeto, com a lista de preços unitários (LPU, Excel ou PDF) e o auto de medições preenchido pelas medições. Precisa da migração 0022 para chegar aos outros aparelhos; sem ela fica só no aparelho. Feito; faltam a 0022 no Supabase, a V65 no telemóvel e uma LPU verdadeira para afinar a leitura.
+
+v0.51.0: cargos da empresa (administrador, coordenador, utilizador), lista e auto para todos os membros do projeto (preços só para administradores e coordenadores) e memória de cálculo do projeto. Precisa da migração 0023, depois da 0022, e de definir o administrador. Feito; faltam as duas migrações no Supabase e a V66.

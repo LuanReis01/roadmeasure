@@ -205,6 +205,14 @@ Só depois da 0015. Não é destrutiva e pode ser aplicada mais de uma vez.
 2. Verificar: `select count(*) from pg_tables where schemaname = 'rm' and tablename in ('project_docs', 'project_doc_revisions', 'project_files');` → **3**.
 3. Sem a 0022 a lista de preços e o auto funcionam, mas ficam só no aparelho onde foram criados.
 
+### 0.22 Aplicar a migração 0023 no Supabase (cargos) — **por aplicar**
+Só depois da 0022. Não é destrutiva e pode ser aplicada mais de uma vez.
+
+1. **SQL Editor** → novo separador → colar [`db/migrations/0023_cargos.sql`](../db/migrations/0023_cargos.sql) → **Run**. → "Success".
+2. Verificar: `select count(*) from pg_tables where schemaname = 'rm' and tablename in ('company_roles', 'company_role_log', 'personal_projects');` → **3**.
+3. Definir o administrador: `select rm.set_admin('e-mail da conta');` → "Administrador definido…". Até este passo nada muda.
+4. Na aplicação, com essa conta: sincronizar → menu de projetos → **Pessoas e cargos** → escolher o cargo de cada pessoa.
+
 ---
 
 ## Parte 1 — Entrar e primeiro envio (conta A)
@@ -392,6 +400,7 @@ Abreviaturas: o **canto do painel** é o estado no topo do painel do percurso ("
 | **V63** Desenho da marcação no mapa (v0.48.0) | 1) **Medir → Área → Yellow Box → Contornar no mapa**. 2) Marcar 3 ou 4 pontos numa zona aproximada. 3) **Concluir**. 4) Afastar e aproximar o mapa. 5) Repetir com **Raias oblíquas 0,50 m**. 6) Tocar em **Retirar da folha** | 2) A partir do 3.º ponto, a área aparece quadriculada a amarelo. 3) O desenho fica. 4) Ao longe vê-se só a cor; ao perto, o quadriculado. 5) Aparecem as raias brancas. 6) O desenho sai e fica a área simples |
 | **V64** Menu Medir simplificado (v0.49.0; telemóvel ou tablet) | 1) Tocar em **Medir**. 2) **Linha** → **Eixo + guias** → escolher as guias e o eixo → **Marcar no mapa** → 2 pontos → **Concluir**. 3) **Medir → 2 pontos → Eixo → Iniciar**. 4) **Medir → Área → Yellow Box → Contornar no mapa**. 5) **Medir → Contar** → uma seta → marcar 2 no mapa → **Concluir**. 6) **Medir → Passadeiras e barras**: 6 de 4 m. | 1) O menu cabe todo no ecrã: "Eixo + guias em percurso" em cima e, por baixo, as formas de medir. 2) O tipo e a espessura pedem-se depois de escolher a forma; a medida entra na folha com as guias × 2. 3) O último tipo usado já vem escolhido. 4) O mapa abre logo para marcar. 5) 2 × o fator da seta. 6) 12,00 m². Em todos os ecrãs, **‹** volta ao menu. |
 | **V65** LPU e auto de medições (v0.50.0; telemóvel ou tablet; de preferência depois da migração 0022) | 1) **Pinturas → Documentos** com "Projeto local" escolhido em cima. 2) Criar um projeto e escolher o ficheiro da LPU. 3) Conferir os artigos e tocar em **Está certo, continuar**. 4) Conferir as marcações de cada artigo e tocar em **Guardar e criar o auto de medições**. 5) No mapa, **Medir** uma linha de um tipo que esteja na lista. 6) **Pinturas → Auto de medições**. 7) **Exportar em Excel**. 8) Com outra conta, membro do projeto mas sem função de gestão, abrir **Documentos**. | 1) Pede para criar primeiro um projeto. 2) Lê o ficheiro e mostra os artigos. 3) Números, unidades e preços iguais aos do ficheiro. 4) Abre o auto. 5) O cartão diz em que artigo entrou. 6) A quantidade e o valor estão no artigo certo. 7) O total do Excel é igual ao do ecrã. 8) Não vê preços, só a explicação. |
+| **V66** Cargos e memória de cálculo (v0.51.0; depois da 0023, §0.22; a sua conta e a de um colega, em dois aparelhos) | 1) Com a sua conta, sincronizar e abrir o menu de projetos. 2) **Pessoas e cargos** → pôr o colega como **Utilizador**. 3) **Partilhar** um projeto com LPU → escolher o colega. 4) No aparelho dele, sincronizar e abrir o projeto. 5) Ele abre **Pinturas → Auto de medições** e **Memória de cálculo**. 6) Ele corrige uma medição na memória de cálculo. 7) Na sua conta, sincronizar e abrir a memória de cálculo. 8) Passar o colega a **Coordenador**; ele sincroniza e abre o auto. | 1) Aparece "Administrador" e todos os projetos. 2) "Passou a utilizador". 3) O colega fica na lista. 4) Vê as medições no mapa; não tem "Novo projeto" nem "Partilhar". 5) Vê artigos, quantidades e contas, sem euros. 6) O total muda logo. 7) A correção está lá. 8) Passa a ver os preços. |
 
 **Resultado (2026-12-17):** V21–V24 validados pelo utilizador. Na V23 os ficheiros CSV não foram enviados: os limiares de E3, E4 e E11 ficam os afinados em simulação.
 
